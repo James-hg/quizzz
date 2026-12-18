@@ -1,6 +1,6 @@
 # Quizzz
 
-Quizzz helps students revise for exams. Import your own questions from a Word document (or write them), practise with server-graded sessions you can pause and resume, and optionally get AI help. Every question keeps its history: editing creates a new revision, and past attempts always point at the version you answered.
+Quizzz is a coding-practice app for first-year computer science students (Python, Java, C, C++, JavaScript) and the peer tutors who support them. Import your course questions and materials (or write exercises), practise in server-graded sessions you can pause and resume, come back to due reviews, and optionally get AI hints that never hand over a full solution. The remaining build plan is in `docs/IMPLEMENTATION_PLAN.md`. Every question keeps its history: editing creates a new revision, and past attempts always point at the version you answered.
 
 It is a single [Next.js](https://nextjs.org) app (App Router, TypeScript) with PostgreSQL, Drizzle ORM and Better Auth. There is no Python, no separate API server, and no paid service in the standard setup. AI is optional and off by default.
 

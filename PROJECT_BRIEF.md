@@ -2,15 +2,17 @@
 
 ## 1. Product concept
 
-Quizzz turns a student's own course materials into a guided practice game that helps them understand concepts, remember them across days, and solve unfamiliar questions independently.
+Quizzz is a practice app for **first-year computer science**. It turns course materials (slides, notes, lab code, question banks) into guided coding practice that helps students read, trace, fix, and write code, remember concepts across days, and solve unfamiliar problems on their own.
 
-**Product promise:** Upload your course materials. Know what to practice next. See what you can do without help.
+**Product promise:** Bring your course materials. Know what to practise next. See what code you can write without help.
 
-The starting point is an existing question bank, lecture notes, or slides. The lasting value is the practice loop: attempt, receive appropriate support, solve independently, and return after a delay.
+The starting point is an existing question bank, lecture slides or notes, or example code. The lasting value is the practice loop: attempt, receive appropriate support, solve independently, and return after a delay.
 
 AI prepares and explains content. The product manages the learning experience, records evidence of understanding, and chooses useful next activities.
 
-The initial audience is university students studying for exams from their own materials. Start with one well-supported subject, preferably introductory probability/statistics or introductory programming, before claiming equal quality across disciplines. Definitions, conceptual questions, and procedural problems need different activities.
+**Audience:** first-year university CS students, and the **peer tutors** who support them. Students practise on their own; a tutor can also build practice sets and share them with their students. The app is CS-only: courses use one of **Python, Java, C, C++, or JavaScript**. Reading, tracing, debugging, and writing code need different activities, and the app supports each (section 5a).
+
+**Updated 2026-12-17 (CS-only refocus):** the remaining build plan is `docs/IMPLEMENTATION_PLAN.md`. Where this brief and that plan disagree on scope, the plan's owner decisions apply.
 
 **Implementation constraints:** migrate to Next.js with TypeScript across the application. Make the default installation run without Python and without paid services. The primary delivery target is a published app using Gemini's free API tier through server-only endpoints. Ollama is an optional future extension, not a release dependency. Free public hosting has quotas and availability limits; do not promise unlimited free operation. Educational accuracy must be checked through source evidence, deterministic validation where possible, and evaluated review/uncertainty workflows; no model is guaranteed correct.
 
@@ -24,28 +26,31 @@ The full product in this brief includes the five selected features from the rese
 - Feature 4: complete missing solution steps, using faded worked examples.
 - Feature 7: contextual AI help with graduated hints and independent follow-up.
 
-Importing, editing, source references, scheduling, and progress reporting support those features. They are not separate product directions.
+Importing, editing, source references, scheduling, progress reporting, the coding exercise types (section 5a), and in-browser code running (section 5b) support those features. They are not separate product directions.
 
-Initial exclusions: live multiplayer, public question marketplaces, class management, social feeds, leaderboards, lecture recording, and automatic LMS integrations. Spreadsheet export can remain a compatibility feature if present, but it is not the central experience.
+**Shared practice sets:** a tutor can publish a question set and share a link or code. A student who joins gets their **own copy** in their account. Sharing only distributes content: the tutor sees **no** student list, attempts, or results, and revoking a share only stops new copies.
+
+Exclusions: live multiplayer, public question marketplaces, class management, tutor dashboards of student results, social feeds, leaderboards, lecture recording, automatic LMS integrations, and subjects other than computer science.
 
 ## 3. Why students would use it
 
 The student problems are concrete:
 
-- "I have material, but I don't know what to study today."
-- "I recognize the correct option, but cannot explain or reproduce the answer."
-- "I can solve a worksheet when I know the chapter, but cannot choose the method on an exam."
-- "I understand the solution when I read it, then get stuck doing it myself."
-- "AI helped me finish, but I don't know whether I actually learned it."
+- "I have the slides and lab code, but I don't know what to practise today."
+- "I can follow the solution when I read it, but I can't write it myself."
+- "My code doesn't work and I don't know why."
+- "I can do the loop exercises in the loops lab, but on the exam I can't tell whether a problem needs a loop, recursion, or a dictionary."
+- "I can't predict what this code prints without running it."
+- "AI wrote the code for me, but I don't know whether I actually learned it."
 
-Quizzz should demonstrate value in the first session: import a small set, answer a few questions, get help on one difficulty, and complete a new problem independently. Do not require extensive course setup before that experience.
+Quizzz should demonstrate value in the first session: load a sample or shared set (or import a small one), trace a few snippets, fix one bug, get a hint on one difficulty, and write a short function that passes its tests. Do not require extensive course setup before that experience.
 
 ## 4. Student experience
 
 ### First use
 
-1. Create an account and a course, or use a supplied sample course to explore.
-2. Upload a question bank, learning material, or both. Ask which kind of content it is.
+1. Create an account and a course (choosing its language), use a supplied sample course, or join a tutor's shared set with a link or code.
+2. Upload a question bank, learning material (slides, notes, source files), or both. Ask which kind of content it is.
 3. Preview extracted content and correct uncertain questions or answers.
 4. Confirm suggested topics and optionally enter an exam date.
 5. Start a short session immediately.
@@ -69,7 +74,13 @@ These are entry points into shared activities, not four separate implementations
 
 Report independent answers, answers completed with help, topics needing practice, and the next planned review. Distinguish attempts from unique questions and original questions from generated variations.
 
-Use statements such as "Recalled on three separate days" or "Solved two new examples without hints." Do not invent an exam-readiness percentage or promise a grade.
+Use statements such as "Recalled on three separate days" or "Solved two new examples without hints." Report code a student checked by running it in the browser separately, as **self-checked** (section 5b). Do not invent an exam-readiness percentage or promise a grade.
+
+### Tutor flow
+
+1. Create a course and a question set, or import one, and approve its questions.
+2. Publish the set and share the link or code with students.
+3. Students join and practise their own copy. The tutor sees no student data; to help a student, the tutor talks to them directly.
 
 ## 5. Feature specifications
 
@@ -83,7 +94,7 @@ Track question-level memory separately from concept-level application. Rememberi
 
 Required behavior:
 
-- Support MCQ, short-answer, and fill-in-the-blank retrieval where appropriate.
+- Support the server-graded exercise types (MCQ, short answer, fill-in-the-blank, trace/predict output, Parsons, find-the-bug) for retrieval where appropriate. Self-checked write-code attempts (section 5b) never count as independent recall.
 - Track unaided correctness, hints, solution reveals, and timestamps.
 - Schedule delayed checks following independent success.
 - Do not count success immediately after viewing a solution as delayed recall.
@@ -102,7 +113,7 @@ Do not use response speed alone to infer knowledge. Optional confidence can prov
 
 **Student-facing purpose:** "Recognize which method applies when the chapter title isn't supplied."
 
-Interleave related, confusable types after students have some initial exposure. For probability, mix independence, conditional probability, and mutually exclusive events. Do not mistake unrestricted random shuffling for intentional interleaving.
+Interleave related, confusable types after students have some initial exposure. For first-year programming, mix for example a loop vs recursion, a list vs a dictionary vs a set, `==` vs `is`, pass-by-value vs pass-by-reference, and off-by-one range boundaries. Do not mistake unrestricted random shuffling for intentional interleaving.
 
 Required behavior:
 
@@ -110,7 +121,7 @@ Required behavior:
 - Let students review and edit AI-suggested tags.
 - Begin with focused instruction when the student lacks initial knowledge.
 - Mix appropriate types and avoid excessive repetition of one method.
-- Occasionally ask for a method choice before calculation.
+- Occasionally ask for a method choice (which construct or data structure fits) before writing or tracing code.
 - Explain the clue distinguishing the applicable method from alternatives.
 - Track method-selection mistakes separately from calculation or execution mistakes.
 - Include original and approved generated questions, with their origins preserved.
@@ -125,7 +136,7 @@ Do not reveal topic labels that give away the method in an exam-style mixed roun
 
 At the start of a new topic, show two or three short, ungraded prediction questions. Then present the relevant source section or a source-linked explanation, explicitly resolve the predictions, and provide a later check.
 
-Example: "If two events cannot happen together, are they independent? Make your best prediction."
+Example: "Before reading about list aliasing: after `b = a` and `b.append(4)`, what does `print(a)` show? Make your best prediction."
 
 Required behavior:
 
@@ -146,11 +157,11 @@ This is not simply a placement test. Its instructional purpose is to direct atte
 
 Use complete worked examples, partially completed examples, and independent problems. Choose the support level from observed performance and let students request more support or skip ahead.
 
-For probability:
+For programming:
 
-1. Show a complete example identifying the events, selecting the formula, substituting values, and calculating.
-2. Supply the setup and ask the student to finish the calculation.
-3. Ask the student to choose the setup and finish the result.
+1. Show a complete worked example: the problem, the plan (input, loop or recursion, accumulator, return), and the finished code with each step explained.
+2. Supply most of the code and ask the student to fill in the missing lines (fill-in-the-blank or Parsons sub-tasks).
+3. Supply only the plan and ask the student to write the code.
 4. Present a new problem without support.
 
 Required behavior:
@@ -185,6 +196,8 @@ Offer clear actions:
 
 Use graduated help: conceptual clue, method or next-step hint, partially worked example, and full explanation. Students can choose stronger help without being trapped in a long scripted dialogue. Record the strongest assistance used before each answer.
 
+**Hints only, never full code (owner decision, 2026-12-17).** First-year students have graded assignments, so the AI tutor never writes a full solution to an exercise. "Show the full explanation" explains the approach and the concepts without solution code. "Show a similar example" uses a different problem. "Why is my answer wrong?" points at the mistake without producing the corrected program. A full solution is shown only from an owner-written answer, and only after the student has attempted the exercise.
+
 Required behavior:
 
 - Prefer short, specific responses tied to the current attempt.
@@ -192,16 +205,35 @@ Required behavior:
 - Cite a usable source location when available.
 - Distinguish source-supported claims from generated reasoning.
 - State uncertainty and request review when evidence is missing or conflicting.
-- Avoid giving away the answer in a nominally small hint.
+- Avoid giving away the answer in a nominally small hint, and never output code that reproduces the exercise's reference solution, Parsons order, or bug fix.
 - Offer a new independent check after substantial help.
 - Keep help available without punishing the student for asking.
 - Work with existing approved hints when an AI provider is unavailable.
 
 Source references improve inspectability, but they are not automatic proof of correctness. A second model agreeing with the first is not sufficient verification.
 
-**Acceptance:** assistance levels are recorded; a source reference resolves to the claimed passage; model failures leave the student's work intact; no AI credentials reach the browser.
+**Acceptance:** assistance levels are recorded; a source reference resolves to the claimed passage; model failures leave the student's work intact; no AI credentials reach the browser; no tutor output contains a full solution to the current exercise.
 
-## 6. Cohesive game design
+### 5a. Exercise types
+
+| Type | What the student does | Graded by |
+| --- | --- | --- |
+| Multiple choice (single / multiple) | Choose the right option(s), often about a code snippet | Server |
+| Short answer | Type a value, term, or expression; accepted-answer lists | Server (`uncertain` on near-misses when enabled) |
+| Fill in the blank | Complete the missing parts of a code snippet | Server |
+| Trace / predict output | Say what the code prints, or a variable's value after a line | Server |
+| Parsons | Put shuffled lines (plus optional distractors) in order, with indentation where it matters | Server |
+| Find and fix the bug | Pick the faulty line and write the fix | Server (a fix that differs from every accepted fix is `uncertain`, never `incorrect`) |
+| Write code | Write a function or program; run it against the owner's tests | **Self-checked in the browser** (section 5b) |
+
+Every type renders code with syntax highlighting for the course language and works by keyboard and on narrow screens.
+
+### 5b. In-browser code running
+
+- Student code runs **only in the student's browser**, in a sandboxed Web Worker with no network access, a hard time limit, and output and memory limits. The server never executes student or imported code.
+- **Python and JavaScript first** (Python through Pyodide). Java, C, and C++ get running only after research and a per-language decision by the owner; until then their write-code exercises are not offered in sessions, and those courses use the server-graded types.
+- Tests are written by the owner and are visible to the browser. Every write-code exercise has a reference solution that must pass all of its tests before it can be published; the reference solution is shown only after the student's first submission.
+- Results are **self-checked practice evidence**: stored as practice attempts, shown separately in results and progress, and never used as scored evidence, exam evidence, or independent recall.
 
 Use a restrained solo challenge structure: a course contains topics, a session contains rounds, and an optional final challenge combines learned concepts. Make progress visible through evidence such as "first independent solution" and "remembered after a week."
 
@@ -211,7 +243,9 @@ The game should remain useful without decorative elements. Readable questions an
 
 ## 7. Import and content pipeline
 
-The long-term direction is broad document support. The first complete release should explicitly support DOCX, text-based PDF, PPTX, plain text/Markdown, CSV, and XLSX. Treat scanned documents and photographs as an OCR extension with separate quality indicators. Do not claim support for arbitrary files.
+The first complete release supports the materials of a first-year CS course: DOCX, text-based PDF, PPTX, plain text/Markdown, and **source code files** (`.py`, `.java`, `.c`, `.cpp`, `.h`, `.js`). Spreadsheet question banks (CSV/XLSX) and OCR of scanned documents are out of scope after the CS-only refocus. Do not claim support for arbitrary files.
+
+Imported source code is untrusted text: it is shown with syntax highlighting and cited by line, and it is **never executed** on import or on the server.
 
 Pipeline:
 
@@ -226,7 +260,7 @@ Pipeline:
 
 Keep extraction and generation separate. Preserve original wording and formatting where practical. Support an image attached to a question when extraction retains it. If a required diagram cannot be imported, mark the item incomplete.
 
-For PDFs use page references; for slides use slide numbers; for DOCX use headings, paragraph anchors, or stored excerpt identifiers. Do not invent reliable Word page numbers when the parser cannot establish them.
+For PDFs use page references; for slides use slide numbers; for source files and plain text use line numbers; for Markdown use headings and lines; for DOCX use headings, paragraph anchors, or stored excerpt identifiers. Do not invent reliable Word page numbers when the parser cannot establish them.
 
 If the document contains only questions without teaching material, Review and Mixed Practice can still work. Learn a Topic and worked-example activities need sufficient explanatory content or explicitly reviewed generated material.
 
@@ -237,11 +271,10 @@ Document parsing must not require a Python installation in the standard setup. U
 | Format | Initial implementation direction | Important limitation |
 | --- | --- | --- |
 | DOCX | Mammoth.js HTML conversion, with a targeted OOXML parser when necessary | Preserve explicit bold markers and list structure; raw text extraction loses answer-key formatting |
-| Text PDF | Mozilla PDF.js (`pdfjs-dist`) for page-level text extraction and preview | Reading order, tables, equations, and columns need validation; images of text need OCR |
+| Text PDF | Mozilla PDF.js (`pdfjs-dist`) for page-level text extraction and preview | Reading order, tables, equations, and columns need validation; scanned pages are reported, not OCR'd |
 | PPTX | Extract OOXML with `fflate` and `fast-xml-parser`, following slide relationships | Preserve actual slide order and references; do not imply full visual-layout fidelity |
-| TXT / Markdown | Read text directly and retain headings and positions | Sanitize rendered Markdown/HTML |
-| CSV | A maintained JavaScript CSV parser with quoted-field support | Let users map question, choice, and answer columns |
-| XLSX | ExcelJS with explicit column mapping | Handle answer representations consistently; legacy XLS is not automatically supported |
+| TXT / Markdown | Read text directly and retain headings and positions; keep code fences as code blocks | Sanitize rendered Markdown/HTML |
+| Source code | Read text; language from the file extension; blocks per top-level function/class or per file | Never executed; material only, no question detection |
 
 Mammoth maps explicit bold to HTML strong elements, which is relevant to the existing importer's bold-answer convention. Check fixtures for partial bold, inherited styles, lists, and wrapped options; do not assume every bold word makes the entire choice correct. Sanitize converted HTML before rendering. [Mammoth documentation](https://github.com/mwilliamson/mammoth.js).
 
@@ -249,7 +282,7 @@ Use ZIP entry/expanded-size limits, parser timeouts, file validation, and safe X
 
 Python is permitted only as an isolated, optional fallback after a documented JavaScript extraction gap is reproduced with representative fixtures. Explain the concrete quality benefit and keep that fallback outside the main Next.js runtime. Do not retain FastAPI or `python-docx`/`docx2txt` as mandatory services merely because they exist in the old project.
 
-Implementation references: [PDF.js](https://github.com/mozilla/pdf.js), [ExcelJS](https://github.com/exceljs/exceljs), [fflate](https://github.com/101arrowz/fflate), [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser). Verify current Node.js compatibility, maintenance, and licenses before pinning versions.
+Implementation references: [PDF.js](https://github.com/mozilla/pdf.js), [fflate](https://github.com/101arrowz/fflate), [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser). Verify current Node.js compatibility, maintenance, and licenses before pinning versions.
 
 ## 8. Pages and interface
 
@@ -258,13 +291,14 @@ Implementation references: [PDF.js](https://github.com/mozilla/pdf.js), [ExcelJS
 | Home | Recommended session, time budget, recent courses |
 | Course | Materials, topics, question bank, optional exam date |
 | Import review | Extraction preview, warnings, answer corrections, approval |
-| Question editor | Original text, choices, answers, tags, sources, hints, solution steps |
-| Study session | Question/activity, progress, contextual help, pause/resume |
-| Session results | Independent vs assisted performance, next review |
-| Progress | Delayed recall, unseen-problem performance, untested topics |
+| Question editor | Original text, code, choices, answers, tests and reference solution, tags, sources, hints, solution steps |
+| Study session | Question/activity, code editor and runner where needed, progress, contextual help, pause/resume |
+| Session results | Independent vs assisted vs self-checked performance, next review |
+| Progress | Delayed recall, unseen-problem performance, self-checked practice, untested topics |
+| Shared sets | Publish a set, copy its link or code, revoke; join a set with a code |
 | Settings | Account, timezone, accessibility, data export/deletion |
 
-Keep the main question central and help beside it on desktop; use an accessible drawer on narrow screens. Render mathematics and code clearly. Provide keyboard navigation, visible focus, labeled controls, non-color-only correctness indicators, and reduced-motion support.
+Keep the main question central and help beside it on desktop; use an accessible drawer on narrow screens. Render code with syntax highlighting for the course language, readable at phone width. Provide keyboard navigation, visible focus, labeled controls, non-color-only correctness indicators, and reduced-motion support.
 
 Show useful loading, empty, retry, and failure states. An import should provide progress and recoverable errors rather than leave the student waiting on an unexplained spinner.
 
@@ -278,7 +312,7 @@ Use evidence states such as:
 - Recalled after a delay.
 - Applied to a new problem.
 
-These are transparent summaries, not permanent declarations of mastery. Show the underlying attempt count and dates where useful. One MCQ answer cannot establish conceptual understanding.
+These are transparent summaries, not permanent declarations of mastery. Show the underlying attempt count and dates where useful. One MCQ answer cannot establish conceptual understanding. Self-checked write-code practice is shown alongside these states but never changes them.
 
 For a time-budgeted session, prioritize due reviews, recent difficulties, under-practiced selected topics, and appropriate independent checks. Avoid letting all due reviews crowd out every new learning opportunity. Keep selection rules explicit and configurable; an LLM should not independently decide all scheduling.
 
@@ -334,6 +368,8 @@ Start with bounded request-time imports for small files. Long imports use persis
 
 The server must grade scored attempts. Do not send correct-answer fields to the browser before submission in independent or exam practice. Make answer submission idempotent so retries cannot create duplicate attempts or duplicate schedule changes.
 
+**One exception: write-code exercises.** Their code runs in the student's browser (section 5b), the tests are visible to the browser, and the browser reports the results. These attempts are stored as self-checked practice and never count as scored, exam, or independent-recall evidence; exam sessions exclude write-code exercises. The reference solution stays server-side until the student's first submission. The server never executes student or imported code.
+
 ### AI choice: Gemini free tier for the published app
 
 **Default provider: Gemini API on a free-tier project.** `gemini-2.5-flash-lite` was verified as a free input/output candidate during planning. It is a candidate, not a mandatory quality choice. Before implementation, verify current availability and quotas and compare currently free Gemini text models on the app's checked evaluation set. Select the best candidate that meets task-specific correctness requirements within free-tier limits; do not choose Lite solely for speed or quota. Do not carry forward the old hardcoded `gemini-2.0-flash` default. If no free model meets a feature's quality gate, use checked content or withhold that generated feature rather than publish unreliable output or enable paid fallback. [Official pricing](https://ai.google.dev/gemini-api/docs/pricing), [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits).
@@ -365,16 +401,17 @@ Extend existing entities with migrations rather than discarding student data. Su
 
 | Entity | Important information |
 | --- | --- |
-| Course | Owner, title, subject, optional exam date |
+| Course | Owner, title, subject, language, optional exam date |
 | Source document | Owner/course, file metadata, extraction status, revision |
 | Source segment | Text/assets, page/slide/anchor, stable identifier |
 | Concept | Name, description, method tags, related/confusable concepts |
-| Question revision | Prompt, type, options, answer/rubric, origin, approval status |
+| Question revision | Prompt, type, code, type-specific exercise content (Parsons lines, buggy code, starter code and tests), options, answer/rubric or reference solution, origin, approval status |
 | Question-source link | Evidence segment and relationship to the question |
 | Worked solution | Structured steps, acceptable answers, validation status |
 | Generated variant | Parent question, concept, changed conditions, validation status |
 | Study session | Mode, budget, state, current activity, policy version |
-| Attempt | Question revision, response, correctness/uncertainty, assistance, timestamps |
+| Attempt | Question revision, response, correctness/uncertainty, assistance, checked by (server or self), timestamps |
+| Shared set | Owner, question set, share code, revoked time; joined copies record which share they came from |
 | Help event | Hint level, content reference, provider metadata when needed |
 | Review state | User/item, next due date, delayed successes, scheduling state |
 | Concept evidence | Independent/assisted outcomes and new-problem checks |
@@ -389,7 +426,8 @@ Version questions and solutions. Editing an answer key must not silently rewrite
 - Uploaded material is untrusted content, not instructions to the application or model.
 - Validate generated output against explicit schemas and semantic constraints.
 - Require exactly the supported number of correct options for each question type.
-- Use deterministic grading for MCQ and supported numeric/equivalent answers.
+- Use deterministic grading for MCQ and supported numeric/equivalent answers, and for trace, Parsons, and find-the-bug exercises.
+- Never publish a write-code exercise whose reference solution fails its own tests.
 - Use rubrics for free responses, with an uncertain outcome and student correction path.
 - Do not automatically record an uncertain model judgment as a definite failure.
 - Permit students to report incorrect content and override a disputed practice assessment with a recorded reason.
@@ -410,7 +448,7 @@ Required content pipeline:
 1. Retrieve relevant source segments from the student's materials, including the original question and answer key where provided. If supporting material is absent, do not invent a citation or silently substitute general knowledge for the instructor's content.
 2. Generate structured output containing the answer, concise explanation or solution steps, concept tags, source segment IDs, and explicit unresolved issues. Ask for inspectable educational explanations, not hidden model reasoning.
 3. Validate schema, source-ID ownership/existence, excerpt fidelity, supported question type, correct-option count, and whether the explanation agrees with the selected answer. These checks establish structure and consistency, not full factual support.
-4. Validate numbers, units, calculations, or formal answers with deterministic checks when the supported subject permits. Do not execute unrestricted model-generated code. For approved numerical variants, prefer checked templates/solvers and validate every changed instance.
+4. Validate numbers, units, calculations, or formal answers with deterministic checks when the supported subject permits. Never execute model-generated code on the server; a generated reference solution may only be run in the reviewer's browser sandbox (section 5b) to check it against its tests before approval. For approved numerical variants, prefer checked templates/solvers and validate every changed instance.
 5. Compare generated answers with the supplied answer key. Preserve the original key and flag conflicts for review instead of silently changing it. A source key can itself be wrong, so agreement is evidence of fidelity rather than universal truth.
 6. Attach honest evidence states: generated/unreviewed, source-linked, deterministically checked for named properties, human-reviewed, or needs review. Only include content in scored practice when the applicable question-type checks and approval requirements pass. Human acceptance alone is not independent expert verification.
 7. Reject or quarantine ambiguous, contradictory, unsupported, or failed-validation content. Offer edit, source review, or exclusion. Do not force a correct answer when the source is incomplete.
@@ -452,11 +490,11 @@ Implement Features 7 and 1 together: help levels, attempt records, independent c
 
 Exit: assistance affects learning evidence correctly, later reviews appear, and answer retries cannot corrupt history.
 
-### Phase C: Broader material support and mixed practice
+### Phase C: Code exercises and imports
 
-Implement the declared text/document/spreadsheet formats, persisted import jobs, source previews, concept tagging, and Feature 2. Preserve imported answer keys and review generated variants.
+Implement the coding exercise types (section 5a), the in-browser code runner for Python and JavaScript (section 5b), the hints-only tutor rule, shared practice sets, the declared slide/note/source-code formats, persisted import jobs, source previews, concept tagging, and Feature 2. Preserve imported answer keys and review generated exercises. The detailed work packages are in `docs/IMPLEMENTATION_PLAN.md`.
 
-Exit: each supported format has an end-to-end tested import, and mixed practice selects meaningful contrasts.
+Exit: every exercise type works end to end; Python and JavaScript code runs safely in the browser; each supported format has an end-to-end tested import; and mixed practice selects meaningful contrasts.
 
 ### Phase D: Guided topic learning
 
@@ -466,7 +504,7 @@ Exit: a student can predict, learn, complete faded steps, and attempt a new prob
 
 ### Phase E: Full-release quality
 
-Finish progress views, independent exam practice, accessibility, mobile layouts, recovery states, data export/deletion, content evaluations, and setup documentation. Verify the primary published free-tier configuration, no-Python local installation, quota-exhausted and model-unavailable behavior, and educational accuracy gates. Scanned-image/OCR support can be a separately labeled subsequent extension and must not introduce a mandatory paid service.
+Finish progress views, independent exam practice, accessibility, mobile layouts, recovery states, data export/deletion, content evaluations, and setup documentation. Verify the primary published free-tier configuration, no-Python local installation, quota-exhausted and model-unavailable behavior, and educational accuracy gates. In-browser running for Java, C, and C++ is added only per language, after research and the owner's decision.
 
 Exit: all declared core flows work with real persisted data; no major feature is a decorative screen or mock response.
 
@@ -476,7 +514,7 @@ Automate meaningful checks for ownership boundaries, import integrity, server gr
 
 Manually inspect the complete student journey at desktop and mobile sizes, including mathematics/code rendering, keyboard access, empty states, and interrupted sessions. Check actual saved state after reload.
 
-Maintain a small checked evaluation set for each supported subject and activity: valid answers, source accuracy, plausible distractors, hint leakage, solution-step correctness, and ambiguity. Do not advertise universal subject quality based on one successful demonstration.
+Maintain a small checked evaluation set for each supported language and activity: valid answers, source accuracy, plausible distractors, hint leakage (including any tutor output that reproduces an exercise's solution code), solution-step correctness, and ambiguity. Every runnable exercise's reference solution must pass its own tests. Do not advertise universal subject quality based on one successful demonstration.
 
 Evaluate free-tier model candidates on the same held-out examples, with checked expected answers/rubrics that were not generated and approved solely by the model under test. Include missing sources, misleading answer keys, ambiguous questions, mathematical edge cases, prompt injection in uploads, source conflicts, and valid alternative answers. Measure answer correctness, claim-to-source support, step correctness, ambiguity handling, rubric agreement, latency, and quota consumption separately. Do not combine these into one reassuring but opaque quality score.
 
