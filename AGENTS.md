@@ -19,6 +19,7 @@ This repo is a single Next.js app (it replaced an earlier two-service version, w
 - `src/server/**`: server-only domain services (grading, scheduler, session planner, extraction, AI adapter, validators, storage). Import `server-only` in modules that touch secrets or the DB.
 - `src/server/db/schema/**` and `drizzle/`: schema and migrations.
 - `src/lib/**`: code shared between client and server (Zod schemas, pure helpers).
+- `src/lib/exercise-types/`: one definition per exercise type (content schema, revision mapping, response shape, what play may show). A new type is added there plus a grader in `src/server/grading/types.ts`; the registry test (`registry.test.ts`) then checks it in every layer. Type-specific content goes in `question_revisions.exercise`.
 - `fixtures/`: sample documents and sample-course content.
 - `docs/`: reference docs (`IMPLEMENTATION_PLAN.md`, `api.md`, `ai-model.md`, `learning-schema.md`, `planner.md`, `review-scheduler.md`).
 
