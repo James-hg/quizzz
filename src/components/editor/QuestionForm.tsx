@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { checkLabel } from "@/lib/content-check-labels";
 import { Alert } from "../ui/Alert";
 import {
   TYPE_LABELS,
@@ -38,6 +39,10 @@ type Props = {
    * it only appears for AI-proposed and sample questions, which need an explicit approval.
    */
   showApprove?: boolean;
+  /** Checks that failed when approving was refused (names from the server). */
+  failedChecks?: string[] | null;
+  /** Approving was refused because the answer differs from the imported one: ask why. */
+  askKeyConflictReason?: boolean;
 };
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -58,12 +63,15 @@ export function QuestionForm({
   showApprove = true,
   initialImage = null,
   maxImageBytes = 2 * 1024 * 1024,
+  failedChecks = null,
+  askKeyConflictReason = false,
 }: Props) {
   const uid = useId();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [image, setImage] = useState<ImageValue>(() => initialImageValue(initialImage));
   const [showImageErrors, setShowImageErrors] = useState(false);
+  const [keyConflictReason, setKeyConflictReason] = useState("");
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isMcq = draft.type === "mcq_single" || draft.type === "mcq_multi";
   const caseApplies = !isMcq;
@@ -89,7 +97,15 @@ export function QuestionForm({
       return;
     }
     setErrors({});
-    await onSubmit({ ...result.input, approve: draft.approve }, imageChangeOf(initialImage, image));
+    const reason = keyConflictReason.trim();
+    await onSubmit(
+      {
+        ...result.input,
+        approve: draft.approve,
+        ...(draft.approve && askKeyConflictReason && reason ? { keyConflictReason: reason } : {}),
+      },
+      imageChangeOf(initialImage, image),
+    );
   }
 
   const errorList = [
@@ -100,6 +116,17 @@ export function QuestionForm({
   return (
     <form className="form-grid" onSubmit={submit} noValidate aria-label="Question form">
       {serverError ? <Alert tone="error">{serverError}</Alert> : null}
+      {failedChecks && failedChecks.length > 0 ? (
+        <Alert tone="error">
+          <span>These checks failed, so it cannot be approved yet:</span>
+          <ul aria-label="Failed checks">
+            {failedChecks.map((name) => (
+              <li key={name}>{checkLabel(name)}</li>
+            ))}
+          </ul>
+          <span>Fix them, or untick the review box to save without approving.</span>
+        </Alert>
+      ) : null}
       {errorList.length > 0 ? (
         <Alert tone="error">
           Fix {errorList.length === 1 ? "this" : "these"} before saving: {errorList.join(" ")}
@@ -340,7 +367,22 @@ export function QuestionForm({
           </label>
           <p className="hint">
             This question did not come from you, so it stays out of practice until you tick this.
+            Approving runs the same checks as the review queue.
           </p>
+          {askKeyConflictReason && draft.approve ? (
+            <div className="field">
+              <label htmlFor={`${uid}-reason`}>
+                The answer differs from the imported one. Why are you keeping it?
+              </label>
+              <textarea
+                id={`${uid}-reason`}
+                value={keyConflictReason}
+                maxLength={500}
+                required
+                onChange={(e) => setKeyConflictReason(e.target.value)}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
