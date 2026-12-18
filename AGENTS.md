@@ -2,6 +2,8 @@
 
 This repo is a single Next.js app (it replaced an earlier two-service version, which lives only in git history). Read `PROJECT_BRIEF.md` for product scope. GitHub issues (milestones "Phase A" to "Phase E") describe the work. Work one issue per branch/PR and follow its acceptance criteria.
 
+**The remaining work (CS-focused refocus, Phases C–E) is specified in `docs/IMPLEMENTATION_PLAN.md`. Read it first and follow its work packages in order.**
+
 ## Stack
 - Next.js App Router + TypeScript (strict) at the repo root. Route Handlers run on the Node.js runtime (`export const runtime = "nodejs"`).
 - PostgreSQL + Drizzle ORM. Every schema change ships as a versioned SQL migration. No `create_all` or startup `ALTER`s.
@@ -18,7 +20,7 @@ This repo is a single Next.js app (it replaced an earlier two-service version, w
 - `src/server/db/schema/**` and `drizzle/`: schema and migrations.
 - `src/lib/**`: code shared between client and server (Zod schemas, pure helpers).
 - `fixtures/`: sample documents and sample-course content.
-- `docs/`: reference docs (`api.md`, `ai-model.md`).
+- `docs/`: reference docs (`IMPLEMENTATION_PLAN.md`, `api.md`, `ai-model.md`, `learning-schema.md`, `planner.md`, `review-scheduler.md`).
 
 ## Non-negotiable rules
 - Secrets stay server-side. Never use `NEXT_PUBLIC_` for keys. Model calls go only through authenticated server endpoints.
