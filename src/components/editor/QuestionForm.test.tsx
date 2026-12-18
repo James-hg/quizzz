@@ -200,3 +200,42 @@ describe("QuestionForm validation", () => {
     });
   });
 });
+
+describe("QuestionForm approval refused by the content checks", () => {
+  async function fillValid(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText("Question"), "Pick b");
+    await user.type(screen.getByLabelText("Option 1 text"), "A");
+    await user.type(screen.getByLabelText("Option 2 text"), "B");
+    await user.click(screen.getByLabelText("Option 2 is correct"));
+  }
+
+  it("lists the failed checks in plain words", () => {
+    setup({ failedChecks: ["explanation_answer_agreement", "source_ids"] });
+    const list = screen.getByRole("list", { name: "Failed checks" });
+    expect(list).toHaveTextContent("Explanation names the same answer");
+    expect(list).toHaveTextContent("Cited passages exist and are yours");
+  });
+
+  it("asks why a different answer is kept and sends the reason with the approval", async () => {
+    const { onSubmit, user } = setup({ askKeyConflictReason: true });
+    await fillValid(user);
+    await user.type(
+      screen.getByLabelText("The answer differs from the imported one. Why are you keeping it?"),
+      "The lab notes say B.",
+    );
+    await user.click(screen.getByRole("button", { name: "Save question" }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
+      approve: true,
+      keyConflictReason: "The lab notes say B.",
+    });
+  });
+
+  it("does not send a reason when the review box is unticked", async () => {
+    const { onSubmit, user } = setup({ askKeyConflictReason: true });
+    await fillValid(user);
+    await user.click(screen.getByLabelText("I have reviewed this question and its answer"));
+    await user.click(screen.getByRole("button", { name: "Save question" }));
+    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty("keyConflictReason");
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ approve: false });
+  });
+});
