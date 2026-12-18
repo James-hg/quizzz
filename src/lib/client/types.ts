@@ -73,6 +73,13 @@ export type OwnerAnswerKey =
       exactWhitespace?: boolean;
     }
   | { kind: "blanks"; blanks: string[][]; caseSensitive: boolean; nearMiss?: boolean }
+  | {
+      kind: "order";
+      lineIds: string[];
+      indents: number[];
+      indentMatters?: boolean;
+      alternatives?: { lineIds: string[]; indents: number[] }[];
+    }
   | { kind: "unresolved" };
 
 /** A question as its owner sees it in the editor (includes the answer key). */
@@ -88,6 +95,8 @@ export type OwnerQuestionView = {
   codeSnippet: string | null;
   options: ImportOption[];
   answerKey: OwnerAnswerKey;
+  /** Type-specific content, e.g. a Parsons problem's lines. Null for other types. */
+  exercise?: unknown;
   explanation: string | null;
   origin: string;
   evidenceStatus: string;

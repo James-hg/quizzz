@@ -1,5 +1,12 @@
 import { TYPE_LABELS } from "@/lib/exercise-types";
 import { questionContentSchema } from "@/lib/schemas";
+import {
+  emptyParsons,
+  parsonsFromQuestion,
+  parsonsToInput,
+  solutionLines,
+  type ParsonsDraft,
+} from "./parsons-draft";
 import type { OwnerQuestionView, QuestionType } from "@/lib/client/types";
 
 /** Labels come from the exercise-type registry, so the editor lists every type there is. */
@@ -21,6 +28,8 @@ export type QuestionDraft = {
   nearMiss: boolean;
   /** Predict the output: trailing spaces and blank lines must match. */
   exactWhitespace: boolean;
+  /** Parsons problems: the solution as code, distractors, and other valid orders. */
+  parsons: ParsonsDraft;
   approve: boolean;
 };
 
@@ -46,6 +55,7 @@ export function emptyDraft(type: QuestionType = "mcq_single"): QuestionDraft {
     caseSensitive: type === "output_prediction",
     nearMiss: false,
     exactWhitespace: false,
+    parsons: emptyParsons(),
     approve: true,
   };
 }
@@ -64,6 +74,7 @@ export function draftFromQuestion(q: OwnerQuestionView): QuestionDraft {
   };
   const key = q.answerKey;
   if (key.kind === "options") draft.correctOptionIds = key.correctOptionIds;
+  if (key.kind === "order") draft.parsons = parsonsFromQuestion(q);
   if (key.kind === "text") {
     draft.accepted = key.accepted;
     draft.caseSensitive = key.caseSensitive;
@@ -94,11 +105,16 @@ export function changeType(draft: QuestionDraft, type: QuestionType): QuestionDr
     type,
     correctOptionIds: correct,
     caseSensitive: type === "output_prediction" ? true : draft.caseSensitive,
+    // Python is where indentation matters; the author can change it either way.
+    parsons: draft.parsons,
   };
 }
 
 export type DraftErrors = Partial<
-  Record<"prompt" | "options" | "correctOptionIds" | "accepted" | "blanks" | "form", string>
+  Record<
+    "prompt" | "options" | "correctOptionIds" | "accepted" | "blanks" | "parsons" | "form",
+    string
+  >
 >;
 
 /** What the server's question schema receives (the same schema validates on the server). */
@@ -115,6 +131,9 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
       options: draft.options.map((o) => ({ id: o.id, text: o.text.trim() })),
       correctOptionIds: draft.correctOptionIds,
     };
+  }
+  if (draft.type === "parsons") {
+    return { ...common, ...parsonsToInput(draft.parsons) };
   }
   if (draft.type === "fill_blank") {
     return {
@@ -140,6 +159,9 @@ const FIELD_FOR_ROOT: Record<string, keyof DraftErrors> = {
   correctOptionIds: "correctOptionIds",
   accepted: "accepted",
   blanks: "blanks",
+  lines: "parsons",
+  distractors: "parsons",
+  alternatives: "parsons",
 };
 
 export function validateDraft(
@@ -158,6 +180,9 @@ export function validateDraft(
     } else if (draft.type === "mcq_single" && draft.correctOptionIds.length !== 1) {
       errors.correctOptionIds = "Choose exactly one correct answer.";
     }
+  }
+  if (draft.type === "parsons" && solutionLines(draft.parsons.solution).length < 2) {
+    errors.parsons = "Write a solution of at least two lines.";
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
