@@ -134,10 +134,10 @@ export const parsons = defineExerciseType({
       kind: "order",
       lineIds: content.lines.map((l) => l.id),
       indents: content.lines.map((l) => l.indent),
-      indentMatters: content.indentMatters,
-      ...(content.alternatives.length > 0
+      indentMatters: content.indentMatters ?? true,
+      ...((content.alternatives ?? []).length > 0
         ? {
-            alternatives: content.alternatives.map((a) => ({
+            alternatives: (content.alternatives ?? []).map((a) => ({
               lineIds: a.lineIds,
               // Without its own indents, an alternative keeps each line's solution indent.
               indents:
@@ -150,9 +150,9 @@ export const parsons = defineExerciseType({
     exercise: {
       lines: [
         ...content.lines.map(({ id, text }) => ({ id, text })),
-        ...content.distractors.map(({ id, text }) => ({ id, text })),
+        ...(content.distractors ?? []).map(({ id, text }) => ({ id, text })),
       ].sort(byId),
-      indentMatters: content.indentMatters,
+      indentMatters: content.indentMatters ?? true,
     } satisfies ParsonsExercise,
   }),
   toContentInput: (revision) => {
