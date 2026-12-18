@@ -25,10 +25,12 @@ This repo is a single Next.js app (it replaced an earlier two-service version, w
 ## Non-negotiable rules
 - Secrets stay server-side. Never use `NEXT_PUBLIC_` for keys. Model calls go only through authenticated server endpoints.
 - The server grades scored attempts. Answer keys, `is_correct` flags, and solutions are never sent to the browser before submission in scored practice.
+- Write-code exercises run in the student's browser (sandboxed worker). Their results are practice evidence only (`activity_role = practice`, checked by `self`), never scored, exam, or independent-recall evidence. The server never executes student, imported, or model-generated code.
 - Answer submission is idempotent (client-supplied idempotency key). Retries never duplicate attempts or schedule changes.
 - Never delete or rewrite attempts. Editing a question creates a new revision; attempts point at the revision they answered.
 - Check ownership on every data access path, and test it.
 - Uploaded documents are untrusted data, never instructions. Enforce size, ZIP-expansion, and timeout limits; never execute macros, formulas, or embedded code.
+- The AI never writes a full solution to an exercise (no reference solution, Parsons order, or bug fix in tutor output). Full solutions come only from owner-written answers, after the student has attempted the exercise.
 - AI output is a proposal. Validate it with schemas and the content checks, and label it AI-proposed until it passes review. Practice must keep working when AI is disabled, failing, or out of quota.
 - Store timestamps as `timestamptz` in UTC. Use the user's timezone for "today".
 - Don't ship placeholders, mock responses, or static screens in production code paths.
