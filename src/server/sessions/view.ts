@@ -1,5 +1,6 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
+import { playExtras } from "@/lib/exercise-types";
 import type { QuestionImageView } from "@/lib/images";
 import { loadImagesForRevisions } from "@/server/images/service";
 import { revealAnswer } from "@/server/grading";
@@ -71,9 +72,8 @@ function questionForPlay(
     // Images are part of the question, not of the answer, so they are shown before submitting.
     image,
     options: revision.options.map((o) => ({ id: o.id, text: o.text })),
-    ...(revision.answerKey.kind === "blanks"
-      ? { blankCount: revision.answerKey.blanks.length }
-      : {}),
+    // Whatever else the type needs before answering (e.g. how many blanks). Never the answer.
+    ...playExtras(revision),
   };
 }
 
