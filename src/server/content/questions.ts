@@ -321,6 +321,7 @@ export async function shuffleOptions(
     explanation: current.explanation,
     options: shuffled(current.options, random),
     answerKey: current.answerKey,
+    exercise: current.exercise,
     // Shuffling changes order only: it must not change where the question came from.
     origin: current.origin,
     evidenceStatus: current.evidenceStatus,

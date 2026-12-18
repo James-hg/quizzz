@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, max } from "drizzle-orm";
 import type { QuestionImageInput } from "@/lib/images";
+import { parseExercise, type QuestionType } from "@/lib/exercise-types";
 import { answerKeySchema, optionsSchema } from "@/lib/schemas";
 import type { Database } from "../index";
 import {
@@ -13,14 +14,26 @@ import {
 type RevisionInsert = typeof questionRevisions.$inferInsert;
 type RevisionRow = typeof questionRevisions.$inferSelect;
 
-export type NewRevision = Omit<RevisionInsert, "id" | "questionId" | "revisionNumber">;
+/**
+ * A revision to append. `exercise` is required (null for types without any) so that code copying
+ * a revision can never silently drop a type's exercise content.
+ */
+export type NewRevision = Omit<
+  RevisionInsert,
+  "id" | "questionId" | "revisionNumber" | "exercise"
+> & {
+  exercise: unknown;
+};
 
-/** Validates jsonb columns before they reach the database. */
-export function parseRevisionJson<T extends Pick<RevisionRow, "options" | "answerKey">>(row: T): T {
+/** Validates jsonb columns before they reach the database or after they are read. */
+export function parseRevisionJson<
+  T extends Pick<RevisionRow, "options" | "answerKey"> & { type: QuestionType; exercise?: unknown },
+>(row: T): T {
   return {
     ...row,
     options: optionsSchema.parse(row.options),
     answerKey: answerKeySchema.parse(row.answerKey),
+    exercise: parseExercise(row.type, row.exercise),
   };
 }
 

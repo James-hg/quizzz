@@ -287,6 +287,7 @@ describe("questions without a resolved answer", () => {
       { id: "b", text: "B" },
     ],
     answerKey: { kind: "unresolved" as const },
+    exercise: null,
     origin: "original" as const,
     evidenceStatus: "unresolved" as const,
   };

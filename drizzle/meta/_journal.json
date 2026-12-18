@@ -127,6 +127,13 @@
       "when": 1794094503233,
       "tag": "0017_repair_null_review_due_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797578009410,
+      "tag": "0018_question_exercise",
+      "breakpoints": true
     }
   ]
 }

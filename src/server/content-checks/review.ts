@@ -229,6 +229,7 @@ export async function rejectRevision(db: Database, userId: string, revisionId: s
       explanation: revision.explanation,
       options: revision.options,
       answerKey: revision.answerKey,
+      exercise: revision.exercise,
       origin: revision.origin,
       evidenceStatus: evidenceFor({
         origin: revision.origin,
