@@ -57,6 +57,8 @@ export const patchQuestionSchema = z
     accepted: z.array(z.string()),
     blanks: z.array(z.array(z.string())),
     caseSensitive: z.boolean(),
+    nearMiss: z.boolean(),
+    exactWhitespace: z.boolean(),
     approve: z.boolean(),
     /** An image object replaces the image, `null` removes it, leaving it out keeps it. */
     image: questionImageInputSchema.nullable(),

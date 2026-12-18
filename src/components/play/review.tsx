@@ -1,3 +1,6 @@
+import { responseKindOf } from "@/lib/exercise-types";
+import { CodeBlock } from "../code/CodeBlock";
+import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
 
 /** The student's own answer, in words. */
@@ -33,7 +36,14 @@ const mark = (outcome?: string) =>
  * Every answer of a finished session with its correct answer: the reason to hold results back
  * until the end. A retry is shown under its first try.
  */
-export function ResultsReview({ items }: { items: PlayItem[] }) {
+export function ResultsReview({
+  items,
+  language = null,
+}: {
+  items: PlayItem[];
+  /** The course language, for code highlighting. */
+  language?: string | null;
+}) {
   const answered = items.filter(
     (i): i is Answered => i.status === "answered" && Boolean(i.question),
   );
@@ -49,16 +59,24 @@ export function ResultsReview({ items }: { items: PlayItem[] }) {
           const question = item.question!;
           const retry = retryOf.get(item.questionId);
           const result = item.result;
+          const blanks = responseKindOf(question.type) === "blanks";
           return (
             <li key={item.questionId} className="stack-sm">
               <p>
-                <strong>{question.prompt}</strong>
+                <strong>{blanks ? numberBlanks(question.prompt) : question.prompt}</strong>
               </p>
               {question.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route
                 <img className="question-image" src={question.image.url} alt={question.image.alt} />
               ) : null}
-              {question.codeSnippet ? <pre className="code">{question.codeSnippet}</pre> : null}
+              {question.codeSnippet ? (
+                <CodeBlock
+                  code={question.codeSnippet}
+                  language={language}
+                  numberedBlanks={blanks}
+                  firstBlank={countBlankMarkers(question.prompt) + 1}
+                />
+              ) : null}
               <p className="small">
                 <span aria-label={result.outcome}>{mark(result.outcome)}</span> Your answer:{" "}
                 {describeResponse(question, result.response)}

@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { CODE_LANGUAGES, highlightCode } from "@/lib/highlight";
+import { questionContentSchema, type QuestionResponse } from "@/lib/schemas";
+import { gradeResponse } from "@/server/grading";
+import { exerciseType, QUESTION_TYPES, type QuestionType } from "./index";
+
+/**
+ * WP-C2: every exercise type works with code in every course language. One trace program per
+ * language, each printing the same thing, so the expected answers are shared.
+ */
+const PROGRAMS: Record<(typeof CODE_LANGUAGES)[number], string> = {
+  python: "x = 2\nfor i in range(3):\n    x = x + i\nprint(x)",
+  java: "int x = 2;\nfor (int i = 0; i < 3; i++) {\n  x = x + i;\n}\nSystem.out.println(x);",
+  c: 'int x = 2;\nfor (int i = 0; i < 3; i++) {\n  x = x + i;\n}\nprintf("%d\\n", x);',
+  cpp: "int x = 2;\nfor (int i = 0; i < 3; i++) {\n  x = x + i;\n}\nstd::cout << x << std::endl;",
+  javascript: "let x = 2;\nfor (let i = 0; i < 3; i++) {\n  x = x + i;\n}\nconsole.log(x);",
+};
+
+/** A question of each type about the program, with a right and a wrong answer. */
+function questionFor(
+  type: QuestionType,
+  code: string,
+): { content: unknown; right: QuestionResponse; wrong: QuestionResponse } {
+  const base = { type, codeSnippet: code };
+  switch (type) {
+    case "mcq_single":
+      return {
+        content: {
+          ...base,
+          prompt: "What does it print?",
+          options: [
+            { id: "a", text: "5" },
+            { id: "b", text: "8" },
+          ],
+          correctOptionIds: ["a"],
+        },
+        right: { kind: "options", selectedOptionIds: ["a"] },
+        wrong: { kind: "options", selectedOptionIds: ["b"] },
+      };
+    case "mcq_multi":
+      return {
+        content: {
+          ...base,
+          prompt: "Which values does i take?",
+          options: [
+            { id: "a", text: "0" },
+            { id: "b", text: "2" },
+            { id: "c", text: "3" },
+          ],
+          correctOptionIds: ["a", "b"],
+        },
+        right: { kind: "options", selectedOptionIds: ["b", "a"] },
+        wrong: { kind: "options", selectedOptionIds: ["a", "c"] },
+      };
+    case "short_answer":
+      return {
+        content: { ...base, prompt: "What is x after the loop?", accepted: ["5"] },
+        right: { kind: "text", text: " 5 " },
+        wrong: { kind: "text", text: "8" },
+      };
+    case "fill_blank":
+      return {
+        content: {
+          ...base,
+          prompt: "The loop runs ___ times.",
+          blanks: [["3", "three"]],
+        },
+        right: { kind: "blanks", values: ["three"] },
+        wrong: { kind: "blanks", values: ["2"] },
+      };
+    case "output_prediction":
+      return {
+        content: { ...base, prompt: "What does it print?", accepted: ["5"] },
+        right: { kind: "text", text: "5\n" },
+        wrong: { kind: "text", text: "5 8" },
+      };
+  }
+}
+
+describe.each(CODE_LANGUAGES)("%s", (language) => {
+  const code = PROGRAMS[language];
+
+  it("highlights the program", () => {
+    expect(highlightCode(code, language)).toContain('class="hljs-keyword"');
+  });
+
+  it.each(QUESTION_TYPES)("works as a %s question", (type) => {
+    const { content, right, wrong } = questionFor(type, code);
+    const parsed = questionContentSchema.parse(content);
+    const revision = exerciseType(type).toRevision(parsed as never);
+    expect(revision.codeSnippet).toBe(code);
+    expect(gradeResponse(revision, right)).toBe("correct");
+    expect(gradeResponse(revision, wrong)).toBe("incorrect");
+  });
+});

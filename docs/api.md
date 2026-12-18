@@ -111,6 +111,16 @@ The server grades; answer keys, explanations and correctness never reach the bro
 | `PATCH /api/sessions/:id` `{ action: "pause" \| "resume" }` | Elapsed time only counts while active. |
 | `POST /api/sessions/:id/complete` | End the session (also with unanswered items); returns a summary. |
 
+**Grading typed answers.** Grading is deterministic and done on the server (`src/server/grading`, one grader per type from the exercise-type registry).
+
+- Short answers ignore case (unless the question is case sensitive), extra spaces, and a full stop, `!` or `?` after a word ("Immutable." is `immutable`). After a digit the full stop counts, because `3.` and `3` are different values in code.
+- `nearMiss: true` (short answer and fill-in, off by default) grades a close answer as `uncertain` instead of wrong: the same answer in quotes or backticks, `len()` for `len`, a short phrase naming the answer ("the len function"), or one typo in an answer of five or more letters. Case still follows the question, and long answers are never "close". `uncertain` never counts against the student and never changes their review schedule.
+- Predict the output ignores trailing spaces and trailing blank lines. `exactWhitespace: true` makes them count, apart from one final newline.
+- Fill-in questions may mark blanks with `___` in the prompt or the code. When they do, the number of markers must equal the number of blanks. Play numbers them `[1]`, `[2]`, … in the order prompt then code, to match the "Blank 1", "Blank 2" inputs.
+- An equivalent expression (`len(items) - 1` for `-1`) is not detected: add it as another accepted answer.
+
+The session view includes `language` (the course language) so code is shown with syntax highlighting.
+
 ### Today's session (course-level)
 
 | Route | Purpose |

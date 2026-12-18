@@ -1,6 +1,7 @@
 import type { QuestionType } from "@/lib/exercise-types";
 import type { AnswerKey, QuestionResponse } from "@/lib/schemas";
-import { normalizeText, outputLines } from "./normalize";
+import { isNearMiss } from "./near-miss";
+import { exactOutput, normalizeShortAnswer, normalizeText, outputLines } from "./normalize";
 
 export type GradingOutcome = "correct" | "incorrect" | "uncertain";
 
@@ -26,25 +27,43 @@ const options: Grader = (key, response) => {
 
 const text: Grader = (key, response) => {
   if (key.kind !== "text" || response.kind !== "text") return "uncertain";
-  const given = normalizeText(response.text, key.caseSensitive);
-  return key.accepted.some((a) => normalizeText(a, key.caseSensitive) === given)
-    ? "correct"
-    : "incorrect";
+  const given = normalizeShortAnswer(response.text, key.caseSensitive);
+  if (key.accepted.some((a) => normalizeShortAnswer(a, key.caseSensitive) === given)) {
+    return "correct";
+  }
+  // Opt-in: close answers go to the owner instead of being marked wrong.
+  if (key.nearMiss && key.accepted.some((a) => isNearMiss(response.text, a, key.caseSensitive))) {
+    return "uncertain";
+  }
+  return "incorrect";
 };
 
 const blanks: Grader = (key, response) => {
   if (key.kind !== "blanks" || response.kind !== "blanks") return "uncertain";
   if (response.values.length !== key.blanks.length) return "incorrect";
-  return key.blanks.every((accepted, i) => {
-    const given = normalizeText(response.values[i] ?? "", key.caseSensitive);
-    return accepted.some((a) => normalizeText(a, key.caseSensitive) === given);
-  })
-    ? "correct"
-    : "incorrect";
+  let close = false;
+  for (const [i, accepted] of key.blanks.entries()) {
+    const value = response.values[i] ?? "";
+    const given = normalizeText(value, key.caseSensitive);
+    if (accepted.some((a) => normalizeText(a, key.caseSensitive) === given)) continue;
+    // One wrong blank is enough for "incorrect", unless every miss is close and the owner opted in.
+    if (key.nearMiss && accepted.some((a) => isNearMiss(value, a, key.caseSensitive))) {
+      close = true;
+      continue;
+    }
+    return "incorrect";
+  }
+  return close ? "uncertain" : "correct";
 };
 
 const output: Grader = (key, response) => {
   if (key.kind !== "text" || response.kind !== "text") return "uncertain";
+  if (key.exactWhitespace) {
+    const exact = exactOutput(response.text, key.caseSensitive);
+    return key.accepted.some((a) => exactOutput(a, key.caseSensitive) === exact)
+      ? "correct"
+      : "incorrect";
+  }
   const given = outputLines(response.text, key.caseSensitive);
   return key.accepted.some((a) => equalLines(outputLines(a, key.caseSensitive), given))
     ? "correct"

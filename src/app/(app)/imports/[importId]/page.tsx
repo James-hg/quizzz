@@ -35,6 +35,7 @@ export default async function ImportReviewPage({
         initial={initial}
         existingSets={sets.map((s) => ({ id: s.id, title: s.title }))}
         defaultTitle={draft.source?.filename.replace(/\.[^.]+$/, "") ?? "Imported questions"}
+        language={course.language}
       />
     </div>
   );

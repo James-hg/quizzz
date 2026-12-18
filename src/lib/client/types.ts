@@ -65,8 +65,14 @@ export type { QuestionType };
 
 export type OwnerAnswerKey =
   | { kind: "options"; correctOptionIds: string[] }
-  | { kind: "text"; accepted: string[]; caseSensitive: boolean }
-  | { kind: "blanks"; blanks: string[][]; caseSensitive: boolean }
+  | {
+      kind: "text";
+      accepted: string[];
+      caseSensitive: boolean;
+      nearMiss?: boolean;
+      exactWhitespace?: boolean;
+    }
+  | { kind: "blanks"; blanks: string[][]; caseSensitive: boolean; nearMiss?: boolean }
   | { kind: "unresolved" };
 
 /** A question as its owner sees it in the editor (includes the answer key). */
@@ -153,6 +159,8 @@ export type PlaySession = {
   /** Null for a planned review or exam session, which draws from the whole course. */
   questionSetId: string | null;
   courseId: string;
+  /** The course language, for code highlighting. Null for a non-programming course. */
+  language: string | null;
   mode: string;
   revealMode: RevealMode;
   /** Set for planned review and exam sessions: new questions stop once it is used up. */

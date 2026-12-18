@@ -18,6 +18,13 @@
   --info-bg: #e8effc;
   --focus: #1b66e6;
   --radius: 10px;
+  /* Code highlighting: decorative only (never the sole carrier of meaning), readable on --surface-2. */
+  --code-keyword: #7a2bb5;
+  --code-string: #17653c;
+  --code-comment: #566176;
+  --code-number: #8a4500;
+  --code-title: #2753c7;
+  --code-builtin: #9b1c5a;
   color-scheme: light dark;
 }
 
@@ -40,6 +47,12 @@
     --warn-bg: #382b0e;
     --info-bg: #1a2744;
     --focus: #8db3ff;
+    --code-keyword: #d2a8ff;
+    --code-string: #7fd6a4;
+    --code-comment: #a3adc0;
+    --code-number: #f2c66d;
+    --code-title: #9bb9ff;
+    --code-builtin: #ff9bc4;
   }
 }
 
@@ -320,9 +333,40 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.75rem;
+  /* Long lines scroll inside the block, never the page (checked at 375px). */
   overflow-x: auto;
+  max-width: 100%;
   white-space: pre;
   font-size: 0.92rem;
+  tab-size: 4;
+}
+.code:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.code .hljs-keyword,
+.code .hljs-literal,
+.code .hljs-meta {
+  color: var(--code-keyword);
+}
+.code .hljs-string,
+.code .hljs-char {
+  color: var(--code-string);
+}
+.code .hljs-comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.code .hljs-number {
+  color: var(--code-number);
+}
+.code .hljs-title,
+.code .hljs-function {
+  color: var(--code-title);
+}
+.code .hljs-built_in,
+.code .hljs-type {
+  color: var(--code-builtin);
 }
 [aria-invalid="true"] {
   border-color: var(--danger);
@@ -347,6 +391,8 @@ fieldset {
   border-radius: 8px;
   padding: 0.75rem;
   margin: 0;
+  /* Browsers give fieldsets min-width: min-content, so wide code would widen the page. */
+  min-width: 0;
 }
 legend {
   font-weight: 600;

@@ -1,6 +1,8 @@
 "use client";
 
 import { responseKindOf } from "@/lib/exercise-types";
+import { CodeBlock } from "../code/CodeBlock";
+import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
@@ -124,6 +126,8 @@ export function PlayScreen({ initial, setTitle }: Props) {
   const [state, dispatch] = useReducer(playReducer, initial, initialState);
   const { session, phase } = state;
   const question = session.current;
+  // Fill-in questions number their ___ markers so they line up with "Blank 1", "Blank 2", ...
+  const blanksQuestion = question ? responseKindOf(question.type) === "blanks" : false;
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   // Exam practice and "results at the end" sessions give no help, so the panel is not offered.
@@ -238,7 +242,9 @@ export function PlayScreen({ initial, setTitle }: Props) {
             />
           </div>
         ) : null}
-        {session.revealMode !== "each" ? <ResultsReview items={session.items} /> : null}
+        {session.revealMode !== "each" ? (
+          <ResultsReview items={session.items} language={session.language} />
+        ) : null}
       </div>
     );
   }
@@ -354,12 +360,21 @@ export function PlayScreen({ initial, setTitle }: Props) {
                   Second try: you did not get this one right earlier
                 </p>
               ) : null}
-              <legend className="question-prompt">{question.prompt}</legend>
+              <legend className="question-prompt">
+                {blanksQuestion ? numberBlanks(question.prompt) : question.prompt}
+              </legend>
               {question.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
                 <img className="question-image" src={question.image.url} alt={question.image.alt} />
               ) : null}
-              {question.codeSnippet ? <pre className="code">{question.codeSnippet}</pre> : null}
+              {question.codeSnippet ? (
+                <CodeBlock
+                  code={question.codeSnippet}
+                  language={session.language}
+                  numberedBlanks={blanksQuestion}
+                  firstBlank={countBlankMarkers(question.prompt) + 1}
+                />
+              ) : null}
 
               {responseKindOf(question.type) === "options" ? (
                 <ul className="options">

@@ -17,6 +17,10 @@ export type QuestionDraft = {
   /** One entry per blank; alternatives for a blank are separated by " | " in the UI. */
   blanks: string[][];
   caseSensitive: boolean;
+  /** Short answer and fill-in: close answers are "uncertain" (you review them), not wrong. */
+  nearMiss: boolean;
+  /** Predict the output: trailing spaces and blank lines must match. */
+  exactWhitespace: boolean;
   approve: boolean;
 };
 
@@ -40,6 +44,8 @@ export function emptyDraft(type: QuestionType = "mcq_single"): QuestionDraft {
     accepted: [""],
     blanks: [[""]],
     caseSensitive: type === "output_prediction",
+    nearMiss: false,
+    exactWhitespace: false,
     approve: true,
   };
 }
@@ -61,10 +67,13 @@ export function draftFromQuestion(q: OwnerQuestionView): QuestionDraft {
   if (key.kind === "text") {
     draft.accepted = key.accepted;
     draft.caseSensitive = key.caseSensitive;
+    draft.nearMiss = key.nearMiss ?? false;
+    draft.exactWhitespace = key.exactWhitespace ?? false;
   }
   if (key.kind === "blanks") {
     draft.blanks = key.blanks;
     draft.caseSensitive = key.caseSensitive;
+    draft.nearMiss = key.nearMiss ?? false;
   }
   return draft;
 }
@@ -112,12 +121,16 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
       ...common,
       blanks: draft.blanks.map((alts) => alts.map((a) => a.trim()).filter(Boolean)),
       caseSensitive: draft.caseSensitive,
+      nearMiss: draft.nearMiss,
     };
   }
   return {
     ...common,
     accepted: draft.accepted.map((a) => a.trim()).filter(Boolean),
     caseSensitive: draft.caseSensitive,
+    ...(draft.type === "output_prediction"
+      ? { exactWhitespace: draft.exactWhitespace }
+      : { nearMiss: draft.nearMiss }),
   };
 }
 

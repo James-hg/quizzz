@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
-import { usesOptions } from "@/lib/exercise-types";
+import { responseKindOf, usesOptions } from "@/lib/exercise-types";
 import type { OwnerQuestionView, SavedRewriteView } from "@/lib/client/types";
 import { editorHref, matchesFilter, type QuestionFilter } from "@/lib/playability";
 import { Alert } from "../ui/Alert";
@@ -13,6 +13,7 @@ import { TYPE_LABELS, draftFromQuestion, emptyDraft } from "./draft";
 import type { ImageChange } from "./image";
 import { QuestionForm } from "./QuestionForm";
 import { QuestionRewrite } from "./rewrite/QuestionRewrite";
+import { CodeBlock } from "../code/CodeBlock";
 
 const EVIDENCE_LABEL: Record<string, { label: string; tone: string }> = {
   human_reviewed: { label: "Reviewed", tone: "badge-ok" },
@@ -89,6 +90,8 @@ type Props = {
   questions: OwnerQuestionView[];
   /** From the `?filter=` URL parameter, so links such as "Review them" open the right view. */
   filter?: QuestionFilter;
+  /** The course language, for code highlighting. */
+  language?: string | null;
 };
 
 export function QuestionEditor({
@@ -98,6 +101,7 @@ export function QuestionEditor({
   maxImageBytes = 2 * 1024 * 1024,
   aiEnabled = false,
   rewrites = {},
+  language = null,
 }: Props) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -316,7 +320,13 @@ export function QuestionEditor({
                       // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route
                       <img className="question-image" src={q.image.url} alt={q.image.alt} />
                     ) : null}
-                    {q.codeSnippet ? <pre className="code">{q.codeSnippet}</pre> : null}
+                    {q.codeSnippet ? (
+                      <CodeBlock
+                        code={q.codeSnippet}
+                        language={language}
+                        numberedBlanks={responseKindOf(q.type) === "blanks"}
+                      />
+                    ) : null}
                     <AnswerSummary q={q} />
                     {q.explanation ? (
                       <p className="small muted">Explanation: {q.explanation}</p>
@@ -387,6 +397,7 @@ export function QuestionEditor({
                       />
                     </div>
                     <QuestionRewrite
+                      language={language}
                       question={q}
                       aiEnabled={aiEnabled}
                       rewrites={rewrites[q.id] ?? []}

@@ -78,6 +78,7 @@ export default async function EditSetPage({
         maxImageBytes={getEnv().MAX_IMAGE_BYTES}
         aiEnabled={getEnv().AI_PROVIDER !== "disabled"}
         rewrites={JSON.parse(JSON.stringify(pendingRewrites))}
+        language={course.language}
       />
 
       <AssistantPanel

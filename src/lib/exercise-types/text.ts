@@ -17,6 +17,10 @@ const textContent = <T extends "short_answer" | "output_prediction">(
     ...baseContent,
     accepted: z.array(nonEmptyAnswer).min(1, "needs at least 1 accepted answer"),
     caseSensitive: z.boolean().default(caseSensitiveDefault),
+    /** Short answer: grade close answers as "uncertain" (owner reviews) instead of wrong. */
+    nearMiss: z.boolean().optional(),
+    /** Output prediction: trailing spaces and blank lines must match too. */
+    exactWhitespace: z.boolean().optional(),
   });
 
 export const shortAnswerContent = textContent("short_answer", false);
@@ -42,13 +46,22 @@ function textType<T extends "short_answer" | "output_prediction">(
         kind: "text",
         accepted: content.accepted,
         caseSensitive: content.caseSensitive,
+        // Stored only when on, so existing keys keep their exact shape.
+        ...(content.nearMiss ? { nearMiss: true } : {}),
+        ...(content.exactWhitespace ? { exactWhitespace: true } : {}),
       },
       exercise: null,
     }),
     toContentInput: (revision) => {
       const key = revision.answerKey;
       return key.kind === "text"
-        ? { ...commonInput(revision), accepted: key.accepted, caseSensitive: key.caseSensitive }
+        ? {
+            ...commonInput(revision),
+            accepted: key.accepted,
+            caseSensitive: key.caseSensitive,
+            nearMiss: key.nearMiss ?? false,
+            exactWhitespace: key.exactWhitespace ?? false,
+          }
         : { ...commonInput(revision), accepted: [] };
     },
     responseProblem: (_revision, response) =>
