@@ -391,6 +391,8 @@ fieldset {
   border-radius: 8px;
   padding: 0.75rem;
   margin: 0;
+  /* Browsers give fieldsets min-width: min-content, so wide code would widen the page. */
+  min-width: 0;
 }
 legend {
   font-weight: 600;
