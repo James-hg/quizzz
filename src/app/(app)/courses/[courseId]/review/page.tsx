@@ -34,7 +34,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ courseI
           </p>
         </div>
       </div>
-      <ReviewQueue courseId={course.id} queue={initial} />
+      <ReviewQueue courseId={course.id} queue={initial} language={course.language} />
     </div>
   );
 }

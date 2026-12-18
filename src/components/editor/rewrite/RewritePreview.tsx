@@ -1,9 +1,12 @@
+import { CodeBlock } from "../../code/CodeBlock";
 import type { RewriteContent } from "@/lib/client/types";
 
 type Props = {
   title: string;
   content: RewriteContent;
   /** Parts to mark as changed. */
+  /** The course language, for code highlighting. */
+  language?: string | null;
   changed?: {
     prompt?: boolean;
     code?: boolean;
@@ -16,7 +19,7 @@ type Props = {
 const mark = (on?: boolean) => (on ? <span className="badge badge-warn">changed</span> : null);
 
 /** A read-only view of one version of a question, used for "original" and "proposed". */
-export function RewritePreview({ title, content, changed = {} }: Props) {
+export function RewritePreview({ title, content, language = null, changed = {} }: Props) {
   return (
     <section className="card" aria-label={title}>
       <h4 style={{ margin: "0 0 0.5rem" }}>{title}</h4>
@@ -24,9 +27,10 @@ export function RewritePreview({ title, content, changed = {} }: Props) {
         {content.prompt} {mark(changed.prompt)}
       </p>
       {content.codeSnippet ? (
-        <pre className="code">
-          {content.codeSnippet} {mark(changed.code)}
-        </pre>
+        <>
+          <CodeBlock code={content.codeSnippet} language={language} />
+          {mark(changed.code)}
+        </>
       ) : null}
       {content.options ? (
         <ul className="options">

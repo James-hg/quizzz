@@ -13,6 +13,7 @@ import type {
 import { CHECK_LABEL, REQUIRED_CHECK_NAMES } from "@/lib/content-check-labels";
 import { REWRITE_MODE_LABELS } from "@/lib/rewrite";
 import { Alert } from "../ui/Alert";
+import { CodeBlock, CodeLanguageProvider } from "../code/CodeBlock";
 import { AnswerSummary } from "../editor/QuestionEditor";
 
 const RESULT_LABEL: Record<CheckResultView["result"], { text: string; tone: string }> = {
@@ -128,7 +129,7 @@ function QuestionItem({
         </span>
       </div>
       <p className="question-prompt">{q.prompt}</p>
-      {q.codeSnippet ? <pre className="code">{q.codeSnippet}</pre> : null}
+      {q.codeSnippet ? <CodeBlock code={q.codeSnippet} /> : null}
       <AnswerSummary q={q} />
       {q.explanation ? <p className="small muted">Explanation: {q.explanation}</p> : null}
 
@@ -245,7 +246,23 @@ function RewriteItem({ item }: { item: QueueRewriteView }) {
   );
 }
 
-export function ReviewQueue({ courseId, queue }: { courseId: string; queue: ReviewQueueView }) {
+export function ReviewQueue({
+  language,
+  ...props
+}: {
+  courseId: string;
+  queue: ReviewQueueView;
+  /** The course language, for code highlighting. */
+  language?: string | null;
+}) {
+  return (
+    <CodeLanguageProvider language={language}>
+      <ReviewQueueInner {...props} />
+    </CodeLanguageProvider>
+  );
+}
+
+function ReviewQueueInner({ courseId, queue }: { courseId: string; queue: ReviewQueueView }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmed, setConfirmed] = useState(false);

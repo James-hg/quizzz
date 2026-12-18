@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { LANGUAGE_LABELS } from "@/lib/labels";
 import { numberBlanks } from "@/lib/code";
 
+const CodeLanguageContext = createContext<string | null>(null);
+
+/** Sets the course language for every CodeBlock inside, so pages need not pass it down. */
+export function CodeLanguageProvider({
+  language,
+  children,
+}: {
+  language: string | null | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <CodeLanguageContext.Provider value={language ?? null}>{children}</CodeLanguageContext.Provider>
+  );
+}
+
 type Props = {
   code: string;
-  /** The course language. Without one the code is shown plain. */
+  /** The course language. Defaults to the nearest CodeLanguageProvider; without one, plain. */
   language?: string | null;
   /** Show `___` markers as numbered slots, for fill-in-the-blank questions. */
   numberedBlanks?: boolean;
@@ -17,7 +32,9 @@ type Props = {
  * highlighter has loaded, so the code is readable even if that never happens. Wide lines scroll
  * inside the block, never the page, and the block can be scrolled with the keyboard.
  */
-export function CodeBlock({ code, language, numberedBlanks = false }: Props) {
+export function CodeBlock({ code, language: explicit, numberedBlanks = false }: Props) {
+  const fromContext = useContext(CodeLanguageContext);
+  const language = explicit === undefined ? fromContext : explicit;
   const shown = numberedBlanks ? numberBlanks(code) : code;
   const [html, setHtml] = useState<{ source: string; html: string } | null>(null);
 

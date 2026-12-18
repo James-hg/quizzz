@@ -1,3 +1,5 @@
+import { responseKindOf } from "@/lib/exercise-types";
+import { CodeBlock } from "../code/CodeBlock";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
 
 /** The student's own answer, in words. */
@@ -33,7 +35,14 @@ const mark = (outcome?: string) =>
  * Every answer of a finished session with its correct answer: the reason to hold results back
  * until the end. A retry is shown under its first try.
  */
-export function ResultsReview({ items }: { items: PlayItem[] }) {
+export function ResultsReview({
+  items,
+  language = null,
+}: {
+  items: PlayItem[];
+  /** The course language, for code highlighting. */
+  language?: string | null;
+}) {
   const answered = items.filter(
     (i): i is Answered => i.status === "answered" && Boolean(i.question),
   );
@@ -58,7 +67,13 @@ export function ResultsReview({ items }: { items: PlayItem[] }) {
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route
                 <img className="question-image" src={question.image.url} alt={question.image.alt} />
               ) : null}
-              {question.codeSnippet ? <pre className="code">{question.codeSnippet}</pre> : null}
+              {question.codeSnippet ? (
+                <CodeBlock
+                  code={question.codeSnippet}
+                  language={language}
+                  numberedBlanks={responseKindOf(question.type) === "blanks"}
+                />
+              ) : null}
               <p className="small">
                 <span aria-label={result.outcome}>{mark(result.outcome)}</span> Your answer:{" "}
                 {describeResponse(question, result.response)}

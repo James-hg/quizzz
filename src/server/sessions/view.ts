@@ -7,7 +7,7 @@ import { revealAnswer } from "@/server/grading";
 import { disclosureFor, isEnded, type Disclosure, type Pass } from "./reveal";
 import type { Database } from "@/server/db";
 import { parseRevisionJson } from "@/server/db/repositories/questions";
-import { attempts, questionRevisions, studySessions } from "@/server/db/schema";
+import { attempts, courses, questionRevisions, studySessions } from "@/server/db/schema";
 
 export type SessionRow = typeof studySessions.$inferSelect;
 type AttemptRow = typeof attempts.$inferSelect;
@@ -116,9 +116,11 @@ export function firstPendingIndex(items: { status: string }[]): number {
 }
 
 export async function buildSessionView(db: Database, session: SessionRow, now: Date) {
-  const [sessionAttempts, revisions] = await Promise.all([
+  const [sessionAttempts, revisions, [course]] = await Promise.all([
     loadAttempts(db, session.id),
     loadPinnedRevisions(db, session),
+    // The course language, so code is highlighted as the course's language.
+    db.select({ language: courses.language }).from(courses).where(eq(courses.id, session.courseId)),
   ]);
   const attemptAt = new Map(sessionAttempts.map((a) => [`${a.questionId}:${a.pass}`, a]));
   const ended = isEnded(session.state);
@@ -176,6 +178,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
     id: session.id,
     questionSetId: session.questionSetId,
     courseId: session.courseId,
+    language: course?.language ?? null,
     mode: session.mode,
     revealMode: session.revealMode,
     timeBudgetMinutes: session.timeBudgetMinutes,

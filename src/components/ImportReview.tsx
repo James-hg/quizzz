@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeBlock, CodeLanguageProvider } from "./code/CodeBlock";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { apiFetch, errorMessage } from "@/lib/client/api";
@@ -18,6 +19,8 @@ type Props = {
   initial: ImportView;
   existingSets: { id: string; title: string }[];
   defaultTitle: string;
+  /** The course language, for code highlighting. */
+  language?: string | null;
 };
 
 const DECISION_LABEL: Record<ImportItemView["decision"], string> = {
@@ -33,7 +36,15 @@ function isQuestion(
   return item.payload.kind === "question";
 }
 
-export function ImportReview({ initial, existingSets, defaultTitle }: Props) {
+export function ImportReview(props: Props) {
+  return (
+    <CodeLanguageProvider language={props.language}>
+      <ImportReviewInner {...props} />
+    </CodeLanguageProvider>
+  );
+}
+
+function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -334,7 +345,7 @@ function ImportItemCard({
               ) : null}
             </div>
           ) : null}
-          {payload.codeSnippet ? <pre className="code">{payload.codeSnippet}</pre> : null}
+          {payload.codeSnippet ? <CodeBlock code={payload.codeSnippet} /> : null}
           <ul className="options">
             {payload.options.map((o) => {
               const correct = payload.correctOptionIds.includes(o.id);

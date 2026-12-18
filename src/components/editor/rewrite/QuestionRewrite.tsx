@@ -15,9 +15,11 @@ type Props = {
   rewrites: SavedRewriteView[];
   /** Whether the server can ask the AI. Saved proposals can still be accepted or dismissed. */
   aiEnabled: boolean;
+  /** The course language, for code highlighting. */
+  language?: string | null;
 };
 
-export function QuestionRewrite({ question, rewrites, aiEnabled }: Props) {
+export function QuestionRewrite({ question, rewrites, aiEnabled, language = null }: Props) {
   const router = useRouter();
   const { ensureConsent, explain, dialog } = useAiConsent();
   const [generating, setGenerating] = useState<RewriteMode | null>(null);
@@ -113,9 +115,10 @@ export function QuestionRewrite({ question, rewrites, aiEnabled }: Props) {
             </Alert>
           ))}
           <div className="grid">
-            <RewritePreview title="Original" content={original} />
+            <RewritePreview title="Original" content={original} language={language} />
             <RewritePreview
               title="Proposed"
+              language={language}
               content={proposal.content}
               changed={changedParts(original, proposal.content)}
             />
@@ -146,7 +149,7 @@ export function QuestionRewrite({ question, rewrites, aiEnabled }: Props) {
       ) : null}
 
       {rewrites.map((rewrite) => (
-        <SavedRewrite key={rewrite.id} rewrite={rewrite} original={original} />
+        <SavedRewrite key={rewrite.id} rewrite={rewrite} original={original} language={language} />
       ))}
     </div>
   );
@@ -155,9 +158,11 @@ export function QuestionRewrite({ question, rewrites, aiEnabled }: Props) {
 function SavedRewrite({
   rewrite,
   original,
+  language,
 }: {
   rewrite: SavedRewriteView;
   original: ReturnType<typeof contentFromQuestion>;
+  language: string | null;
 }) {
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
@@ -202,9 +207,10 @@ function SavedRewrite({
       ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className="grid">
-        <RewritePreview title="Current question" content={original} />
+        <RewritePreview title="Current question" content={original} language={language} />
         <RewritePreview
           title="Proposal"
+          language={language}
           content={rewrite.content}
           changed={changedParts(original, rewrite.content)}
         />

@@ -1,6 +1,7 @@
 "use client";
 
 import { responseKindOf } from "@/lib/exercise-types";
+import { CodeBlock } from "../code/CodeBlock";
 import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
@@ -238,7 +239,9 @@ export function PlayScreen({ initial, setTitle }: Props) {
             />
           </div>
         ) : null}
-        {session.revealMode !== "each" ? <ResultsReview items={session.items} /> : null}
+        {session.revealMode !== "each" ? (
+          <ResultsReview items={session.items} language={session.language} />
+        ) : null}
       </div>
     );
   }
@@ -359,7 +362,13 @@ export function PlayScreen({ initial, setTitle }: Props) {
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
                 <img className="question-image" src={question.image.url} alt={question.image.alt} />
               ) : null}
-              {question.codeSnippet ? <pre className="code">{question.codeSnippet}</pre> : null}
+              {question.codeSnippet ? (
+                <CodeBlock
+                  code={question.codeSnippet}
+                  language={session.language}
+                  numberedBlanks={responseKindOf(question.type) === "blanks"}
+                />
+              ) : null}
 
               {responseKindOf(question.type) === "options" ? (
                 <ul className="options">

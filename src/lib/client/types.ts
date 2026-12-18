@@ -153,6 +153,8 @@ export type PlaySession = {
   /** Null for a planned review or exam session, which draws from the whole course. */
   questionSetId: string | null;
   courseId: string;
+  /** The course language, for code highlighting. Null for a non-programming course. */
+  language: string | null;
   mode: string;
   revealMode: RevealMode;
   /** Set for planned review and exam sessions: new questions stop once it is used up. */

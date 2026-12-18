@@ -17,6 +17,7 @@ export const session = (overrides: Partial<PlaySession> = {}): PlaySession => ({
   id: "s1",
   questionSetId: "set1",
   courseId: "c1",
+  language: "python",
   mode: "quiz",
   state: "active",
   startedAt: "2026-01-01T00:00:00Z",
