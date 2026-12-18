@@ -109,7 +109,7 @@ Implement #102 as written:
 
 **Tests:** integration tests through `PATCH /api/questions/:id`, and a component test.
 
-### WP-C1: Exercise-type registry (refactor before adding types)
+### WP-C1: Exercise-type registry, refactor before adding types (#107)
 **Why:** a question type is handled across about 11 files today (`enums.ts`, `question-input.ts`, `answer-key.ts`, `response.ts`, `grading/index.ts`, `answers.ts` `validateResponseShape`, `content-checks/checks.ts`, `tutor/leak.ts`, `QuestionForm.tsx`, `draft.ts`, `PlayScreen.tsx`, `sample-course.ts`, `eval.ts`). Adding 4 types without a registry will drift.
 
 **Design:** `src/lib/exercise-types/` holds one module per type, exporting:
@@ -128,7 +128,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - No behaviour change for the existing 5 types (all current tests pass).
 - One table-driven test asserts every type is registered in every layer.
 
-### WP-C2: Code rendering and trace / predict-output (rewrite #38)
+### WP-C2: Code rendering and trace / predict-output (#38)
 - **Syntax highlighting** for all 5 languages (pick a maintained, license-compatible highlighter; prefer server-side rendering to keep the bundle small). Code blocks scroll horizontally inside the block only; check at 375px.
 - **Trace exercises:**
   - Upgrade `output_prediction`: line-ending and trailing-whitespace normalization, plus an optional exact mode.
@@ -140,7 +140,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 
 **Acceptance:** each type × each language has a fixture test; code is readable on mobile.
 
-### WP-C3: Parsons problems (new issue)
+### WP-C3: Parsons problems (#108)
 - **Type `parsons`:**
   - `exercise = { lines: [{ id, text }], distractorIds: [], indentMatters: boolean }` (indent matters by default for Python).
   - Answer key `{ kind: "order", lineIds: [], indents?: number[], alternatives?: { lineIds, indents }[] }`.
@@ -154,7 +154,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - Answer order never leaks before submission (the play payload is tested).
 - An alternative valid order is accepted.
 
-### WP-C4: Text, Markdown and source-code import (rewrite #32)
+### WP-C4: Text, Markdown and source-code import (#32)
 - **Extractors:**
   - TXT and Markdown (heading anchors, code fences kept as `code` blocks).
   - Source files `.py .java .c .cpp .h .js`: language from the extension; blocks per top-level function/class or per file; line anchors `{ type: "line", line }`.
@@ -167,7 +167,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - An XSS test on Markdown.
 - `GET /api/import/formats` lists the new formats.
 
-### WP-C5: Find and fix the bug (new issue)
+### WP-C5: Find and fix the bug (#109)
 - **Type `bug_fix`:**
   - `exercise = { buggyCode, language }`.
   - Answer key `{ kind: "code_fix", bugLines: number[], fixes: string[] }` (one or more accepted fixed versions).
@@ -180,7 +180,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 
 **Acceptance:** exact fix → correct; wrong line → incorrect; different but plausible fix → uncertain; no fix text before submission.
 
-### WP-C6: In-browser code runner, Python + JavaScript (new issue; replaces D6's approach for Py/JS)
+### WP-C6: In-browser code runner, Python + JavaScript (#110; replaces D6's approach for Py/JS)
 - **Design:**
   - A Web Worker per run. Python through **Pyodide**; JavaScript in a dedicated worker (no DOM, no `fetch` or `importScripts` after start, no network).
   - Hard **time limit** (terminate the worker), output-size cap, memory guard, a **Stop** button, and stdin from the test case.
@@ -196,7 +196,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - Works offline after the first load (if self-hosted).
 - Unit tests for the harness with a fake worker, plus a Playwright smoke test in WP-E5.
 
-### WP-C7: Write-code exercises (new issue)
+### WP-C7: Write-code exercises (#111)
 - **Type `write_code`:**
   - `exercise = { language, starterCode, tests: [{ id, name, kind: "io" | "call", stdin?, args?, expected, compare: "exact" | "trimmed" | "float" }] }`. Tests are public by decision.
   - Answer key `{ kind: "reference", solution }`: server-only, never sent to the browser.
@@ -221,7 +221,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - Attempts are `practice`/`self`.
 - An exam session contains no write-code items.
 
-### WP-C8: AI tutor never writes full solutions (new issue)
+### WP-C8: AI tutor never writes full solutions (#112)
 - **Change the tutor** (`src/server/tutor/help.ts`, `src/lib/schemas/assistance.ts`, prompt in `buildPrompt`):
   - For code exercises, "Show the full explanation" explains the approach and the concepts **without solution code**.
   - "Show a similar example" uses a **different** problem, which can contain code.
@@ -234,7 +234,7 @@ A server-side `src/server/grading/<type>.ts` holds the grader. Existing switch s
 - A model output that pastes the reference solution is refused (unit test with a mocked provider).
 - `why_wrong` points at the bug without producing the corrected program.
 
-### WP-C9: Shared practice sets, tutor to students (new issue)
+### WP-C9: Shared practice sets, tutor to students (#113)
 - **Tables:** `shared_sets (id, owner_id, question_set_id, code unique, title, created_at, revoked_at)`. Add `question_sets.origin` value `'shared'` and `question_sets.shared_set_id`.
 - **Publish:** the owner publishes a set. A short join code plus link `/join/<code>` (unguessable: ≥ 10 random characters).
   - **Only playable, approved revisions** are shared (`classifyQuestion` = playable).
@@ -289,7 +289,7 @@ Implement as written, with the CS adaptations:
 - **D4 prequestions:** "predict what this prints" before the section. `activity_role = prequestion`, never scored.
 - **D5:** UI for D2 and D4.
 
-### WP-D6: Java / C / C++ in-browser running, research + go/no-go (rewrite #44). Partly BLOCKED.
+### WP-D6: Java / C / C++ in-browser running, research + go/no-go (#44). Partly BLOCKED.
 - **Research per language:** find maintained, license-compatible in-browser options (e.g. WebAssembly toolchains or JVMs). For each, measure download size, startup time, compile+run time on 10 exercises from the sample courses, and correctness.
 - **Write** `docs/code-runner.md` with a recommendation per language. **Stop:** the owner decides per language.
 - **Only after the owner approves a language:** add it behind the WP-C6 `runCode` interface and enable its write-code exercises.
