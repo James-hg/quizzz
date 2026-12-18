@@ -65,8 +65,14 @@ export type { QuestionType };
 
 export type OwnerAnswerKey =
   | { kind: "options"; correctOptionIds: string[] }
-  | { kind: "text"; accepted: string[]; caseSensitive: boolean }
-  | { kind: "blanks"; blanks: string[][]; caseSensitive: boolean }
+  | {
+      kind: "text";
+      accepted: string[];
+      caseSensitive: boolean;
+      nearMiss?: boolean;
+      exactWhitespace?: boolean;
+    }
+  | { kind: "blanks"; blanks: string[][]; caseSensitive: boolean; nearMiss?: boolean }
   | { kind: "unresolved" };
 
 /** A question as its owner sees it in the editor (includes the answer key). */

@@ -345,6 +345,27 @@ export function QuestionForm({
           Case sensitive
         </label>
       ) : null}
+      {draft.type === "short_answer" || draft.type === "fill_blank" ? (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={draft.nearMiss}
+            onChange={(e) => set({ nearMiss: e.target.checked })}
+          />
+          Send close answers to me for review instead of marking them wrong (for example{" "}
+          <code>len()</code> for <code>len</code>, or one typo)
+        </label>
+      ) : null}
+      {draft.type === "output_prediction" ? (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={draft.exactWhitespace}
+            onChange={(e) => set({ exactWhitespace: e.target.checked })}
+          />
+          Exact whitespace (trailing spaces and blank lines must match)
+        </label>
+      ) : null}
 
       <div className="field">
         <label htmlFor={`${uid}-expl`}>Explanation (shown after answering)</label>

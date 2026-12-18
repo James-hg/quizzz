@@ -17,3 +17,24 @@ export function outputLines(value: string, caseSensitive: boolean): string[] {
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
   return lines;
 }
+
+/**
+ * A short answer as written in a sentence: a full stop, exclamation or question mark after a
+ * word is dropped ("Immutable." is "immutable"). After a digit it is kept, because in code `3.`
+ * and `3` are different values.
+ */
+export function normalizeShortAnswer(value: string, caseSensitive: boolean): string {
+  return normalizeText(value, caseSensitive).replace(/(?<=\p{L})[.!?]+$/u, "");
+}
+
+/**
+ * Program output compared exactly: only line endings are unified and one final newline is
+ * ignored (nobody types it). Trailing spaces and blank lines count.
+ */
+export function exactOutput(value: string, caseSensitive: boolean): string {
+  const unified = value
+    .normalize("NFC")
+    .replace(/\r\n|\r/g, "\n")
+    .replace(/\n$/, "");
+  return caseSensitive ? unified : unified.toLowerCase();
+}
