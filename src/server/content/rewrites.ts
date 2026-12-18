@@ -179,6 +179,33 @@ async function ownedRewrite(db: Database, userId: string, rewriteId: string) {
 }
 
 /**
+ * Runs the content checks on a proposal before it becomes a question or a revision, and refuses
+ * it when a required one fails. Accepting is an approval, so it is held to the review queue's bar.
+ */
+async function requiredChecksPass(
+  db: Database,
+  userId: string,
+  questionSetId: string,
+  content: QuestionContent,
+  baseline: Awaited<ReturnType<typeof importedBaseline>>,
+) {
+  const { courseId } = await assertOwnsQuestionSet(db, userId, questionSetId);
+  const { results } = await evaluateCandidate(
+    db,
+    { userId, courseId, baseline },
+    content as unknown as Record<string, unknown>,
+    [],
+  );
+  const failed = failedRequired(results);
+  if (failed.length > 0) {
+    throw conflict("Some checks failed, so this proposal cannot be accepted.", "checks_failed", {
+      failed: failed.map((f) => f.name),
+    });
+  }
+  return results;
+}
+
+/**
  * Accepting is the owner's review: it becomes a new revision of the question (or a separate
  * question) that counts as reviewed and can be practised. Origin stays AI-derived, so where it
  * came from is kept. A retry of an accepted proposal returns the same result.
@@ -224,26 +251,14 @@ export async function acceptRewrite(
           "stale_proposal",
         );
       }
-      // The same checks as for any generated content, run on the proposal before it can replace
-      // the question. An answer that differs from the imported one needs the owner's reason.
-      const baseline = await importedBaseline(database, row.questionId);
-      const { courseId } = await assertOwnsQuestionSet(database, userId, original.questionSetId);
-      const { results } = await evaluateCandidate(
+      // An answer that differs from the imported one needs the owner's reason.
+      const results = await requiredChecksPass(
         database,
-        { userId, courseId, baseline },
-        row.content as unknown as Record<string, unknown>,
-        [],
+        userId,
+        original.questionSetId,
+        row.content,
+        await importedBaseline(database, row.questionId),
       );
-      const failed = failedRequired(results);
-      if (failed.length > 0) {
-        throw conflict(
-          "Some checks failed, so this cannot replace the question.",
-          "checks_failed",
-          {
-            failed: failed.map((f) => f.name),
-          },
-        );
-      }
       if (keyConflict(results) && !input.keyConflictReason) {
         throw conflict(
           "The answer differs from the imported one. Say why you are keeping it.",
@@ -271,6 +286,8 @@ export async function acceptRewrite(
         conflictReason: input.keyConflictReason ?? null,
       });
     } else {
+      // A new question has no imported answer to agree with, but it gets the same required checks.
+      await requiredChecksPass(database, userId, original.questionSetId, row.content, null);
       const [last] = await database
         .select({ p: max(questions.position) })
         .from(questions)
@@ -296,6 +313,13 @@ export async function acceptRewrite(
       );
       resultQuestionId = created!.id;
       revisionId = revision.id;
+      const { runId } = await runContentChecks(database, userId, revision.id, { persist: true });
+      await database.insert(contentReviewDecisions).values({
+        questionRevisionId: revision.id,
+        checkRunId: runId,
+        reviewerId: userId,
+        decision: "approve",
+      });
     }
 
     await database

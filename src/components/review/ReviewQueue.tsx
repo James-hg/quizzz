@@ -10,19 +10,10 @@ import type {
   QueueRewriteView,
   ReviewQueueView,
 } from "@/lib/client/types";
+import { CHECK_LABEL, REQUIRED_CHECK_NAMES } from "@/lib/content-check-labels";
 import { REWRITE_MODE_LABELS } from "@/lib/rewrite";
 import { Alert } from "../ui/Alert";
 import { AnswerSummary } from "../editor/QuestionEditor";
-
-const CHECK_LABEL: Record<CheckResultView["name"], string> = {
-  schema_valid: "Question is well formed",
-  supported_type: "Question type is supported",
-  correct_option_count: "Right number of correct options",
-  source_ids: "Cited passages exist and are yours",
-  excerpt_fidelity: "Quoted words appear in the passage",
-  explanation_answer_agreement: "Explanation names the same answer",
-  imported_key_agreement: "Same answer as the imported question",
-};
 
 const RESULT_LABEL: Record<CheckResultView["result"], { text: string; tone: string }> = {
   pass: { text: "Passed", tone: "badge-good" },
@@ -36,15 +27,6 @@ const ORIGIN_LABEL: Record<string, string> = {
   ai_variant: "AI-varied",
   sample: "Sample",
 };
-
-const REQUIRED = new Set<CheckResultView["name"]>([
-  "schema_valid",
-  "supported_type",
-  "correct_option_count",
-  "source_ids",
-  "excerpt_fidelity",
-  "explanation_answer_agreement",
-]);
 
 function Checks({ checks }: { checks: CheckResultView[] }) {
   return (
@@ -66,7 +48,7 @@ function Checks({ checks }: { checks: CheckResultView[] }) {
 function blocked(item: QueueQuestionView) {
   return (
     item.recordedFailures.length > 0 ||
-    item.checks.some((c) => c.result === "fail" && REQUIRED.has(c.name))
+    item.checks.some((c) => c.result === "fail" && REQUIRED_CHECK_NAMES.has(c.name))
   );
 }
 

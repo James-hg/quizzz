@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { patchQuestionSchema } from "@/lib/schemas";
-import { deleteQuestion, getQuestion, updateQuestion } from "@/server/content/questions";
+import { editorSaveSchema, saveFromEditor } from "@/server/content-checks/review";
+import { deleteQuestion, getQuestion } from "@/server/content/questions";
 
 type Ctx = { params: Promise<{ questionId: string }> };
 
@@ -18,12 +19,18 @@ export const GET = handleRoute(async (request: Request, { params }: Ctx) => {
   return NextResponse.json({ question: await getQuestion(getDb(), user.id, id) });
 });
 
-/** Creates a new revision; earlier revisions and attempts are untouched. */
+/**
+ * Creates a new revision; earlier revisions and attempts are untouched. Approving content that
+ * did not come from the owner runs the same checks as the review queue.
+ */
 export const PATCH = handleRoute(async (request: Request, { params }: Ctx) => {
   const user = await requireUser(request);
   const id = parseId((await params).questionId, "Question");
-  const patch = await readJson(request, patchQuestionSchema);
-  return NextResponse.json({ question: await updateQuestion(getDb(), user.id, id, patch) });
+  const { keyConflictReason, ...rest } = await readJson(request, editorSaveSchema);
+  const patch = patchQuestionSchema.parse(rest);
+  return NextResponse.json({
+    question: await saveFromEditor(getDb(), user.id, id, patch, keyConflictReason),
+  });
 });
 
 export const DELETE = handleRoute(async (request: Request, { params }: Ctx) => {

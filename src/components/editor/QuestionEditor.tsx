@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { apiFetch, errorMessage } from "@/lib/client/api";
+import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import type { OwnerQuestionView, SavedRewriteView } from "@/lib/client/types";
 import { editorHref, matchesFilter, type QuestionFilter } from "@/lib/playability";
 import { Alert } from "../ui/Alert";
@@ -104,6 +104,16 @@ export function QuestionEditor({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // Set when approving AI or sample content was refused: which checks failed, and whether the
+  // answer differs from the imported one and needs a reason.
+  const [failedChecks, setFailedChecks] = useState<string[] | null>(null);
+  const [askReason, setAskReason] = useState(false);
+
+  function clearFormProblem() {
+    setFormError(null);
+    setFailedChecks(null);
+    setAskReason(false);
+  }
 
   const toInput = (q: OwnerQuestionView) => ({
     status: q.status,
@@ -133,7 +143,7 @@ export function QuestionEditor({
   }
 
   async function save(id: string | null, input: Record<string, unknown>, change: ImageChange) {
-    setFormError(null);
+    clearFormProblem();
     setBusyId(id ?? "new");
     let uploadedId: string | null = null;
     try {
@@ -162,6 +172,13 @@ export function QuestionEditor({
       if (uploadedId)
         void apiFetch(`/api/images/${uploadedId}`, { method: "DELETE" }).catch(() => {});
       setFormError(errorMessage(e));
+      if (e instanceof ApiClientError && e.code === "checks_failed") {
+        const failed = e.details?.failed;
+        setFailedChecks(Array.isArray(failed) ? failed.map(String) : []);
+      }
+      if (e instanceof ApiClientError && e.code === "key_conflict_reason_required") {
+        setAskReason(true);
+      }
     } finally {
       setBusyId(null);
     }
@@ -278,12 +295,14 @@ export function QuestionEditor({
                       showApprove={q.origin !== "original"}
                       busy={busy}
                       serverError={formError}
+                      failedChecks={failedChecks}
+                      askKeyConflictReason={askReason}
                       onSubmit={(input, change) => save(q.id, input, change)}
                       initialImage={q.image ?? null}
                       maxImageBytes={maxImageBytes}
                       onCancel={() => {
                         setEditingId(null);
-                        setFormError(null);
+                        clearFormProblem();
                       }}
                     />
                   </div>
@@ -308,7 +327,7 @@ export function QuestionEditor({
                         onClick={() => {
                           setEditingId(q.id);
                           setAdding(false);
-                          setFormError(null);
+                          clearFormProblem();
                         }}
                       >
                         Edit
@@ -392,7 +411,7 @@ export function QuestionEditor({
             maxImageBytes={maxImageBytes}
             onCancel={() => {
               setAdding(false);
-              setFormError(null);
+              clearFormProblem();
             }}
           />
         </div>
@@ -404,7 +423,7 @@ export function QuestionEditor({
             onClick={() => {
               setAdding(true);
               setEditingId(null);
-              setFormError(null);
+              clearFormProblem();
             }}
           >
             Add question
