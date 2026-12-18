@@ -1,5 +1,6 @@
 import { responseKindOf } from "@/lib/exercise-types";
 import { CodeBlock } from "../code/CodeBlock";
+import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
 
 /** The student's own answer, in words. */
@@ -58,10 +59,11 @@ export function ResultsReview({
           const question = item.question!;
           const retry = retryOf.get(item.questionId);
           const result = item.result;
+          const blanks = responseKindOf(question.type) === "blanks";
           return (
             <li key={item.questionId} className="stack-sm">
               <p>
-                <strong>{question.prompt}</strong>
+                <strong>{blanks ? numberBlanks(question.prompt) : question.prompt}</strong>
               </p>
               {question.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route
@@ -71,7 +73,8 @@ export function ResultsReview({
                 <CodeBlock
                   code={question.codeSnippet}
                   language={language}
-                  numberedBlanks={responseKindOf(question.type) === "blanks"}
+                  numberedBlanks={blanks}
+                  firstBlank={countBlankMarkers(question.prompt) + 1}
                 />
               ) : null}
               <p className="small">

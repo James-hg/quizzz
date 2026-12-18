@@ -10,7 +10,7 @@ export function countBlankMarkers(code: string | null | undefined): number {
  * Shows each blank marker as a numbered slot (`[1]`, `[2]`, …) so it lines up with the inputs
  * labelled "Blank 1", "Blank 2". Snippets without markers come back unchanged.
  */
-export function numberBlanks(code: string): string {
-  let n = 0;
+export function numberBlanks(code: string, first = 1): string {
+  let n = first - 1;
   return code.replace(BLANK_MARKER, () => `[${++n}]`);
 }

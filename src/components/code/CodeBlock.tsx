@@ -25,6 +25,8 @@ type Props = {
   language?: string | null;
   /** Show `___` markers as numbered slots, for fill-in-the-blank questions. */
   numberedBlanks?: boolean;
+  /** The number of the first blank in this code (after any in the prompt). */
+  firstBlank?: number;
 };
 
 /**
@@ -32,10 +34,15 @@ type Props = {
  * highlighter has loaded, so the code is readable even if that never happens. Wide lines scroll
  * inside the block, never the page, and the block can be scrolled with the keyboard.
  */
-export function CodeBlock({ code, language: explicit, numberedBlanks = false }: Props) {
+export function CodeBlock({
+  code,
+  language: explicit,
+  numberedBlanks = false,
+  firstBlank = 1,
+}: Props) {
   const fromContext = useContext(CodeLanguageContext);
   const language = explicit === undefined ? fromContext : explicit;
-  const shown = numberedBlanks ? numberBlanks(code) : code;
+  const shown = numberedBlanks ? numberBlanks(code, firstBlank) : code;
   const [html, setHtml] = useState<{ source: string; html: string } | null>(null);
 
   useEffect(() => {
