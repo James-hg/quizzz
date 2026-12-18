@@ -71,6 +71,28 @@ const output: Grader = (key, response) => {
 };
 
 /**
+ * Parsons: the placed lines must be a valid order (the solution or a listed alternative), and
+ * when indentation matters, every line at the right level. A distractor anywhere is wrong.
+ */
+const order: Grader = (key, response) => {
+  if (key.kind !== "order" || response.kind !== "order") return "uncertain";
+  const solutions = [{ lineIds: key.lineIds, indents: key.indents }, ...(key.alternatives ?? [])];
+  const sameOrder = (s: { lineIds: string[] }) =>
+    s.lineIds.length === response.lineIds.length &&
+    s.lineIds.every((id, i) => id === response.lineIds[i]);
+  // Indents are compared relative to the first line, so a whole answer shifted right still counts.
+  const relative = (indents: number[]) => indents.map((n) => n - (indents[0] ?? 0));
+  const sameIndents = (s: { indents: number[] }) => {
+    const a = relative(s.indents);
+    const b = relative(response.indents);
+    return a.length === b.length && a.every((n, i) => n === b[i]);
+  };
+  return solutions.some((s) => sameOrder(s) && (!key.indentMatters || sameIndents(s)))
+    ? "correct"
+    : "incorrect";
+};
+
+/**
  * One server-side grader per exercise type. A record over every type, so a type added to the
  * registry without a grader does not compile.
  */
@@ -80,4 +102,5 @@ export const GRADERS: { [T in QuestionType]: Grader } = {
   short_answer: text,
   fill_blank: blanks,
   output_prediction: output,
+  parsons: order,
 };

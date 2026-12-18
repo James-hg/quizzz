@@ -107,6 +107,8 @@ export type PlayQuestion = {
   options: PlayOption[];
   /** Only for fill-in questions: how many answers to collect. */
   blankCount?: number;
+  /** Only for Parsons problems: the lines, shuffled, and whether indentation counts. */
+  parsons?: { lines: { id: string; text: string }[]; indentMatters: boolean };
   /** 2 when this is the retry of a question answered wrongly earlier. */
   pass?: 1 | 2;
 };
@@ -114,12 +116,14 @@ export type PlayQuestion = {
 export type PlayResponse =
   | { kind: "options"; selectedOptionIds: string[] }
   | { kind: "text"; text: string }
-  | { kind: "blanks"; values: string[] };
+  | { kind: "blanks"; values: string[] }
+  | { kind: "order"; lineIds: string[]; indents: number[] };
 
 export type CorrectAnswer =
   | { kind: "options"; correctOptionIds: string[] }
   | { kind: "text"; accepted: string[] }
   | { kind: "blanks"; blanks: string[][] }
+  | { kind: "order"; lineIds: string[]; indents: number[] }
   | { kind: "unresolved" };
 
 /** How much of a result the server revealed: everything, only right/wrong, or nothing yet. */

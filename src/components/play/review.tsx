@@ -3,6 +3,17 @@ import { CodeBlock } from "../code/CodeBlock";
 import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
 
+/** Parsons lines as code: each line's text at its indent level (four spaces per level). */
+export function orderedLines(
+  question: PlayQuestion,
+  order: { lineIds: string[]; indents: number[] },
+): string {
+  const text = new Map((question.parsons?.lines ?? []).map((l) => [l.id, l.text]));
+  return order.lineIds
+    .map((id, i) => `${"    ".repeat(order.indents[i] ?? 0)}${text.get(id) ?? "?"}`)
+    .join("\n");
+}
+
 /** The student's own answer, in words. */
 export function describeResponse(question: PlayQuestion, response: PlayResponse): string {
   if (response.kind === "options") {
@@ -12,6 +23,7 @@ export function describeResponse(question: PlayQuestion, response: PlayResponse)
     return texts.join("; ") || "(nothing chosen)";
   }
   if (response.kind === "blanks") return response.values.join(" | ");
+  if (response.kind === "order") return orderedLines(question, response) || "(no lines placed)";
   return response.text;
 }
 
@@ -24,6 +36,7 @@ export function describeCorrect(question: PlayQuestion, answer: CorrectAnswer): 
   }
   if (answer.kind === "text") return answer.accepted.join(" or ");
   if (answer.kind === "blanks") return answer.blanks.map((alts) => alts.join(" or ")).join(" | ");
+  if (answer.kind === "order") return orderedLines(question, answer);
   return "No correct answer has been set.";
 }
 

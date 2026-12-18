@@ -74,6 +74,24 @@ function questionFor(
         right: { kind: "text", text: "5\n" },
         wrong: { kind: "text", text: "5 8" },
       };
+    case "parsons": {
+      // The program's own lines, in order, as the solution; the snippet is shown for context.
+      const lines = code.split("\n").map((text, i) => ({
+        id: `l${(i * 7 + 3) % 97}`,
+        text: text.trim(),
+        indent: text.length - text.trimStart().length > 0 ? 1 : 0,
+      }));
+      const ids = lines.map((l) => l.id);
+      return {
+        content: {
+          ...base,
+          prompt: "Put the lines in order.",
+          lines,
+        },
+        right: { kind: "order", lineIds: ids, indents: lines.map((l) => l.indent) },
+        wrong: { kind: "order", lineIds: [...ids].reverse(), indents: lines.map((l) => l.indent) },
+      };
+    }
   }
 }
 

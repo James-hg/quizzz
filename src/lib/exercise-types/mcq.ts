@@ -74,6 +74,7 @@ function mcq<T extends "mcq_single" | "mcq_multi">(
     responseKind: "options",
     answerKeyKind: "options",
     usesOptions: true,
+    aiRewrite: true,
     contentSchema,
     exerciseSchema: z.null(),
     toRevision: (content) => ({

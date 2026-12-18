@@ -62,6 +62,8 @@ function questionForPlay(
   revision: RevisionRow,
   questionId: string,
   image: QuestionImageView | null,
+  /** Identifies the session item, so a per-session order (Parsons lines) is stable on reload. */
+  seed: string,
 ) {
   return {
     questionId,
@@ -73,7 +75,7 @@ function questionForPlay(
     image,
     options: revision.options.map((o) => ({ id: o.id, text: o.text })),
     // Whatever else the type needs before answering (e.g. how many blanks). Never the answer.
-    ...playExtras(revision),
+    ...playExtras(revision, { seed }),
   };
 }
 
@@ -154,6 +156,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
                 revision,
                 questionId,
                 reviewImages.get(revision.id) ?? null,
+                `${session.id}:${questionId}:${pass}`,
               ),
             }
           : {}),
@@ -201,6 +204,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
               currentRevision,
               pending.questionId,
               currentImages.get(currentRevision.id) ?? null,
+              `${session.id}:${pending.questionId}:${pending.pass}`,
             ),
             pass: pending.pass,
           }

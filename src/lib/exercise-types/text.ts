@@ -37,6 +37,7 @@ function textType<T extends "short_answer" | "output_prediction">(
     responseKind: "text",
     answerKeyKind: "text",
     usesOptions: false,
+    aiRewrite: true,
     contentSchema,
     exerciseSchema: z.null(),
     toRevision: (content) => ({

@@ -1,9 +1,11 @@
 import type { QuestionResponse } from "@/lib/schemas/response";
 import { fillBlank } from "./fill-blank";
 import { mcqMulti, mcqSingle } from "./mcq";
+import { parsons } from "./parsons";
 import {
   QUESTION_TYPES,
   type ExerciseType,
+  type PlayContext,
   type QuestionType,
   type RevisionColumns,
   type RevisionLike,
@@ -14,6 +16,12 @@ export * from "./shared";
 export { fillBlankContent } from "./fill-blank";
 export { mcqMultiContent, mcqSingleContent } from "./mcq";
 export { outputPredictionContent, shortAnswerContent } from "./text";
+export {
+  parsonsContent,
+  parsonsExercise,
+  shuffleParsonsLines,
+  type ParsonsExercise,
+} from "./parsons";
 
 /**
  * The registry: one definition per exercise type. Typed as a record over every type, so adding a
@@ -26,6 +34,7 @@ export const EXERCISE_TYPES: { [T in QuestionType]: ExerciseType<T> } = {
   short_answer: shortAnswer as ExerciseType<"short_answer">,
   fill_blank: fillBlank as ExerciseType<"fill_blank">,
   output_prediction: outputPrediction as ExerciseType<"output_prediction">,
+  parsons: parsons as ExerciseType<"parsons">,
 };
 
 export function exerciseType(type: QuestionType): ExerciseType {
@@ -43,6 +52,9 @@ export const TYPE_LABELS = Object.fromEntries(
 /** Whether the type is answered by choosing among options (multiple choice). */
 export const usesOptions = (type: QuestionType) => EXERCISE_TYPES[type].usesOptions;
 
+/** Whether the AI rewrite assistant supports a type. */
+export const supportsAiRewrite = (type: QuestionType) => EXERCISE_TYPES[type].aiRewrite;
+
 /** The response shape play collects for a type. */
 export const responseKindOf = (type: QuestionType) => EXERCISE_TYPES[type].responseKind;
 
@@ -52,8 +64,8 @@ export function responseProblem(revision: RevisionLike, response: QuestionRespon
 }
 
 /** Extra play fields for a revision (never the answer). */
-export function playExtras(revision: RevisionLike) {
-  return exerciseType(revision.type).playExtras(revision);
+export function playExtras(revision: RevisionLike, context?: PlayContext) {
+  return exerciseType(revision.type).playExtras(revision, context);
 }
 
 /** Validates a revision's `exercise` column for its type. */

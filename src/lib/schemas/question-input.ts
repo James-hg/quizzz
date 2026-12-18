@@ -6,6 +6,7 @@ import {
   mcqMultiContent,
   mcqSingleContent,
   outputPredictionContent,
+  parsonsContent,
   shortAnswerContent,
   type RevisionColumns,
 } from "@/lib/exercise-types";
@@ -19,6 +20,7 @@ export const questionContentSchema = z.discriminatedUnion("type", [
   shortAnswerContent,
   outputPredictionContent,
   fillBlankContent,
+  parsonsContent,
 ]);
 
 export type QuestionContent = z.infer<typeof questionContentSchema>;
