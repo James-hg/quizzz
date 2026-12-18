@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
+import { usesOptions } from "@/lib/exercise-types";
 import type { OwnerQuestionView, SavedRewriteView } from "@/lib/client/types";
 import { editorHref, matchesFilter, type QuestionFilter } from "@/lib/playability";
 import { Alert } from "../ui/Alert";
@@ -359,7 +360,7 @@ export function QuestionEditor({
                           Exclude
                         </button>
                       )}
-                      {q.type === "mcq_single" || q.type === "mcq_multi" ? (
+                      {usesOptions(q.type) ? (
                         <button
                           type="button"
                           className="btn btn-small"

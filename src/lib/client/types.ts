@@ -1,3 +1,4 @@
+import type { QuestionType } from "@/lib/exercise-types/shared";
 /** JSON shapes the browser receives from the app's own API (dates arrive as strings). */
 
 export type AnchorView = {
@@ -59,8 +60,8 @@ export function describeAnchor(anchor?: AnchorView): string {
   return "";
 }
 
-export type QuestionType =
-  "mcq_single" | "mcq_multi" | "short_answer" | "fill_blank" | "output_prediction";
+/** Every exercise type, from the registry (`src/lib/exercise-types`). */
+export type { QuestionType };
 
 export type OwnerAnswerKey =
   | { kind: "options"; correctOptionIds: string[] }

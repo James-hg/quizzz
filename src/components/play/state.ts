@@ -1,3 +1,4 @@
+import { responseKindOf } from "@/lib/exercise-types";
 import type {
   AnswerResult,
   PlayQuestion,
@@ -43,7 +44,7 @@ export type PlayAction =
   | { type: "fail"; error: string };
 
 function blankCount(question: PlayQuestion | null): number {
-  return question?.type === "fill_blank" ? (question.blankCount ?? 1) : 0;
+  return question && responseKindOf(question.type) === "blanks" ? (question.blankCount ?? 1) : 0;
 }
 
 /** Resets everything tied to one question while keeping the session. */
@@ -178,15 +179,17 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
 export function currentResponse(state: PlayState): PlayResponse | null {
   const q = state.session.current;
   if (!q) return null;
-  if (q.type === "mcq_single" || q.type === "mcq_multi") {
-    return state.selected.length > 0
-      ? { kind: "options", selectedOptionIds: state.selected }
-      : null;
+  // The registry says what shape of answer each type takes; play only knows the shapes.
+  switch (responseKindOf(q.type)) {
+    case "options":
+      return state.selected.length > 0
+        ? { kind: "options", selectedOptionIds: state.selected }
+        : null;
+    case "blanks":
+      return state.blanks.length > 0 && state.blanks.every((b) => b.trim() !== "")
+        ? { kind: "blanks", values: state.blanks }
+        : null;
+    case "text":
+      return state.text.trim() !== "" ? { kind: "text", text: state.text } : null;
   }
-  if (q.type === "fill_blank") {
-    return state.blanks.length > 0 && state.blanks.every((b) => b.trim() !== "")
-      ? { kind: "blanks", values: state.blanks }
-      : null;
-  }
-  return state.text.trim() !== "" ? { kind: "text", text: state.text } : null;
 }

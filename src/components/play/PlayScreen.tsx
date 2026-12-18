@@ -1,5 +1,6 @@
 "use client";
 
+import { responseKindOf } from "@/lib/exercise-types";
 import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
@@ -360,7 +361,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
               ) : null}
               {question.codeSnippet ? <pre className="code">{question.codeSnippet}</pre> : null}
 
-              {question.type === "mcq_single" || question.type === "mcq_multi" ? (
+              {responseKindOf(question.type) === "options" ? (
                 <ul className="options">
                   {question.options.map((o) => {
                     const multiple = question.type === "mcq_multi";
@@ -398,7 +399,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
                     );
                   })}
                 </ul>
-              ) : question.type === "fill_blank" ? (
+              ) : responseKindOf(question.type) === "blanks" ? (
                 <div className="stack-sm">
                   {state.blanks.map((value, i) => (
                     <div className="field" key={i}>

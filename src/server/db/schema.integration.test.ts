@@ -43,6 +43,7 @@ async function seed() {
       { id: "b", text: "2" },
     ],
     answerKey: { kind: "options", correctOptionIds: ["b"] },
+    exercise: null,
     origin: "original",
   });
   const [session] = await db
@@ -125,6 +126,7 @@ describe("core schema", () => {
       prompt: "Edited prompt",
       options: [{ id: "a", text: "2" }],
       answerKey: { kind: "options", correctOptionIds: ["a"] },
+      exercise: null,
       origin: "original",
     });
     expect(second.revisionNumber).toBe(2);
@@ -148,6 +150,7 @@ describe("core schema", () => {
         prompt: "bad",
         options: [{ id: "a", text: "x" }],
         answerKey: { kind: "options", correctOptionIds: [] },
+        exercise: null,
         origin: "original",
       }),
     ).rejects.toThrow();

@@ -79,6 +79,9 @@ export const questionRevisions = pgTable(
     codeSnippet: text("code_snippet"),
     options: jsonb("options").$type<Option[]>().notNull().default([]),
     answerKey: jsonb("answer_key").$type<AnswerKey>().notNull(),
+    // Type-specific content shown before answering (see src/lib/exercise-types). Null for types
+    // that need nothing beyond the prompt, code snippet and options.
+    exercise: jsonb("exercise").$type<unknown>(),
     explanation: text("explanation"),
     origin: revisionOrigin("origin").notNull(),
     evidenceStatus: evidenceStatus("evidence_status").notNull().default("unresolved"),

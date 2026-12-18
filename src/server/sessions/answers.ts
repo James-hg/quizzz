@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { responseProblem } from "@/lib/exercise-types";
 import type { QuestionResponse, SubmitAnswerInput } from "@/lib/schemas";
 import type { Database } from "@/server/db";
 import { insertAttempt } from "@/server/db/repositories/attempts";
@@ -31,36 +32,8 @@ const invalid = (message: string) => badRequest(message, "invalid_response");
 
 /** Rejects responses that do not fit the question, before anything is graded or stored. */
 export function validateResponseShape(revision: RevisionRow, response: QuestionResponse) {
-  switch (revision.type) {
-    case "mcq_single":
-    case "mcq_multi": {
-      if (response.kind !== "options") throw invalid("Choose from the listed options.");
-      const known = new Set(revision.options.map((o) => o.id));
-      if (!response.selectedOptionIds.every((id) => known.has(id))) {
-        throw invalid("That option does not exist for this question.");
-      }
-      const distinct = new Set(response.selectedOptionIds).size;
-      if (revision.type === "mcq_single" && distinct !== 1)
-        throw invalid("Choose exactly one option.");
-      if (revision.type === "mcq_multi" && distinct < 1)
-        throw invalid("Choose at least one option.");
-      return;
-    }
-    case "short_answer":
-    case "output_prediction":
-      if (response.kind !== "text") throw invalid("This question takes a text answer.");
-      return;
-    case "fill_blank": {
-      if (response.kind !== "blanks") throw invalid("This question takes one answer per blank.");
-      const key = revision.answerKey;
-      if (key.kind === "blanks" && response.values.length !== key.blanks.length) {
-        throw invalid(`Provide ${key.blanks.length} answers, one per blank.`);
-      }
-      return;
-    }
-    default:
-      return;
-  }
+  const problem = responseProblem(revision, response);
+  if (problem) throw invalid(problem);
 }
 
 async function findByKey(db: Database, userId: string, key: string) {

@@ -1,4 +1,5 @@
 import "server-only";
+import { usesOptions } from "@/lib/exercise-types";
 import { and, asc, eq, max, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
@@ -311,7 +312,7 @@ export async function shuffleOptions(
 ) {
   const question = await assertOwnsQuestion(db, userId, questionId);
   const current = await currentRevision(db, question);
-  if (current.type !== "mcq_single" && current.type !== "mcq_multi") {
+  if (!usesOptions(current.type)) {
     throw badRequest("Only multiple-choice questions have options to shuffle");
   }
   const revision = await addRevision(db, questionId, {
@@ -321,6 +322,7 @@ export async function shuffleOptions(
     explanation: current.explanation,
     options: shuffled(current.options, random),
     answerKey: current.answerKey,
+    exercise: current.exercise,
     // Shuffling changes order only: it must not change where the question came from.
     origin: current.origin,
     evidenceStatus: current.evidenceStatus,

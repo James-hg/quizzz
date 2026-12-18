@@ -1,4 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
+// Relative on purpose: drizzle-kit loads this file without the @/ path alias.
+import { QUESTION_TYPES } from "../../../lib/exercise-types/shared";
 
 export const courseLanguage = pgEnum("course_language", [
   "python",
@@ -9,13 +11,8 @@ export const courseLanguage = pgEnum("course_language", [
 ]);
 export const questionSetOrigin = pgEnum("question_set_origin", ["imported", "manual", "sample"]);
 export const questionStatus = pgEnum("question_status", ["active", "excluded", "reported"]);
-export const questionType = pgEnum("question_type", [
-  "mcq_single",
-  "mcq_multi",
-  "short_answer",
-  "fill_blank",
-  "output_prediction",
-]);
+// From the exercise-type registry, so the database and the app always list the same types.
+export const questionType = pgEnum("question_type", QUESTION_TYPES);
 export const revisionOrigin = pgEnum("revision_origin", [
   "original",
   "ai_proposed",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { QUESTION_TYPES, responseKindOf } from "@/lib/exercise-types";
 import { answerKeySchema } from "./answer-key";
 import { optionSchema } from "./options";
 import { responseSchema } from "./response";
@@ -35,7 +36,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 
 const question = z
   .object({
-    type: z.enum(["mcq_single", "mcq_multi", "short_answer", "fill_blank", "output_prediction"]),
+    type: z.enum(QUESTION_TYPES),
     prompt: text(10_000),
     codeSnippet: z.string().max(20_000).nullish(),
     options: z.array(optionSchema).max(10).default([]),
@@ -105,12 +106,10 @@ const generationExpected = z
 
 const gradingInput = z
   .object({
-    question: question.refine(
-      (q) => ["short_answer", "fill_blank", "output_prediction"].includes(q.type),
-      {
-        message: "grading cases use a short-answer, fill-in or output question",
-      },
-    ),
+    // Grading cases are about typed answers, so any type answered with text or blanks.
+    question: question.refine((q) => responseKindOf(q.type) !== "options", {
+      message: "grading cases use a short-answer, fill-in or output question",
+    }),
     response: responseSchema,
   })
   .strict();

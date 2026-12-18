@@ -1,4 +1,5 @@
 import { questionContentSchema, type QuestionContent } from "@/lib/schemas";
+import { isQuestionType, usesOptions } from "@/lib/exercise-types";
 
 /**
  * Named, repeatable checks of a question. Each returns pass, fail or not_applicable; none of
@@ -54,14 +55,6 @@ const na = (name: CheckName, reasonCode: string): CheckResult => ({
   reasonCode,
 });
 
-const SUPPORTED_TYPES = [
-  "mcq_single",
-  "mcq_multi",
-  "short_answer",
-  "fill_blank",
-  "output_prediction",
-] as const;
-
 /** Whole content as the editor would send it. Unknown types fail here, not in a throw. */
 export function checkSchema(content: unknown): CheckResult {
   const parsed = questionContentSchema.safeParse(content);
@@ -72,7 +65,8 @@ export function checkSchema(content: unknown): CheckResult {
 }
 
 export function checkSupportedType(type: unknown): CheckResult {
-  return (SUPPORTED_TYPES as readonly unknown[]).includes(type)
+  // Every type in the exercise-type registry is supported; anything else is not.
+  return typeof type === "string" && isQuestionType(type)
     ? pass("supported_type")
     : fail("supported_type", "unsupported_type");
 }
@@ -85,7 +79,7 @@ export function checkCorrectOptionCount(content: {
   options?: { id: string }[];
   correctOptionIds?: string[];
 }): CheckResult {
-  if (content.type !== "mcq_single" && content.type !== "mcq_multi") {
+  if (!isQuestionType(content.type) || !usesOptions(content.type)) {
     return na("correct_option_count", "not_multiple_choice");
   }
   const ids = content.options?.map((o) => o.id) ?? [];

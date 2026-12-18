@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { courseLanguageSchema } from "./content";
+import type { QuestionType } from "@/lib/exercise-types";
 import { questionContentSchema, type QuestionContent } from "./question-input";
 
 /** Bumped only for breaking changes to the fixture format. */
@@ -61,7 +62,7 @@ const CONTENT_KEYS = {
   short_answer: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
   output_prediction: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
   fill_blank: ["type", "prompt", "codeSnippet", "explanation", "blanks", "caseSensitive"],
-} as const;
+} as const satisfies Record<QuestionType, readonly string[]>;
 
 function editDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, i) => i);

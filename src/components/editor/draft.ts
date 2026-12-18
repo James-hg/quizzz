@@ -1,13 +1,9 @@
+import { TYPE_LABELS } from "@/lib/exercise-types";
 import { questionContentSchema } from "@/lib/schemas";
 import type { OwnerQuestionView, QuestionType } from "@/lib/client/types";
 
-export const TYPE_LABELS: Record<QuestionType, string> = {
-  mcq_single: "Multiple choice (one answer)",
-  mcq_multi: "Multiple choice (several answers)",
-  short_answer: "Short answer",
-  fill_blank: "Fill in the blanks",
-  output_prediction: "Predict the output",
-};
+/** Labels come from the exercise-type registry, so the editor lists every type there is. */
+export { TYPE_LABELS };
 
 /** Editable form state. Everything is plain strings/arrays so it maps 1:1 onto form fields. */
 export type QuestionDraft = {
