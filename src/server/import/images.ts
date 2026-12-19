@@ -78,7 +78,10 @@ export async function storeExtractedImages(
     const kept = question.imageAssetId ? byAsset.get(question.imageAssetId) : undefined;
     if (!kept) return question;
     const asset = result.assets.find((a) => a.id === question.imageAssetId);
-    const index = asset?.anchor?.type === "docx_paragraph" ? asset.anchor.index : undefined;
+    const index =
+      asset?.anchor?.type === "docx_paragraph" || asset?.anchor?.type === "slide"
+        ? asset.anchor.index
+        : undefined;
     if (index !== undefined) stored.keptParagraphs.add(index);
     return {
       ...question,

@@ -2,6 +2,7 @@ import "server-only";
 import { sourceCodeExtractors } from "./code";
 import { docxExtractor } from "./docx";
 import { pdfExtractor } from "./pdf";
+import { pptxExtractor } from "./pptx";
 import { findExtractor, registerExtractor } from "./registry";
 import { markdownExtractor, textExtractor } from "./text";
 import type { Extractor } from "./types";
@@ -9,6 +10,7 @@ import type { Extractor } from "./types";
 const BUILT_IN: Extractor[] = [
   docxExtractor,
   pdfExtractor,
+  pptxExtractor,
   textExtractor,
   markdownExtractor,
   ...sourceCodeExtractors,

@@ -168,7 +168,8 @@ export async function prepareDraft(
   const keepsWarning = (w: { code: string; anchor?: ExtractAnchor }) =>
     !(
       w.code === "image_dependency" &&
-      w.anchor?.type === "docx_paragraph" &&
+      (w.anchor?.type === "docx_paragraph" || w.anchor?.type === "slide") &&
+      w.anchor.index !== undefined &&
       images.keptParagraphs.has(w.anchor.index)
     );
   const warnings: ImportWarning[] = [

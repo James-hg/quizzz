@@ -51,6 +51,7 @@ describe("main student journey", () => {
     expect(formats.body.formats.map((f: { extension: string }) => f.extension)).toEqual([
       "docx",
       "pdf",
+      "pptx",
       "txt",
       "md",
       "py",

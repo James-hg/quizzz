@@ -92,6 +92,17 @@ Text PDFs (`.pdf`, `src/server/extract/pdf.ts`) are read with `pdfjs-dist` (Apac
 - A password-protected or damaged PDF is refused with `422 corrupt`. Pictures are not imported from PDFs yet.
 - Fixtures: `npm run fixtures:pdf` writes small original PDFs to `fixtures/pdf/`.
 
+## PowerPoint import
+
+PowerPoint decks (`.pptx`, `src/server/extract/pptx.ts`) are read from the file's own XML. Nothing is run and nothing is fetched; linked pictures are never downloaded.
+
+- **Order and numbers** come from the deck's slide list, not the file names, so a reordered deck imports in the order shown. A citation reads `slide 3`. Hidden slides are kept.
+- **Text:** titles are headings; text in body placeholders and bulleted paragraphs are list items; other text is paragraphs; a table is one block with a line per row (cells joined by ` | `). Indent depth is not kept: questions are found by their `1.` / `a)` prefixes and **bold** (bold set only by the slide master is not seen), with the same detector as Word, Markdown and PDF.
+- **Speaker notes** are separate blocks after their slide, the first starting `Speaker notes:`. They never become part of a question's options.
+- **Pictures** are kept with the question on their slide when they can be (same checks as Word images); otherwise the slide gets an `image_dependency` warning. Charts, SmartArt, shape positions and animations are not read, and no visual fidelity is implied.
+- Warnings: `image_dependency`, `external_image`, `no_text_found`, `slide_limit` (500 slides), `block_limit` (20,000 blocks). A ZIP without a slide list is refused with `422 corrupt`.
+- Fixtures: `npm run fixtures:pptx` writes small original decks to `fixtures/pptx/`, including one whose slides are reordered.
+
 ## Import API
 
 Upload a document, review the detected questions, then publish them into a question set. All routes need a session cookie and return `404` for other users' resources.
