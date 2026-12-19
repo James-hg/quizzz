@@ -8,7 +8,7 @@ import type { Detection, DetectedQuestion } from "./types";
 function paragraphIndex(anchor: ExtractAnchor): number | undefined {
   if (anchor.type === "docx_paragraph") return anchor.index;
   if (anchor.type === "line") return anchor.line;
-  if (anchor.type === "pdf_page") return anchor.index;
+  if (anchor.type === "pdf_page" || anchor.type === "slide") return anchor.index;
   return undefined;
 }
 

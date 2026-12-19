@@ -12,4 +12,6 @@ export function ensureImportersRegistered(): void {
   registerDetector("markdown", detectDocxQuestions);
   // PDFs: numbered questions with lettered options, the right one in bold.
   registerDetector("pdf", detectDocxQuestions);
+  // Slides: numbered questions and lettered options in the text, the right one in bold.
+  registerDetector("pptx", detectDocxQuestions);
 }

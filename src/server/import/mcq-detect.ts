@@ -124,7 +124,7 @@ type OpenQuestion = {
 
 function anchorIndex(anchor: ExtractAnchor): number | undefined {
   if (anchor.type === "docx_paragraph") return anchor.index;
-  if (anchor.type === "pdf_page") return anchor.index;
+  if (anchor.type === "pdf_page" || anchor.type === "slide") return anchor.index;
   return anchor.type === "line" ? anchor.line : undefined;
 }
 
@@ -190,7 +190,8 @@ export function detectMcqs(extract: ExtractResult): McqDraft {
       }
       // In Markdown the extractor has already joined wrapped lines into their list item, so a
       // separate paragraph is notes after the question, not more of it.
-      if (block.anchor.type === "line") {
+      // A slide's paragraphs and speaker notes are likewise separate blocks.
+      if (block.anchor.type === "line" || block.anchor.type === "slide") {
         current = undefined;
         last = "none";
         continue;
