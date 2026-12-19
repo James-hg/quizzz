@@ -168,7 +168,7 @@ function readRelationships(bytes: Uint8Array | undefined): Map<string, Relations
   return rels;
 }
 
-const IMAGE_MIME: Record<string, string> = {
+export const IMAGE_MIME: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
