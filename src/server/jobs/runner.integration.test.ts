@@ -1,3 +1,5 @@
+process.env.AUTH_RATE_LIMIT_MAX = "1000";
+
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db";
