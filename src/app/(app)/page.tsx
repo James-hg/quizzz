@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CreateCourseForm } from "@/components/CourseForms";
+import { JoinCodeForm } from "@/components/JoinCodeForm";
 import { SampleCourses } from "@/components/SampleCourses";
 import { TodaySession } from "@/components/TodaySession";
 import { formatDate, LANGUAGE_LABELS } from "@/lib/labels";
@@ -97,6 +98,8 @@ export default async function HomePage() {
           </ul>
         </section>
       ) : null}
+
+      <JoinCodeForm />
 
       <SampleCourses samples={samples} loaded={loadedSamples} />
 

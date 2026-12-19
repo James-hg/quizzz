@@ -26,3 +26,10 @@ export const renameQuestionSetSchema = createQuestionSetSchema;
 
 /** Question ids in their new order; must be exactly the set's current questions. */
 export const reorderSchema = z.object({ questionIds: z.array(z.uuid()).min(1) });
+
+/** Where a joined shared set goes: one of the student's courses, or a new course. */
+export const joinSharedSetSchema = z.union([
+  z.strictObject({ courseId: z.uuid() }),
+  z.strictObject({ newCourse: z.literal(true) }),
+]);
+export type JoinSharedSetInput = z.infer<typeof joinSharedSetSchema>;

@@ -4,6 +4,7 @@ import { QuestionEditor } from "@/components/editor/QuestionEditor";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { PracticeBlockedNotice } from "@/components/PracticeBlockedNotice";
 import { RenameSetForm } from "@/components/RenameSetForm";
+import { ShareSetPanel } from "@/components/ShareSetPanel";
 import { StartPracticeButton } from "@/components/StartPracticeButton";
 import type { OwnerQuestionView } from "@/lib/client/types";
 import { formatDate } from "@/lib/labels";
@@ -15,6 +16,7 @@ import { listQuestions } from "@/server/content/questions";
 import { listPendingRewritesForSet } from "@/server/content/rewrites";
 import { getDb } from "@/server/db";
 import { getEnv } from "@/server/env";
+import { getShareStatus } from "@/server/sharing/service";
 import { listSetHistory } from "@/server/sessions/history";
 
 export const metadata: Metadata = { title: "Edit questions · Quizzz" };
@@ -32,11 +34,12 @@ export default async function EditSetPage({
   const setId = await idParam(params, "setId");
   const filter = parseFilter((await searchParams).filter);
   const set = await orNotFound(getQuestionSet(db, user.id, setId));
-  const [course, questions, history, pendingRewrites] = await Promise.all([
+  const [course, questions, history, pendingRewrites, share] = await Promise.all([
     getCourse(db, user.id, set.courseId),
     listQuestions(db, user.id, setId),
     listSetHistory(db, user.id, setId),
     listPendingRewritesForSet(db, user.id, setId),
+    set.origin === "shared" ? null : getShareStatus(db, user.id, setId),
   ]);
   // Dates become strings across the server/client boundary.
   const initial = JSON.parse(JSON.stringify(questions)) as OwnerQuestionView[];
@@ -105,6 +108,15 @@ export default async function EditSetPage({
           </ul>
         </section>
       ) : null}
+
+      {share ? (
+        <ShareSetPanel setId={set.id} initial={share} />
+      ) : (
+        <p className="small muted">
+          This is your copy of a set your tutor shared. It is yours to practise and edit; your tutor
+          doesn&apos;t see it.
+        </p>
+      )}
 
       <details className="card">
         <summary>Set settings</summary>

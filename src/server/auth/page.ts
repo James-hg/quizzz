@@ -4,9 +4,10 @@ import { ApiError } from "@/server/http/errors";
 import { getOptionalUser, type SessionUser } from "./session";
 
 /** For Server Component pages: the signed-in user, or a redirect to sign-in. */
-export async function requirePageUser(): Promise<SessionUser> {
+/** The signed-in user, or a redirect to sign in (coming back to `next`, a path in the app). */
+export async function requirePageUser(next?: string): Promise<SessionUser> {
   const user = await getOptionalUser();
-  if (!user) redirect("/sign-in");
+  if (!user) redirect(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
   return user;
 }
 

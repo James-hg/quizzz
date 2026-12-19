@@ -5,10 +5,18 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth-rules";
 import { authClient } from "@/lib/client/auth-client";
+import { safeNextPath } from "@/lib/next-path";
 import { Alert } from "./ui/Alert";
 import { Field } from "./ui/Field";
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({
+  mode,
+  next = null,
+}: {
+  mode: "sign-in" | "sign-up";
+  /** A path in the app to return to (already checked by `safeNextPath`). */
+  next?: string | null;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -31,7 +39,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         setError(result.error.message ?? "That did not work. Check your details and try again.");
         return;
       }
-      router.replace("/");
+      router.replace(safeNextPath(next) ?? "/");
       router.refresh();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
@@ -62,11 +70,17 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       <p className="auth-switch">
         {signUp ? (
           <>
-            Already have an account? <Link href="/sign-in">Sign in</Link>
+            Already have an account?{" "}
+            <Link href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}>
+              Sign in
+            </Link>
           </>
         ) : (
           <>
-            New here? <Link href="/sign-up">Create an account</Link>
+            New here?{" "}
+            <Link href={next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"}>
+              Create an account
+            </Link>
           </>
         )}
       </p>

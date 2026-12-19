@@ -803,3 +803,25 @@ legend {
 .test-failed {
   border-color: var(--danger);
 }
+
+/* Sharing */
+.narrow {
+  max-width: 40rem;
+}
+.share-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+.share-details dd {
+  margin: 0;
+  min-width: 0;
+}
+.share-code {
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+}
+.share-link {
+  overflow-wrap: anywhere;
+}
