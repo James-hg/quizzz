@@ -82,6 +82,16 @@ npx vitest run src/server/extract src/server/import
 - **Source files** (`.py .java .c .h .cpp .js`, `src/server/extract/code.ts`): **the code is never run, compiled or imported**, only split into `code` segments. Each top-level function or class becomes one piece, with the comments or decorators directly above it. Runs of top-level statements (imports, includes, constants) are grouped. A piece over 80 lines is split at the next level in (a class's methods), or else into 60-line chunks. Splitting follows indentation (Python) or braces outside strings and comments (the others). It is a reading aid, not a parser, and every line of code ends up in a piece. Code files are material only: they produce no questions.
 - Segment anchors may carry `line` and `endLine` (1-based) besides `page`, `slide`, `paragraphIndex` and `headingPath`. Segments have the kind `code` for code blocks (migration `0023`). A file is limited to 20,000 blocks (a warning says when more were left out). The upload size limit, UTF-8 check and timeout apply as for every format. A binary file under a text or code name is refused (`415`).
 
+## PDF import
+
+Text PDFs (`.pdf`, `src/server/extract/pdf.ts`) are read with `pdfjs-dist` (Apache-2.0) in the Node runtime. Nothing in the file is run and nothing is fetched. A file over `IMPORT_SYNC_MAX_BYTES` is read by a content job (see below).
+
+- **Blocks** are paragraphs, list items and numbered questions. A new `1.` / `a)` marker, a blank gap, or a size change starts a block; wrapped lines are joined. A much larger short line is a heading. Every block is anchored to its page (`page 3`), so citations are the PDF's own page numbers.
+- **Bold** comes from the font's own name (`Arial-BoldMT`). It is a hint: a font that is bold without saying so is missed. It lets a quiz mark the right option in bold, read by the same multiple-choice detector as Word and Markdown.
+- **Warnings** (never silent): `no_text_page` (a scan or picture of text; OCR is not supported), `no_text_found` (no page had text), `multi_column` (the left column was read first; check the order), `table_layout` (cells are joined in a row), `image_dependency` (a picture on the page was not imported), `page_limit` (only the first 300 pages are read), `block_limit` (20,000 blocks).
+- A password-protected or damaged PDF is refused with `422 corrupt`. Pictures are not imported from PDFs yet.
+- Fixtures: `npm run fixtures:pdf` writes small original PDFs to `fixtures/pdf/`.
+
 ## Import API
 
 Upload a document, review the detected questions, then publish them into a question set. All routes need a session cookie and return `404` for other users' resources.
