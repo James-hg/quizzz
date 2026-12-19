@@ -122,4 +122,15 @@ describe("shuffleParsonsLines", () => {
       expect(ids.join("")).not.toBe("bacd");
     }
   });
+
+  it("never shows the solution lines in a valid order with distractors mixed in", () => {
+    const withDistractors = [...lines, { id: "x", text: "x" }, { id: "y", text: "y" }];
+    for (let i = 0; i < 500; i++) {
+      const solutionOrder = shuffleParsonsLines(withDistractors, `seed-${i}`, [solution])
+        .map((l) => l.id)
+        .filter((id) => solution.includes(id))
+        .join("");
+      expect(solutionOrder, `seed-${i}`).not.toBe("abcd");
+    }
+  });
 });

@@ -107,10 +107,16 @@ export function shuffleParsonsLines(
     const j = Math.floor(random() * (i + 1));
     [result[i], result[j]] = [result[j]!, result[i]!];
   }
-  // Never show a valid solution as the starting order. Rotating changes every line's position, so
-  // at most one rotation per solution is needed.
+  // Never show a valid solution as the starting order, not even with distractors mixed in: a
+  // student who spots the distractors would then have the order. So only the solution lines'
+  // order counts. Rotating moves the first line to the end, which changes that order whenever
+  // the first line is a solution line, so a few rotations always get out of a valid order.
+  const inSolution = new Set(solutions.flat());
   const isSolution = () => {
-    const ids = result.map((l) => l.id).join("\n");
+    const ids = result
+      .map((l) => l.id)
+      .filter((id) => inSolution.has(id))
+      .join("\n");
     return solutions.some((s) => s.join("\n") === ids);
   };
   for (let tries = 0; tries < result.length && isSolution(); tries++) result.push(result.shift()!);
