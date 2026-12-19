@@ -34,7 +34,7 @@ export type ImportItemView = {
   payload: ImportQuestionPayload | { kind: "material"; text: string };
   warnings: WarningView[];
   decision: "pending" | "accepted" | "edited" | "excluded";
-  sources: { ordinal: number; kind: string; text: string }[];
+  sources: { ordinal: number; kind: string; text: string; location: string }[];
 };
 
 /** A content job as the browser sees it (`jobView`): progress only, never its saved state. */

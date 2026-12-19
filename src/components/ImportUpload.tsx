@@ -23,8 +23,9 @@ export function ImportUpload({ courseId, formats, maxUploadBytes }: Props) {
     event.preventDefault();
     setError(null);
     setFailedImportId(null);
-    const file = new FormData(event.currentTarget).get("file");
-    if (!(file instanceof File) || file.size === 0) {
+    const input = event.currentTarget.elements.namedItem("file") as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file || file.size === 0) {
       setError("Choose a file to upload.");
       return;
     }
@@ -35,6 +36,7 @@ export function ImportUpload({ courseId, formats, maxUploadBytes }: Props) {
     }
     const body = new FormData();
     body.set("file", file);
+    body.set("kind", String(new FormData(event.currentTarget).get("kind") ?? "both"));
     setPending(true);
     try {
       const { import: draft } = await apiFetch<{ import: { id: string } }>(
@@ -86,6 +88,21 @@ export function ImportUpload({ courseId, formats, maxUploadBytes }: Props) {
           them before anything is saved.
         </p>
       </div>
+      <fieldset className="stack-sm">
+        <legend className="small">What is in this file?</legend>
+        <label className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+          <input type="radio" name="kind" value="both" defaultChecked />
+          <span>Questions and study material</span>
+        </label>
+        <label className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+          <input type="radio" name="kind" value="material" />
+          <span>Study material only (notes, slides, code): no questions are drafted</span>
+        </label>
+        <p className="hint">
+          Either way the text is saved so questions can cite it. Code files are always study
+          material.
+        </p>
+      </fieldset>
       <div>
         <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? "Uploading and reading…" : "Upload and review"}

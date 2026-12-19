@@ -258,3 +258,73 @@ describe("Remove question number toggle", () => {
     });
   });
 });
+
+describe("Warnings, sources and retry", () => {
+  const warn = (code: string, message: string) => ({ code, message });
+
+  it("filters warnings by kind", async () => {
+    const d = draft([item("i1", 0, { prompt: "Q?" })]);
+    d.warnings = [
+      warn("no_text_page", "Page 2 has no text."),
+      warn("no_text_page", "Page 5 has no text."),
+      warn("multi_column", "Page 3 looks like two columns."),
+    ];
+    const user = userEvent.setup();
+    view(d);
+    const list = () =>
+      within(screen.getByRole("heading", { name: "Things to check" }).parentElement!);
+
+    expect(list().getAllByRole("listitem")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "multi column (1)" }));
+    expect(list().getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Page 3 looks like two columns.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All (3)" }));
+    expect(list().getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("shows where each source passage came from", () => {
+    const i = item("i1", 0, { prompt: "Q?" });
+    i.sources = [{ ordinal: 4, kind: "paragraph", text: "len([]) is 0", location: "slide 3" }];
+    view(draft([i]));
+    expect(screen.getByText("slide 3:")).toBeInTheDocument();
+  });
+
+  it("offers to read a failed import again and then shows its progress", async () => {
+    const failed = {
+      ...draft([]),
+      status: "failed" as const,
+      errorMessage: "Reading took too long.",
+    };
+    const processing = {
+      ...draft([]),
+      status: "processing" as const,
+      job: {
+        id: "j2",
+        type: "import_extract",
+        status: "queued",
+        progress: 0,
+        stepLabel: "Queued",
+        error: null,
+        retryAt: null,
+      },
+    } as unknown as ImportView;
+    respond = () => processing;
+    const user = userEvent.setup();
+    view(failed);
+    // Once reading restarts, the progress screen asks for the first step.
+    const base = fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url.includes("/advance")
+          ? new Response(JSON.stringify({ job: processing.job, advanced: false }), { status: 200 })
+          : base(url, init),
+      ),
+    );
+
+    expect(screen.getByText("Reading took too long.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try this file again" }));
+    expect(requests[0]).toMatchObject({ url: "/api/imports/d1/retry", method: "POST" });
+    await waitFor(() => expect(screen.getByText("Reading your file")).toBeInTheDocument());
+  });
+});
