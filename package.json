@@ -25,6 +25,7 @@
     "samples:validate": "tsx scripts/samples-validate.ts",
     "content:backfill": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/backfill-content-checks.ts",
     "eval": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval.ts",
+    "worker": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/worker.ts",
     "samples:load": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/samples-load.ts"
   },
   "dependencies": {

@@ -14,6 +14,7 @@ import { storeExtractedImages } from "./images";
 import { assertOwnsCourse } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import {
+  contentJobs,
   importDraftItems,
   importDrafts,
   sourceDocuments,
@@ -24,6 +25,7 @@ import { validateUpload } from "@/server/extract/limits";
 import { findExtractor, runExtraction, supportedFormats } from "@/server/extract/registry";
 import type { ExtractLimits } from "@/server/extract/types";
 import { ApiError, notFound } from "@/server/http/errors";
+import { createJob, jobView } from "@/server/jobs/runner";
 import type { StorageAdapter } from "@/server/storage/types";
 import { detectorFor } from "./detectors";
 import { ensureImportersRegistered } from "./setup";
@@ -135,6 +137,67 @@ export function buildDraftItems(result: ExtractResult, detected: DetectedQuestio
   return { items, warnings };
 }
 
+/**
+ * Detects questions in an extraction result, keeps their images, and builds the draft's items and
+ * warnings. Shared by imports read during the upload and those read by a content job.
+ */
+export async function prepareDraft(
+  db: Database,
+  storage: StorageAdapter,
+  userId: string,
+  bytes: Buffer,
+  limits: ExtractLimits,
+  result: ExtractResult,
+  extractorName: string,
+) {
+  const detector = detectorFor(extractorName);
+  const detection = detector ? detector(result) : { questions: [], warnings: [] };
+  // Images that could be read from the document are kept with their questions; the "image not
+  // imported" warning only stays for the ones that could not be.
+  const images = await storeExtractedImages(
+    db,
+    storage,
+    userId,
+    bytes,
+    limits,
+    result,
+    detection.questions,
+    getEnv().MAX_IMAGE_BYTES,
+  );
+  const built = buildDraftItems(result, images.questions);
+  const keepsWarning = (w: { code: string; anchor?: ExtractAnchor }) =>
+    !(
+      w.code === "image_dependency" &&
+      w.anchor?.type === "docx_paragraph" &&
+      images.keptParagraphs.has(w.anchor.index)
+    );
+  const warnings: ImportWarning[] = [
+    ...result.warnings
+      .filter(keepsWarning)
+      .map((w) => ({ code: w.code, message: w.message, anchor: w.anchor })),
+    ...detection.warnings.map((w) => ({ code: w.code, message: w.message, anchor: w.anchor })),
+    ...built.warnings,
+    ...images.warnings,
+  ];
+  if (!detector) {
+    warnings.push({
+      code: "no_question_detector",
+      message: extractorName.startsWith("source-")
+        ? "Code files are imported as material to cite and study from, not as questions. The code is never run."
+        : extractorName === "text"
+          ? "Plain text cannot mark which answer is right, so this file is imported as material, not questions. Use Markdown with the answer in **bold** to import questions."
+          : "Questions cannot be detected automatically in this format yet.",
+    });
+  } else if (built.items.length === 0) {
+    warnings.push({
+      code: "no_questions_found",
+      message: "No multiple-choice questions were found.",
+    });
+  }
+
+  return { items: built.items, warnings, imageIds: images.imageIds };
+}
+
 export async function createImport(
   db: Database,
   storage: StorageAdapter,
@@ -181,6 +244,29 @@ export async function createImport(
     throw error;
   }
 
+  // A large file is read by a content job in short steps (`npm run worker`, or the import screen
+  // calling POST /api/jobs/:id/advance), so no single request has to read all of it.
+  if (upload.bytes.length > getEnv().IMPORT_SYNC_MAX_BYTES) {
+    const draftId = await db.transaction(async (tx) => {
+      const database = tx as unknown as Database;
+      const [draft] = await database
+        .insert(importDrafts)
+        .values({ ownerId: userId, courseId, sourceDocumentId: documentId, status: "processing" })
+        .returning({ id: importDrafts.id });
+      const job = await createJob(database, {
+        ownerId: userId,
+        type: "import_extract",
+        input: { draftId: draft!.id, extractor: extractor.name },
+      });
+      await database
+        .update(importDrafts)
+        .set({ jobId: job.id })
+        .where(eq(importDrafts.id, draft!.id));
+      return draft!.id;
+    });
+    return getImport(db, userId, draftId);
+  }
+
   let result: ExtractResult;
   try {
     result = await runExtraction(upload.bytes, file, limits);
@@ -205,51 +291,15 @@ export async function createImport(
     throw new ApiError(422, "corrupt", message, { importId: failed!.id });
   }
 
-  const detector = detectorFor(extractor.name);
-  const detection = detector ? detector(result) : { questions: [], warnings: [] };
-  // Images that could be read from the document are kept with their questions; the "image not
-  // imported" warning only stays for the ones that could not be.
-  const images = await storeExtractedImages(
+  const prepared = await prepareDraft(
     db,
     storage,
     userId,
     upload.bytes,
     limits,
     result,
-    detection.questions,
-    getEnv().MAX_IMAGE_BYTES,
+    extractor.name,
   );
-  const built = buildDraftItems(result, images.questions);
-  const keepsWarning = (w: { code: string; anchor?: ExtractAnchor }) =>
-    !(
-      w.code === "image_dependency" &&
-      w.anchor?.type === "docx_paragraph" &&
-      images.keptParagraphs.has(w.anchor.index)
-    );
-  const warnings: ImportWarning[] = [
-    ...result.warnings
-      .filter(keepsWarning)
-      .map((w) => ({ code: w.code, message: w.message, anchor: w.anchor })),
-    ...detection.warnings.map((w) => ({ code: w.code, message: w.message, anchor: w.anchor })),
-    ...built.warnings,
-    ...images.warnings,
-  ];
-  if (!detector) {
-    warnings.push({
-      code: "no_question_detector",
-      message: extractor.name.startsWith("source-")
-        ? "Code files are imported as material to cite and study from, not as questions. The code is never run."
-        : extractor.name === "text"
-          ? "Plain text cannot mark which answer is right, so this file is imported as material, not questions. Use Markdown with the answer in **bold** to import questions."
-          : "Questions cannot be detected automatically in this format yet.",
-    });
-  } else if (built.items.length === 0) {
-    warnings.push({
-      code: "no_questions_found",
-      message: "No multiple-choice questions were found.",
-    });
-  }
-
   let draftId: string;
   try {
     draftId = await db.transaction(async (tx) => {
@@ -258,18 +308,23 @@ export async function createImport(
       await setExtractionStatus(database, documentId, "extracted");
       const [draft] = await database
         .insert(importDrafts)
-        .values({ ownerId: userId, courseId, sourceDocumentId: documentId, warnings })
+        .values({
+          ownerId: userId,
+          courseId,
+          sourceDocumentId: documentId,
+          warnings: prepared.warnings,
+        })
         .returning({ id: importDrafts.id });
-      if (built.items.length > 0) {
+      if (prepared.items.length > 0) {
         await database
           .insert(importDraftItems)
-          .values(built.items.map((item) => ({ ...item, draftId: draft!.id })));
+          .values(prepared.items.map((item) => ({ ...item, draftId: draft!.id })));
       }
       return draft!.id;
     });
   } catch (error) {
     // Do not leave the images of an import that never saved.
-    await deleteUnlinkedImages(db, storage, images.imageIds);
+    await deleteUnlinkedImages(db, storage, prepared.imageIds);
     throw error;
   }
   return getImport(db, userId, draftId);
@@ -287,6 +342,9 @@ export async function getOwnedDraft(db: Database, userId: string, draftId: strin
 
 export async function getImport(db: Database, userId: string, draftId: string) {
   const draft = await getOwnedDraft(db, userId, draftId);
+  const [job] = draft.jobId
+    ? await db.select().from(contentJobs).where(eq(contentJobs.id, draft.jobId))
+    : [];
   const [document] = await db
     .select({
       id: sourceDocuments.id,
@@ -327,6 +385,7 @@ export async function getImport(db: Database, userId: string, draftId: string) {
     courseId: draft.courseId,
     status: draft.status,
     errorMessage: draft.errorMessage,
+    job: job ? jobView(job) : null,
     warnings: draft.warnings,
     publishedQuestionSetId: draft.publishedQuestionSetId,
     createdAt: draft.createdAt,
