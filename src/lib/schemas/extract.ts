@@ -6,7 +6,12 @@ export const extractAnchorSchema = z.discriminatedUnion("type", [
     index: z.number().int().nonnegative(),
     headingPath: z.array(z.string()).default([]),
   }),
-  z.object({ type: z.literal("pdf_page"), page: z.number().int().positive() }),
+  z.object({
+    type: z.literal("pdf_page"),
+    page: z.number().int().positive(),
+    /** Position of the block in the whole document, so a detector can tell which come first. */
+    index: z.number().int().nonnegative().optional(),
+  }),
   z.object({ type: z.literal("slide"), slide: z.number().int().positive() }),
   z.object({
     type: z.literal("line"),
