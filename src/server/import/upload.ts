@@ -5,7 +5,15 @@ import { badRequest } from "@/server/http/errors";
 // Multipart framing (boundaries, headers, other fields) on top of the file itself.
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
-export type ReceivedUpload = { filename: string; mimeType: string; bytes: Buffer };
+/** What the student wants from the file: questions and study material, or study material only. */
+export type ContentKind = "both" | "material";
+
+export type ReceivedUpload = {
+  filename: string;
+  mimeType: string;
+  bytes: Buffer;
+  kind: ContentKind;
+};
 
 /** For display only: the name never reaches the filesystem. */
 export function sanitizeFilename(name: string): string {
@@ -55,7 +63,12 @@ export async function readUpload(request: Request, maxFileBytes: number): Promis
   const file = form.get("file");
   if (!(file instanceof File)) throw badRequest("Choose a file to upload (field name: file)");
   if (file.size > maxFileBytes) throw new TooLarge(maxFileBytes);
+  const kind = form.get("kind") ?? "both";
+  if (kind !== "both" && kind !== "material") {
+    throw badRequest("kind must be 'both' or 'material'");
+  }
   return {
+    kind,
     filename: sanitizeFilename(file.name),
     mimeType: file.type,
     bytes: Buffer.from(await file.arrayBuffer()),

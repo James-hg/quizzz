@@ -55,6 +55,15 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
     unresolved: number;
   } | null>(null);
 
+  const [retrying, setRetrying] = useState(false);
+  const [warningFilter, setWarningFilter] = useState<string | null>(null);
+  const warningCounts = new Map<string, number>();
+  for (const w of draft.warnings) warningCounts.set(w.code, (warningCounts.get(w.code) ?? 0) + 1);
+  const warningCodes = [...warningCounts.entries()];
+  const shownWarnings = warningFilter
+    ? draft.warnings.filter((w) => w.code === warningFilter)
+    : draft.warnings;
+
   const questions = draft.items.filter(isQuestion);
   const chosen = questions.filter((q) => q.decision === "accepted" || q.decision === "edited");
   const unresolvedChosen = chosen.filter((q) => q.payload.correctOptionIds.length === 0);
@@ -78,6 +87,22 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
     }
   }
 
+  async function retry() {
+    setError(null);
+    setRetrying(true);
+    try {
+      const { import: next } = await apiFetch<{ import: ImportView }>(
+        `/api/imports/${draft.id}/retry`,
+        { method: "POST" },
+      );
+      setDraft(next);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setRetrying(false);
+    }
+  }
+
   if (draft.status === "processing" && draft.job) {
     return <ImportProgress importId={draft.id} initialJob={draft.job} onFinished={setDraft} />;
   }
@@ -87,7 +112,11 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
       <div className="stack page-narrow">
         <h1>Import failed</h1>
         <Alert tone="error">{draft.errorMessage ?? "This file could not be read."}</Alert>
+        {error ? <Alert tone="error">{error}</Alert> : null}
         <p>
+          <button type="button" className="btn btn-primary" disabled={retrying} onClick={retry}>
+            {retrying ? "Starting…" : "Try this file again"}
+          </button>{" "}
           <Link className="btn" href={`/courses/${draft.courseId}/import`}>
             Try another file
           </Link>
@@ -124,8 +153,33 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
       {draft.warnings.length > 0 ? (
         <section className="card" aria-labelledby="warnings-heading">
           <h2 id="warnings-heading">Things to check</h2>
+          <div className="row" role="group" aria-label="Filter warnings">
+            {warningCodes.length > 1 ? (
+              <button
+                type="button"
+                className="btn btn-small"
+                aria-pressed={warningFilter === null}
+                onClick={() => setWarningFilter(null)}
+              >
+                All ({draft.warnings.length})
+              </button>
+            ) : null}
+            {warningCodes.length > 1
+              ? warningCodes.map(([code, count]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className="btn btn-small"
+                    aria-pressed={warningFilter === code}
+                    onClick={() => setWarningFilter(code)}
+                  >
+                    {code.replaceAll("_", " ")} ({count})
+                  </button>
+                ))
+              : null}
+          </div>
           <ul className="list">
-            {draft.warnings.map((w, i) => (
+            {shownWarnings.map((w, i) => (
               <li key={`${w.code}-${i}`}>
                 <span className="badge badge-warn">{w.code.replaceAll("_", " ")}</span> {w.message}{" "}
                 <span className="muted small">{describeAnchor(w.anchor)}</span>
@@ -138,7 +192,11 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
       {draft.items.length === 0 ? (
         <div className="card empty">
           <p>
-            <strong>No questions were found in this document.</strong>
+            <strong>
+              {draft.warnings.some((w) => w.code === "material_only")
+                ? "No questions were drafted: you chose study material only."
+                : "No questions were found in this document."}
+            </strong>
           </p>
           <p>Check the warnings above, or write the questions yourself in the editor.</p>
         </div>
@@ -375,6 +433,7 @@ function ImportItemCard({
               <summary className="small">Source text</summary>
               {item.sources.map((s) => (
                 <p key={s.ordinal} className="small muted" style={{ whiteSpace: "pre-wrap" }}>
+                  {s.location ? <strong>{s.location}: </strong> : null}
                   {s.text}
                 </p>
               ))}

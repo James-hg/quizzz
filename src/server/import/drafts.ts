@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   draftQuestionPayloadSchema,
+  type Anchor,
   type ExtractAnchor,
   type ExtractResult,
   type ImportWarning,
@@ -24,14 +25,15 @@ import { ExtractError } from "@/server/extract/errors";
 import { validateUpload } from "@/server/extract/limits";
 import { findExtractor, runExtraction, supportedFormats } from "@/server/extract/registry";
 import type { ExtractLimits } from "@/server/extract/types";
-import { ApiError, notFound } from "@/server/http/errors";
+import { ApiError, conflict, notFound } from "@/server/http/errors";
 import { createJob, jobView } from "@/server/jobs/runner";
+import { locationOf } from "@/server/retrieval/segments";
 import type { StorageAdapter } from "@/server/storage/types";
 import { detectorFor } from "./detectors";
 import { ensureImportersRegistered } from "./setup";
 import { insertSegments, setExtractionStatus, sha256 } from "./sources";
 import type { DetectedQuestion } from "./types";
-import type { ReceivedUpload } from "./upload";
+import type { ContentKind, ReceivedUpload } from "./upload";
 
 type NewItem = typeof importDraftItems.$inferInsert;
 
@@ -149,8 +151,10 @@ export async function prepareDraft(
   limits: ExtractLimits,
   result: ExtractResult,
   extractorName: string,
+  kind: ContentKind = "both",
 ) {
-  const detector = detectorFor(extractorName);
+  // "Study material only": the passages are kept to cite and study from, and no questions are drafted.
+  const detector = kind === "material" ? undefined : detectorFor(extractorName);
   const detection = detector ? detector(result) : { questions: [], warnings: [] };
   // Images that could be read from the document are kept with their questions; the "image not
   // imported" warning only stays for the ones that could not be.
@@ -180,7 +184,13 @@ export async function prepareDraft(
     ...built.warnings,
     ...images.warnings,
   ];
-  if (!detector) {
+  if (kind === "material") {
+    warnings.push({
+      code: "material_only",
+      message:
+        "You chose study material only, so no questions were drafted. The text is saved so it can be cited and studied from.",
+    });
+  } else if (!detector) {
     warnings.push({
       code: "no_question_detector",
       message: extractorName.startsWith("source-")
@@ -257,7 +267,7 @@ export async function createImport(
       const job = await createJob(database, {
         ownerId: userId,
         type: "import_extract",
-        input: { draftId: draft!.id, extractor: extractor.name },
+        input: { draftId: draft!.id, extractor: extractor.name, kind: upload.kind },
       });
       await database
         .update(importDrafts)
@@ -300,6 +310,7 @@ export async function createImport(
     limits,
     result,
     extractor.name,
+    upload.kind,
   );
   let draftId: string;
   try {
@@ -399,7 +410,54 @@ export async function getImport(db: Database, userId: string, draftId: string) {
       payload: item.payload,
       warnings: item.itemWarnings,
       decision: item.decision,
-      sources: item.sourceRefs.flatMap((ref) => byOrdinal.get(ref.ordinal) ?? []),
+      sources: item.sourceRefs.flatMap((ref) => {
+        const segment = byOrdinal.get(ref.ordinal);
+        return segment ? [{ ...segment, location: locationOf(segment.anchor as Anchor) }] : [];
+      }),
     })),
   };
+}
+
+/**
+ * Reads a failed or cancelled import again from the file that is already stored, as a content job.
+ * The draft goes back to "processing" only if it is still failed, so two clicks start one job.
+ */
+export async function retryImport(db: Database, userId: string, draftId: string) {
+  const draft = await getOwnedDraft(db, userId, draftId);
+  if (draft.status !== "failed") throw conflict("Only a failed import can be tried again.");
+  const [document] = await db
+    .select()
+    .from(sourceDocuments)
+    .where(eq(sourceDocuments.id, draft.sourceDocumentId));
+  ensureImportersRegistered();
+  const extractor = document
+    ? findExtractor({
+        filename: document.filename,
+        mimeType: document.mimeType,
+        detectedMime: document.mimeType,
+      })
+    : undefined;
+  if (!document || !extractor) throw unsupported();
+  const [previous] = draft.jobId
+    ? await db.select().from(contentJobs).where(eq(contentJobs.id, draft.jobId))
+    : [];
+  const kind = (previous?.input as { kind?: ContentKind } | undefined)?.kind ?? "both";
+
+  await db.transaction(async (tx) => {
+    const database = tx as unknown as Database;
+    const [claimed] = await database
+      .update(importDrafts)
+      .set({ status: "processing", errorMessage: null, updatedAt: new Date() })
+      .where(and(eq(importDrafts.id, draftId), eq(importDrafts.status, "failed")))
+      .returning({ id: importDrafts.id });
+    if (!claimed) throw conflict("This import was already started again.");
+    const job = await createJob(database, {
+      ownerId: userId,
+      type: "import_extract",
+      input: { draftId, extractor: extractor.name, kind },
+    });
+    await database.update(importDrafts).set({ jobId: job.id }).where(eq(importDrafts.id, draftId));
+    await setExtractionStatus(database, document.id, "pending");
+  });
+  return getImport(db, userId, draftId);
 }

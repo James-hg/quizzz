@@ -73,7 +73,7 @@ export async function insertSegments(
 export async function setExtractionStatus(
   db: Database,
   sourceDocumentId: string,
-  status: "extracted" | "failed",
+  status: "pending" | "extracted" | "failed",
 ) {
   await db
     .update(sourceDocuments)

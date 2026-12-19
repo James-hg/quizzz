@@ -107,6 +107,10 @@ PowerPoint decks (`.pptx`, `src/server/extract/pptx.ts`) are read from the file'
 
 Upload a document, review the detected questions, then publish them into a question set. All routes need a session cookie and return `404` for other users' resources.
 
+The upload form takes an optional `kind` field: `both` (the default: draft questions and keep the passages) or `material` (study material only: the passages are kept to cite and study from, no questions are drafted, and the draft says so with a `material_only` warning). Any other value is `400`. Items list their source passages with a `location` (`page 3`, `slide 2`, `lines 5–8, under "Lists"`).
+
+`POST /api/imports/:id/retry` reads a **failed or cancelled** import again from its stored file, as a new content job (`202`, the draft is `processing` again). It keeps the original `kind`. `409` if the import is not failed (including a second click), `404` for other users' imports.
+
 Files up to `IMPORT_SYNC_MAX_BYTES` (default 2 MB) are read during the upload, which answers `201` with the finished draft. A larger file answers **`202`**: the draft has `status: "processing"`, no items yet, and a `job` (see "Content jobs") that reads the file in steps. Once the job succeeds, the draft is `extracted` with its items. If the job fails or is cancelled, the draft is `failed` with `errorMessage`.
 
 ## Content jobs
