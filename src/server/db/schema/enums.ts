@@ -9,7 +9,12 @@ export const courseLanguage = pgEnum("course_language", [
   "cpp",
   "javascript",
 ]);
-export const questionSetOrigin = pgEnum("question_set_origin", ["imported", "manual", "sample"]);
+export const questionSetOrigin = pgEnum("question_set_origin", [
+  "imported",
+  "manual",
+  "sample",
+  "shared",
+]);
 export const questionStatus = pgEnum("question_status", ["active", "excluded", "reported"]);
 // From the exercise-type registry, so the database and the app always list the same types.
 export const questionType = pgEnum("question_type", QUESTION_TYPES);
