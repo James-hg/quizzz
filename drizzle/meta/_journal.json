@@ -176,6 +176,13 @@
       "when": 1797663814567,
       "tag": "0024_content_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797720853665,
+      "tag": "0025_generate_questions_job",
+      "breakpoints": true
     }
   ]
 }

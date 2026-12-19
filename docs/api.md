@@ -123,6 +123,16 @@ Long content work runs as a `content_jobs` row, in short resumable steps (`src/s
 | POST | `/api/jobs/:id/advance` | Runs one step in this request (the hosted profile has no worker). `{ job, advanced }`. `advanced: false` means nothing ran: a worker holds the job, it waits for a retry (`retryAt`), or it has finished |
 | POST | `/api/jobs/:id/cancel` | `{ job }` with `status: "cancelled"`. `409 job_finished` if it already stopped |
 
+### Questions from material (`generate_questions` jobs)
+
+`POST /api/ai/generate-from-material` with `{ sourceDocumentId, count (1–20, default 5) }` drafts practice questions from one imported document, as a content job. It needs sign-in, AI on, and the user's acceptance of the current AI notice (checked again at every step, so a job stops if either changes). Answers `202 { job, questionSetId }`; follow the job with `/api/jobs/:id` and `/advance` (or `npm run worker`). `409 not_enough_material` when the document has no usable passages (nothing is started, no model call is made); `404` for a document that is not yours.
+
+- The document's passages are split into up to 12 groups in reading order (a passage is never cut). Each step makes **one** model call (route `generate_from_material`, with every B7 cap) for one group, so a job has a cost ceiling.
+- The model sees passages labelled `S1…`, inside DATA markers, with a system instruction to treat them as data. It returns multiple-choice questions, each citing labels and quoting words from them. A question is **discarded** (never saved) if it cites a label it was not given, quotes words that are not in a cited passage, flags its own doubt (`issue`), repeats a question, or fails a required content check. Only passages that really contain the quote are linked.
+- Saved questions go into a new question set, **excluded**, `ai_proposed`, `generated_unreviewed`, with source links and a stored check run. They cannot be played until approved in the review queue (`/courses/:id/review`).
+- If nothing is saved, the job fails with "not enough material" and the empty set is removed. Cancelling also removes an empty set.
+- Gaps: only multiple-choice questions are drafted. Concept tags come with WP-C15. Code exercises (write-code, Parsons, bug-fix) are not drafted yet; a generated write-code exercise will need its reference solution to pass in the browser runner before it can be approved.
+
 `job` = `{ id, type, status: queued|running|succeeded|failed|cancelled, progress (0–100), stepLabel, error, retryAt, createdAt, finishedAt }`.
 - `error` is set when the job failed, or while it waits to retry. Unexpected errors are shown as a generic message, and the details are only logged.
 - The cursor (which holds the extracted text) is never sent, and it is cleared once the job finishes.

@@ -59,7 +59,7 @@ export type ImportView = {
   job: JobView | null;
   warnings: WarningView[];
   publishedQuestionSetId: string | null;
-  source: { filename: string; sizeBytes: number } | null;
+  source: { id: string; filename: string; sizeBytes: number } | null;
   items: ImportItemView[];
 };
 

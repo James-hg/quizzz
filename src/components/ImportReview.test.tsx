@@ -44,7 +44,7 @@ function draft(items: ImportItemView[]): ImportView {
     job: null,
     warnings: [],
     publishedQuestionSetId: null,
-    source: { filename: "quiz.docx", sizeBytes: 1000 },
+    source: { id: "doc1", filename: "quiz.docx", sizeBytes: 1000 },
     items,
   };
 }

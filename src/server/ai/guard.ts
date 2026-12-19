@@ -51,7 +51,20 @@ export async function requireAi(
   return { user, provider };
 }
 
-export type AiRoute = "chat" | "generate_questions" | "suggest_title" | "rewrite" | "help";
+/**
+ * The same gate as `requireAi`, for work that runs with no request (a content job step): AI must
+ * be on, and the job's owner must have accepted the current notice. Checked on every step, so
+ * turning AI off or the notice changing stops a running job at its next step.
+ */
+export async function requireAiForUser(db: Database, userId: string): Promise<AiProvider> {
+  const provider = getAiProvider();
+  if (provider instanceof DisabledProvider) throw new AiUnavailable(provider.reason);
+  if (!(await hasCurrentAiConsent(db, userId))) throw new AiConsentRequired(AI_NOTICE_VERSION);
+  return provider;
+}
+
+export type AiRoute =
+  "chat" | "generate_questions" | "generate_from_material" | "suggest_title" | "rewrite" | "help";
 type Method = "generateText" | "generateStructured" | "streamText";
 type Outcome = "success" | "quota" | "timeout" | "invalid_output" | "unavailable" | "cancelled";
 

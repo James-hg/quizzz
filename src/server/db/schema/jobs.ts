@@ -13,7 +13,7 @@ import {
 import { user } from "./auth";
 
 /** Kinds of background content work. New kinds (AI generation, concept suggestions) add values. */
-export const contentJobType = pgEnum("content_job_type", ["import_extract"]);
+export const contentJobType = pgEnum("content_job_type", ["import_extract", "generate_questions"]);
 
 export const contentJobStatus = pgEnum("content_job_status", [
   "queued",
