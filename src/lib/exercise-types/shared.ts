@@ -14,6 +14,7 @@ export const QUESTION_TYPES = [
   "fill_blank",
   "output_prediction",
   "parsons",
+  "bug_fix",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -43,7 +44,10 @@ export type RevisionColumns = {
 };
 
 /** What a revision needs for the per-type rules below. Never sent to the browser as is. */
-export type RevisionLike = Pick<RevisionColumns, "type" | "options" | "answerKey" | "exercise">;
+export type RevisionLike = Pick<
+  RevisionColumns,
+  "type" | "options" | "answerKey" | "exercise" | "codeSnippet"
+>;
 
 export type PlayContext = { seed: string };
 

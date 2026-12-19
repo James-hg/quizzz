@@ -92,6 +92,22 @@ function questionFor(
         wrong: { kind: "order", lineIds: [...ids].reverse(), indents: lines.map((l) => l.indent) },
       };
     }
+    case "bug_fix": {
+      // The bug: the loop runs one time too few (3 becomes 2). The fix puts the 3 back.
+      const buggy = code.replace("< 3", "< 2").replace("range(3)", "range(2)");
+      const line = buggy.split("\n").findIndex((l) => /< 2|range\(2\)/.test(l)) + 1;
+      return {
+        content: {
+          ...base,
+          codeSnippet: buggy,
+          prompt: "The loop should run three times. Fix it.",
+          bugLines: [line],
+          fixes: [code],
+        },
+        right: { kind: "code_fix", selectedLines: [line], code },
+        wrong: { kind: "code_fix", selectedLines: [line], code: buggy },
+      };
+    }
   }
 }
 
@@ -106,7 +122,8 @@ describe.each(CODE_LANGUAGES)("%s", (language) => {
     const { content, right, wrong } = questionFor(type, code);
     const parsed = questionContentSchema.parse(content);
     const revision = exerciseType(type).toRevision(parsed as never);
-    expect(revision.codeSnippet).toBe(code);
+    // The code is kept as written (find-the-bug questions show the buggy version of it).
+    expect(revision.codeSnippet).toBe((content as { codeSnippet: string }).codeSnippet);
     expect(gradeResponse(revision, right)).toBe("correct");
     expect(gradeResponse(revision, wrong)).toBe("incorrect");
   });

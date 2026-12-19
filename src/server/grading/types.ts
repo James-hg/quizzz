@@ -1,5 +1,6 @@
 import type { QuestionType } from "@/lib/exercise-types";
 import type { AnswerKey, QuestionResponse } from "@/lib/schemas";
+import { normalizeCode } from "@/lib/exercise-types/bug-fix";
 import { isNearMiss } from "./near-miss";
 import { exactOutput, normalizeShortAnswer, normalizeText, outputLines } from "./normalize";
 
@@ -93,6 +94,28 @@ const order: Grader = (key, response) => {
 };
 
 /**
+ * Find and fix the bug. Picking a wrong line, or handing back the program unchanged, is wrong.
+ * A fix that matches an accepted fix (spacing aside) is right. Any other change could be a valid
+ * fix the author did not list, so it is "uncertain" for the owner to judge, never "incorrect".
+ */
+const codeFix: Grader = (key, response) => {
+  if (key.kind !== "code_fix" || response.kind !== "code_fix") return "uncertain";
+  const picked = response.selectedLines;
+  if (picked && picked.length > 0) {
+    const right = new Set(key.bugLines);
+    if (picked.length !== right.size || !picked.every((n) => right.has(n))) return "incorrect";
+  }
+  const given = normalizeCode(response.code, key.ignoreIndentation);
+  if (key.original !== undefined && normalizeCode(key.original, key.ignoreIndentation) === given) {
+    return "incorrect";
+  }
+  if (key.fixes.some((fix) => normalizeCode(fix, key.ignoreIndentation) === given)) {
+    return "correct";
+  }
+  return "uncertain";
+};
+
+/**
  * One server-side grader per exercise type. A record over every type, so a type added to the
  * registry without a grader does not compile.
  */
@@ -103,4 +126,5 @@ export const GRADERS: { [T in QuestionType]: Grader } = {
   fill_blank: blanks,
   output_prediction: output,
   parsons: order,
+  bug_fix: codeFix,
 };

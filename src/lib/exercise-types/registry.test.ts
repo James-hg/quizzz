@@ -91,6 +91,21 @@ const EXAMPLES: {
     correct: { kind: "order", lineIds: ["k7", "a2"], indents: [0, 1] },
     wrong: { kind: "order", lineIds: ["k7", "q9"], indents: [0, 1] },
   },
+  bug_fix: {
+    content: {
+      type: "bug_fix",
+      prompt: "This should print 1 to 3. Fix it.",
+      codeSnippet: "for i in range(3):\n    print(i)",
+      bugLines: [1],
+      fixes: ["for i in range(1, 4):\n    print(i)"],
+    },
+    correct: {
+      kind: "code_fix",
+      selectedLines: [1],
+      code: "for i in range(1, 4):\n    print(i)\n",
+    },
+    wrong: { kind: "code_fix", selectedLines: [2], code: "for i in range(1, 4):\n    print(i)" },
+  },
 };
 
 /**

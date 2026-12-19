@@ -33,6 +33,15 @@ export function answerPhrases(
   if (key.kind === "blanks") {
     return { phrases: key.blanks.flat().map(normalize).filter(Boolean), optionIds: [] };
   }
+  if (key.kind === "code_fix") {
+    // The corrected lines: lines of a fix that the buggy code does not have. Stating one gives
+    // the fix away. (WP-C8 adds a whole-program similarity check on top of this.)
+    const original = new Set((key.original ?? "").split("\n").map(normalize));
+    const changed = key.fixes
+      .flatMap((fix) => fix.split("\n").map(normalize))
+      .filter((line) => line.length > 1 && !original.has(line));
+    return { phrases: [...new Set(changed)], optionIds: [] };
+  }
   return { phrases: [], optionIds: [] };
 }
 

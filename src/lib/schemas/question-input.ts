@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   QUESTION_TYPES,
+  bugFixContent,
   exerciseType,
   fillBlankContent,
   mcqMultiContent,
@@ -21,6 +22,7 @@ export const questionContentSchema = z.discriminatedUnion("type", [
   outputPredictionContent,
   fillBlankContent,
   parsonsContent,
+  bugFixContent,
 ]);
 
 export type QuestionContent = z.infer<typeof questionContentSchema>;
