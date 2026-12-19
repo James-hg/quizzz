@@ -121,6 +121,8 @@ The server grades; answer keys, explanations and correctness never reach the bro
 
 The session view includes `language` (the course language) so code is shown with syntax highlighting.
 
+**Parsons problems** (`type: "parsons"`). Content: `lines` (the solution in order, each `{ id, text, indent }`), optional `distractors` (`{ id, text }`), `indentMatters` (default true) and `alternatives` (other valid orders, `{ lineIds, indents? }`). Line ids are chosen by the editor at random and must not follow the position. The stored `exercise` lists every line sorted by id, and the answer key holds the order and indents. Before answering, play gets `parsons: { lines, indentMatters }` with the lines shuffled per session item (the same on reload, never a valid order), and nothing marks a distractor. Answer with `{ kind: "order", lineIds, indents }`. Grading needs the solution order or a listed alternative. When indentation counts, levels must match relative to the first line, so a whole answer shifted right still counts. A distractor makes the answer wrong. The AI rewrite assistant does not support Parsons problems (`422 rewrite_not_supported`).
+
 ### Today's session (course-level)
 
 | Route | Purpose |
