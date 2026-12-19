@@ -10,6 +10,13 @@ export const responseSchema = z.discriminatedUnion("kind", [
     lineIds: z.array(z.string().min(1).max(64)).max(60),
     indents: z.array(z.number().int().min(0).max(8)).max(60),
   }),
+  // Write code: the code, and which tests the browser's runner says it passed. Self-reported.
+  z.object({
+    kind: z.literal("code_run"),
+    code: z.string().max(20_000),
+    results: z.array(z.object({ testId: z.string().max(40), passed: z.boolean() })).max(30),
+    runnerVersion: z.string().min(1).max(40),
+  }),
   // Find and fix the bug: the line(s) the student thinks are wrong, and their fixed code.
   z.object({
     kind: z.literal("code_fix"),

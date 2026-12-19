@@ -15,6 +15,7 @@ export const QUESTION_TYPES = [
   "output_prediction",
   "parsons",
   "bug_fix",
+  "write_code",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];

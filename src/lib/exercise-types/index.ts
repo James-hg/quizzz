@@ -1,6 +1,7 @@
 import type { QuestionResponse } from "@/lib/schemas/response";
 import { fillBlank } from "./fill-blank";
 import { bugFix } from "./bug-fix";
+import { writeCode } from "./write-code";
 import { mcqMulti, mcqSingle } from "./mcq";
 import { parsons } from "./parsons";
 import {
@@ -15,6 +16,12 @@ import { outputPrediction, shortAnswer } from "./text";
 
 export * from "./shared";
 export { fillBlankContent } from "./fill-blank";
+export {
+  isRunnableLanguage,
+  writeCodeContent,
+  writeCodeExercise,
+  type WriteCodeTest,
+} from "./write-code";
 export { bugFixContent, bugFixExercise, codeLines, normalizeCode } from "./bug-fix";
 export { mcqMultiContent, mcqSingleContent } from "./mcq";
 export { outputPredictionContent, shortAnswerContent } from "./text";
@@ -38,6 +45,7 @@ export const EXERCISE_TYPES: { [T in QuestionType]: ExerciseType<T> } = {
   output_prediction: outputPrediction as ExerciseType<"output_prediction">,
   parsons: parsons as ExerciseType<"parsons">,
   bug_fix: bugFix as ExerciseType<"bug_fix">,
+  write_code: writeCode as ExerciseType<"write_code">,
 };
 
 export function exerciseType(type: QuestionType): ExerciseType {

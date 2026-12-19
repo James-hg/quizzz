@@ -20,6 +20,7 @@ const PROGRAMS: Record<(typeof CODE_LANGUAGES)[number], string> = {
 function questionFor(
   type: QuestionType,
   code: string,
+  language: (typeof CODE_LANGUAGES)[number],
 ): { content: unknown; right: QuestionResponse; wrong: QuestionResponse } {
   const base = { type, codeSnippet: code };
   switch (type) {
@@ -92,6 +93,33 @@ function questionFor(
         wrong: { kind: "order", lineIds: [...ids].reverse(), indents: lines.map((l) => l.indent) },
       };
     }
+    case "write_code": {
+      // Every language can be saved; only Python and JavaScript are checked in the runner.
+      const runnable = language === "python" || language === "javascript";
+      return {
+        content: {
+          ...base,
+          prompt: "Write the program so it prints the final value of x.",
+          language,
+          starterCode: "",
+          solution: code,
+          tests: [{ id: "t1", name: "prints 5", kind: "io", expected: "5" }],
+          ...(runnable ? { referenceCheck: { passedTestIds: ["t1"], runnerVersion: "test" } } : {}),
+        },
+        right: {
+          kind: "code_run",
+          code,
+          results: [{ testId: "t1", passed: true }],
+          runnerVersion: "test",
+        },
+        wrong: {
+          kind: "code_run",
+          code: "x = 0",
+          results: [{ testId: "t1", passed: false }],
+          runnerVersion: "test",
+        },
+      };
+    }
     case "bug_fix": {
       // The bug: the loop runs one time too few (3 becomes 2). The fix puts the 3 back.
       const buggy = code.replace("< 3", "< 2").replace("range(3)", "range(2)");
@@ -119,7 +147,7 @@ describe.each(CODE_LANGUAGES)("%s", (language) => {
   });
 
   it.each(QUESTION_TYPES)("works as a %s question", (type) => {
-    const { content, right, wrong } = questionFor(type, code);
+    const { content, right, wrong } = questionFor(type, code, language);
     const parsed = questionContentSchema.parse(content);
     const revision = exerciseType(type).toRevision(parsed as never);
     // The code is kept as written (find-the-bug questions show the buggy version of it).

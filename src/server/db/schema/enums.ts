@@ -41,6 +41,9 @@ export const sessionMode = pgEnum("session_mode", ["quiz", "review", "learn", "m
 export const revealMode = pgEnum("reveal_mode", ["each", "end", "requeue"]);
 export const sessionState = pgEnum("session_state", ["active", "paused", "completed", "abandoned"]);
 export const gradingOutcome = pgEnum("grading_outcome", ["correct", "incorrect", "uncertain"]);
+// Who checked an answer: the server (graded from the answer key) or the student's own browser
+// (code they ran themselves). Self-checked answers are practice evidence only.
+export const attemptChecker = pgEnum("attempt_checker", ["server", "self"]);
 export const activityRole = pgEnum("activity_role", ["scored", "prequestion", "practice"]);
 
 // Strength order: the declaration order is what `max(level)` compares. Mirrors ASSISTANCE_LEVELS.

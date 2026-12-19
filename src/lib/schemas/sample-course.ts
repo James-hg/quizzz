@@ -72,6 +72,17 @@ const CONTENT_KEYS = {
     "indentMatters",
     "alternatives",
   ],
+  write_code: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "language",
+    "starterCode",
+    "solution",
+    "tests",
+    "referenceCheck",
+  ],
   bug_fix: [
     "type",
     "prompt",

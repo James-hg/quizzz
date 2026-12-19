@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { emptyCounts, PLAY_BLOCKING_EVIDENCE, type PlayabilityCounts } from "@/lib/playability";
 import { DEFAULT_POLICY_VERSION } from "@/lib/schemas";
 import { assertOwnsCourse } from "@/server/auth/ownership";
@@ -127,6 +127,9 @@ export async function loadPlanningData(
         eq(questionSets.ownerId, userId),
         eq(questions.status, "active"),
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
+        // Write-code results are self-checked practice: they are never scheduled, so a planned
+        // review or practice exam has no use for them (they are practised from their question set).
+        ne(questionRevisions.type, "write_code"),
       ),
     )
     .orderBy(asc(questionSets.title), asc(questions.position));

@@ -94,6 +94,19 @@ const order: Grader = (key, response) => {
 };
 
 /**
+ * Write code. The browser ran the tests and reported which passed, so the outcome is only as
+ * trustworthy as the student's own browser: the attempt is stored as practice, checked by "self",
+ * and never scored. Every reported test passed → correct; otherwise incorrect. (Whether the report
+ * covers exactly the exercise's tests is checked before grading, in `responseProblem`.)
+ */
+const codeRun: Grader = (key, response) => {
+  if (key.kind !== "reference" || response.kind !== "code_run") return "uncertain";
+  return response.results.length > 0 && response.results.every((r) => r.passed)
+    ? "correct"
+    : "incorrect";
+};
+
+/**
  * Find and fix the bug. Picking a wrong line, or handing back the program unchanged, is wrong.
  * A fix that matches an accepted fix (spacing aside) is right. Any other change could be a valid
  * fix the author did not list, so it is "uncertain" for the owner to judge, never "incorrect".
@@ -127,4 +140,5 @@ export const GRADERS: { [T in QuestionType]: Grader } = {
   output_prediction: output,
   parsons: order,
   bug_fix: codeFix,
+  write_code: codeRun,
 };

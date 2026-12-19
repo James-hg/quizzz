@@ -87,6 +87,7 @@ export type OwnerAnswerKey =
       ignoreIndentation?: boolean;
       original?: string;
     }
+  | { kind: "reference"; solution: string }
   | { kind: "unresolved" };
 
 /** A question as its owner sees it in the editor (includes the answer key). */
@@ -125,6 +126,13 @@ export type PlayQuestion = {
   blankCount?: number;
   /** Only for Parsons problems: the lines, shuffled, and whether indentation counts. */
   parsons?: { lines: { id: string; text: string }[]; indentMatters: boolean };
+  /** Only for write-code questions: the language, starter code and the (public) tests. */
+  writeCode?: {
+    language: string;
+    starterCode: string;
+    tests: import("@/lib/exercise-types/write-code").WriteCodeTest[];
+    runnable: boolean;
+  };
   /** Only for find-the-bug questions: whether to pick the wrong line before fixing it. */
   bugFix?: { askForLine: boolean };
   /** 2 when this is the retry of a question answered wrongly earlier. */
@@ -136,7 +144,13 @@ export type PlayResponse =
   | { kind: "text"; text: string }
   | { kind: "blanks"; values: string[] }
   | { kind: "order"; lineIds: string[]; indents: number[] }
-  | { kind: "code_fix"; selectedLines?: number[]; code: string };
+  | { kind: "code_fix"; selectedLines?: number[]; code: string }
+  | {
+      kind: "code_run";
+      code: string;
+      results: { testId: string; passed: boolean }[];
+      runnerVersion: string;
+    };
 
 export type CorrectAnswer =
   | { kind: "options"; correctOptionIds: string[] }
@@ -144,6 +158,7 @@ export type CorrectAnswer =
   | { kind: "blanks"; blanks: string[][] }
   | { kind: "order"; lineIds: string[]; indents: number[] }
   | { kind: "code_fix"; bugLines: number[]; fixes: string[] }
+  | { kind: "reference"; solution: string }
   | { kind: "unresolved" };
 
 /** How much of a result the server revealed: everything, only right/wrong, or nothing yet. */
@@ -158,6 +173,8 @@ export type AnswerResult = {
   disclosure: Disclosure;
   response: PlayResponse;
   submittedAt: string;
+  /** "self": the student's own browser ran the code (practice only, never scored). */
+  checkedBy?: "server" | "self";
   /** Present for `verdict` and `full`. */
   outcome?: "correct" | "incorrect" | "uncertain";
   isCorrect?: boolean | null;
@@ -206,6 +223,9 @@ export type SessionSummary = {
   correct: number;
   incorrect: number;
   uncertain: number;
+  /** Code you ran yourself (practice, not scored); included in the counts above. */
+  selfChecked?: number;
+  selfCheckedCorrect?: number;
   unanswered: number;
   /** Second tries of wrong answers (requeue mode). */
   retry: { total: number; answered: number; correct: number; incorrect: number; uncertain: number };
@@ -321,6 +341,9 @@ export type SessionResults = {
     assistedCorrect: number;
     incorrect: number;
     uncertain: number;
+    /** Answers whose code you ran yourself: practice, not scored. Included in the counts above. */
+    selfChecked?: number;
+    selfCheckedCorrect?: number;
     unanswered: number;
   };
   retry: { total: number; answered: number; correct: number; incorrect: number; uncertain: number };

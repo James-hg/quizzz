@@ -29,6 +29,7 @@ export function revealAnswer(key: AnswerKey) {
     return { kind: "options" as const, correctOptionIds: key.correctOptionIds };
   if (key.kind === "unresolved") return { kind: "unresolved" as const };
   if (key.kind === "text") return { kind: "text" as const, accepted: key.accepted };
+  if (key.kind === "reference") return { kind: "reference" as const, solution: key.solution };
   if (key.kind === "code_fix") {
     return { kind: "code_fix" as const, bugLines: key.bugLines, fixes: key.fixes };
   }
