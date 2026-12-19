@@ -200,6 +200,7 @@ it("lists every importable format", async () => {
   expect((await response.json()).formats.map((f: { extension: string }) => f.extension)).toEqual([
     "docx",
     "pdf",
+    "pptx",
     "txt",
     "md",
     "py",
