@@ -50,6 +50,7 @@ describe("main student journey", () => {
     const formats = await call(formatsGet, "/api/import/formats", user);
     expect(formats.body.formats.map((f: { extension: string }) => f.extension)).toEqual([
       "docx",
+      "pdf",
       "txt",
       "md",
       "py",
@@ -133,7 +134,7 @@ describe("main student journey", () => {
         body: { title: "Other", subject: "x" },
       })
     ).body.course;
-    const res = await uploadRequest(course.id, "notes.pdf", Buffer.from("%PDF-1.4 not really"));
+    const res = await uploadRequest(course.id, "notes.csv", Buffer.from("a,b\n1,2\n"));
     expect(res.status).toBe(415);
     expect((await res.json()).error.code).toBe("unsupported_format");
   });

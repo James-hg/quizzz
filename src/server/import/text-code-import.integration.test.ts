@@ -199,6 +199,7 @@ it("lists every importable format", async () => {
   const response = await formatsGet(authRequest("/x", { cookie: alice.cookie }));
   expect((await response.json()).formats.map((f: { extension: string }) => f.extension)).toEqual([
     "docx",
+    "pdf",
     "txt",
     "md",
     "py",
