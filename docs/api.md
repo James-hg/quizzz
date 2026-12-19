@@ -277,6 +277,19 @@ curl -b /tmp/quizzz-jar localhost:3000/api/samples
 curl -b /tmp/quizzz-jar -X POST -H 'Origin: http://localhost:3000' localhost:3000/api/samples/python/load
 ```
 
+## Shared sets (tutor to students)
+
+A tutor shares a question set; students who have the code add their own copy. **Sharing only distributes. Nothing flows back to the owner**: no API tells the owner who joined, how many did, or anything a student did with their copy, and the `shared_sets` table records no student. Tests check that the owner's share status is identical before and after students join, and never contains a student's id or email.
+
+- `GET /api/question-sets/:id/share` (owner only): `{ share: { code, path, title, createdAt } | null, sharedCount, leftOutCount }`. `sharedCount` is the questions a copy gets now (only playable ones, by `classifyQuestion`); `leftOutCount` is the rest (excluded, waiting for review, no answer).
+- `POST /api/question-sets/:id/share` publishes the set and returns the same shape. Publishing a set that is already shared returns its live code. `409 nothing_to_share` when nothing is playable; `409 shared_copy` for a student's copy of someone else's share (it cannot be re-shared).
+- `DELETE /api/question-sets/:id/share` revokes the live code (`204`; `404` when not shared). Revoking only stops new copies: students keep theirs. Publishing again gives a new code.
+- Codes are 12 characters from 31 unambiguous lowercase letters and digits (about 59 bits), generated with `crypto.randomInt`. Case, spaces and dashes are ignored when typed. Unknown and revoked codes are the same `404`. The join link is `/join/<code>`. Opening it signed out goes to sign-in (or sign-up) and comes back to the link (`?next=`, accepted only as a path inside the app).
+- `GET /api/shared/:code` (signed in): `{ shared: { title, questionCount, copy: { courseId, questionSetId } | null, own } }`. It says nothing about the owner.
+- `POST /api/shared/:code/join` `{ courseId }` (one of the caller's courses) or `{ newCourse: true }` (a new course named after the set, with the original course's subject and language). Returns `{ courseId, questionSetId, questionCount, alreadyJoined }`, `201` for a new copy and `200` when the caller already has one. That makes it idempotent per student and share, with an advisory lock for concurrent joins. Deleting the copy allows joining again. `409 own_share` for the owner's own share; `404` for another user's course.
+- **The copy** is a normal question set owned by the student (`origin = 'shared'`, `shared_set_id` pointing at the share). It holds the playable questions as they are at join time, in order: each current revision's content, origin and evidence status, a copy of its image (the bytes are duplicated into the student's storage under a new key), and its human-reviewed hints that cite no source. Source links and hints that cite the owner's course material are not copied, because that material is not shared. Later edits on either side never reach the other.
+- Not yet in account export/delete: `shared_sets` and copies are covered by WP-E3.
+
 ## Content checks and the review queue
 
 Generated and sample questions stay out of scored practice until the owner approves them, and
