@@ -24,6 +24,10 @@ export function describeResponse(question: PlayQuestion, response: PlayResponse)
   }
   if (response.kind === "blanks") return response.values.join(" | ");
   if (response.kind === "order") return orderedLines(question, response) || "(no lines placed)";
+  if (response.kind === "code_run") {
+    const passed = response.results.filter((r) => r.passed).length;
+    return `${passed} of ${response.results.length} tests passed (checked in your browser)\n${response.code}`;
+  }
   if (response.kind === "code_fix") {
     const lines = response.selectedLines?.length
       ? `Line${response.selectedLines.length === 1 ? "" : "s"} ${response.selectedLines.join(", ")}\n`
@@ -43,6 +47,7 @@ export function describeCorrect(question: PlayQuestion, answer: CorrectAnswer): 
   if (answer.kind === "text") return answer.accepted.join(" or ");
   if (answer.kind === "blanks") return answer.blanks.map((alts) => alts.join(" or ")).join(" | ");
   if (answer.kind === "order") return orderedLines(question, answer);
+  if (answer.kind === "reference") return answer.solution;
   if (answer.kind === "code_fix") {
     const n = answer.bugLines.length;
     return `Line${n === 1 ? "" : "s"} ${answer.bugLines.join(", ")}\n${answer.fixes[0] ?? ""}`;

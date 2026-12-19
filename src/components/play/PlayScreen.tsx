@@ -19,6 +19,7 @@ import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { HelpPanel } from "./HelpPanel";
 import { BugFixInput } from "./BugFixInput";
+import { WriteCodeInput } from "./WriteCodeInput";
 import { ParsonsInput } from "./ParsonsInput";
 import { orderedLines, ResultsReview } from "./review";
 import { SessionResults } from "./SessionResults";
@@ -76,6 +77,16 @@ function CorrectAnswerView({
   question: PlayQuestion | null;
   language: string | null;
 }) {
+  if (answer.kind === "reference") {
+    return (
+      <div>
+        <p>
+          <strong>A reference solution:</strong>
+        </p>
+        <CodeBlock code={answer.solution} language={language} />
+      </div>
+    );
+  }
   if (answer.kind === "code_fix") {
     return (
       <div>
@@ -474,6 +485,17 @@ export function PlayScreen({ initial, setTitle }: Props) {
                   onChange={(next) =>
                     dispatch({ type: "order", lineIds: next.lineIds, indents: next.indents })
                   }
+                />
+              ) : responseKindOf(question.type) === "code_run" && question.writeCode ? (
+                <WriteCodeInput
+                  language={question.writeCode.language}
+                  starterCode={question.writeCode.starterCode}
+                  tests={question.writeCode.tests}
+                  runnable={question.writeCode.runnable}
+                  value={state.write}
+                  disabled={phase !== "answering"}
+                  onCode={(code) => dispatch({ type: "write_code", code })}
+                  onResults={(results) => dispatch({ type: "write_results", results })}
                 />
               ) : responseKindOf(question.type) === "code_fix" ? (
                 <BugFixInput

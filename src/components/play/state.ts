@@ -1,4 +1,5 @@
 import { responseKindOf } from "@/lib/exercise-types";
+import { RUNNER_VERSION } from "@/lib/runner/exercise";
 import type {
   AnswerResult,
   PlayQuestion,
@@ -21,6 +22,11 @@ export type PlayState = {
   order: { lineIds: string[]; indents: number[] };
   /** Find the bug: the lines picked as wrong, and the code as the student has edited it. */
   fix: { selectedLines: number[]; code: string };
+  /**
+   * Write code: the student's code, and which tests it passed in the browser's runner. `results`
+   * is null until every test has been run on the current code; editing the code clears it.
+   */
+  write: { code: string; results: { testId: string; passed: boolean }[] | null };
   /** Fixed for one question so a retry after a network failure cannot create a second attempt. */
   idempotencyKey: string | null;
   feedback: AnswerResult | null;
@@ -35,6 +41,8 @@ export type PlayAction =
   | { type: "text"; value: string }
   | { type: "blank"; index: number; value: string }
   | { type: "order"; lineIds: string[]; indents: number[] }
+  | { type: "write_code"; code: string }
+  | { type: "write_results"; results: { testId: string; passed: boolean }[] }
   | { type: "fix_line"; line: number }
   | { type: "fix_code"; code: string }
   | { type: "submit_start"; key: string }
@@ -59,7 +67,15 @@ function forQuestion(
   session: PlaySession,
 ): Pick<
   PlayState,
-  "phase" | "selected" | "text" | "blanks" | "order" | "fix" | "idempotencyKey" | "feedback"
+  | "phase"
+  | "selected"
+  | "text"
+  | "blanks"
+  | "order"
+  | "fix"
+  | "write"
+  | "idempotencyKey"
+  | "feedback"
 > {
   return {
     phase: "answering",
@@ -74,6 +90,13 @@ function forQuestion(
         session.current && responseKindOf(session.current.type) === "code_fix"
           ? (session.current.codeSnippet ?? "")
           : "",
+    },
+    write: {
+      code:
+        session.current && responseKindOf(session.current.type) === "code_run"
+          ? (session.current.writeCode?.starterCode ?? "")
+          : "",
+      results: null,
     },
     idempotencyKey: null,
     feedback: null,
@@ -142,6 +165,15 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     case "order":
       return state.phase === "answering"
         ? { ...state, order: { lineIds: action.lineIds, indents: action.indents }, error: null }
+        : state;
+    case "write_code":
+      // New code means the earlier test results no longer describe it.
+      return state.phase === "answering"
+        ? { ...state, write: { code: action.code, results: null }, error: null }
+        : state;
+    case "write_results":
+      return state.phase === "answering"
+        ? { ...state, write: { ...state.write, results: action.results }, error: null }
         : state;
     case "fix_line": {
       if (state.phase !== "answering") return state;
@@ -229,6 +261,15 @@ export function currentResponse(state: PlayState): PlayResponse | null {
     case "order":
       return state.order.lineIds.length > 0
         ? { kind: "order", lineIds: state.order.lineIds, indents: state.order.indents }
+        : null;
+    case "code_run":
+      return state.write.results && state.write.code.trim() !== ""
+        ? {
+            kind: "code_run",
+            code: state.write.code,
+            results: state.write.results,
+            runnerVersion: RUNNER_VERSION,
+          }
         : null;
     case "code_fix": {
       const askForLine = q.bugFix?.askForLine ?? true;

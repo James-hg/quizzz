@@ -782,3 +782,24 @@ legend {
 .run-error {
   color: var(--danger);
 }
+
+/* Write code: test list */
+.tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.test {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+.test p {
+  margin: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
+.test-failed {
+  border-color: var(--danger);
+}
