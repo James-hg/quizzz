@@ -1,9 +1,21 @@
 import "server-only";
+import { sourceCodeExtractors } from "./code";
 import { docxExtractor } from "./docx";
 import { findExtractor, registerExtractor } from "./registry";
+import { markdownExtractor, textExtractor } from "./text";
+import type { Extractor } from "./types";
+
+const BUILT_IN: Extractor[] = [
+  docxExtractor,
+  textExtractor,
+  markdownExtractor,
+  ...sourceCodeExtractors,
+];
 
 /** Registers the built-in extractors. Safe to call more than once. */
 export function registerDefaultExtractors(): void {
-  const probe = { filename: "x.docx", mimeType: "" };
-  if (!findExtractor(probe)) registerExtractor(docxExtractor);
+  for (const extractor of BUILT_IN) {
+    const extension = extractor.formats?.[0]?.extension ?? "";
+    if (!findExtractor({ filename: `x.${extension}`, mimeType: "" })) registerExtractor(extractor);
+  }
 }

@@ -8,7 +8,14 @@ export const extractAnchorSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("pdf_page"), page: z.number().int().positive() }),
   z.object({ type: z.literal("slide"), slide: z.number().int().positive() }),
-  z.object({ type: z.literal("line"), line: z.number().int().positive() }),
+  z.object({
+    type: z.literal("line"),
+    line: z.number().int().positive(),
+    /** The last line of a block that spans several (a paragraph, a function). */
+    endLine: z.number().int().positive().optional(),
+    /** Markdown headings the block sits under. */
+    headingPath: z.array(z.string()).optional(),
+  }),
   z.object({
     type: z.literal("row"),
     sheet: z.string().nullable(),
@@ -30,6 +37,7 @@ export const blockKindSchema = z.enum([
   "table",
   "slide",
   "page",
+  "code",
 ]);
 
 export const blockSchema = z.object({
@@ -38,6 +46,8 @@ export const blockSchema = z.object({
   text: z.string(),
   runs: z.array(textRunSchema).optional(),
   listLevel: z.number().int().nonnegative().optional(),
+  /** For a code block: the programming language, when known (a fence label or file extension). */
+  language: z.string().max(40).optional(),
   anchor: extractAnchorSchema,
 });
 

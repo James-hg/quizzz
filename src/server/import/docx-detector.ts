@@ -4,12 +4,15 @@ import { IMAGE_MIME_TYPES } from "@/lib/images";
 import { detectMcqs } from "./mcq-detect";
 import type { Detection, DetectedQuestion } from "./types";
 
+/** Where a block sits in its file: the Word paragraph, or the line in a Markdown file. */
 function paragraphIndex(anchor: ExtractAnchor): number | undefined {
-  return anchor.type === "docx_paragraph" ? anchor.index : undefined;
+  if (anchor.type === "docx_paragraph") return anchor.index;
+  if (anchor.type === "line") return anchor.line;
+  return undefined;
 }
 
 /**
- * Adapts the DOCX multiple-choice detector to the import pipeline. Every block from the stem
+ * Adapts the multiple-choice detector (Word, and Markdown lists with **bold** answers) to the import pipeline. Every block from the stem
  * to the last option (including wrapped lines) becomes a source reference for the question.
  */
 export function detectDocxQuestions(result: ExtractResult): Detection {

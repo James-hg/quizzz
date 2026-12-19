@@ -1,0 +1,1 @@
+ALTER TYPE "public"."segment_kind" ADD VALUE 'code';

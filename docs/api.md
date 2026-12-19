@@ -62,7 +62,7 @@ curl -b /tmp/quizzz-jar localhost:3000/api/questions/<questionId>/revisions
 
 ## Uploads and extraction
 
-Uploaded documents are untrusted data. `src/server/extract/` validates size and magic bytes (not just the extension), inspects ZIP containers without inflating them (entry count, declared and actual expanded size, path traversal), and runs extractors under a timeout. Extractors register with `registerExtractor`; the DOCX extractor arrives in A7. Original files are kept by `src/server/storage/` under `STORAGE_DIR` (default `./storage`) with random keys, outside the web root and never served over HTTP. `MAX_UPLOAD_BYTES` raises or lowers the size cap.
+Uploaded documents are untrusted data. `src/server/extract/` validates size and magic bytes (not just the extension), inspects ZIP containers without inflating them (entry count, declared and actual expanded size, path traversal), and runs extractors under a timeout. Extractors register with `registerExtractor` (Word, plain text, Markdown and source files today). Original files are kept by `src/server/storage/` under `STORAGE_DIR` (default `./storage`) with random keys, outside the web root and never served over HTTP. `MAX_UPLOAD_BYTES` raises or lowers the size cap.
 
 ## DOCX import (extraction layer)
 
@@ -74,6 +74,13 @@ Uploaded documents are untrusted data. `src/server/extract/` validates size and 
 
 ```sh
 npx vitest run src/server/extract src/server/import
+
+## Text, Markdown and source-code import
+
+- **Plain text** (`.txt`, `src/server/extract/text.ts`): paragraphs (split at blank lines) and `-`/`*`/`1.` list items, each anchored to its 1-based line range. Plain text cannot mark a right answer, so it is imported as material only, and the import says so (`no_question_detector`, pointing to Markdown).
+- **Markdown** (`.md`): headings, paragraphs, list items (nesting gives the list level), tables and code blocks (fenced, with the fence's language label, or indented four spaces). Each block is anchored to its line range and the headings above it, so a citation reads `lines 5–8, under "Lists"`. Inline `**bold**`, `*italic*` and `` `code` `` become plain text with styled runs; links keep their address in brackets; images become `[image: alt]`. **Raw HTML is never markup**: it stays literal text, and every passage is rendered as escaped text (`PassageText`), never as HTML or Markdown. Questions are detected with the same multiple-choice detector as Word: numbered questions with nested options, the right one in `**bold**`.
+- **Source files** (`.py .java .c .h .cpp .js`, `src/server/extract/code.ts`): **the code is never run, compiled or imported**, only split into `code` segments. Each top-level function or class becomes one piece, with the comments or decorators directly above it. Runs of top-level statements (imports, includes, constants) are grouped. A piece over 80 lines is split at the next level in (a class's methods), or else into 60-line chunks. Splitting follows indentation (Python) or braces outside strings and comments (the others). It is a reading aid, not a parser, and every line of code ends up in a piece. Code files are material only: they produce no questions.
+- Segment anchors may carry `line` and `endLine` (1-based) besides `page`, `slide`, `paragraphIndex` and `headingPath`. Segments have the kind `code` for code blocks (migration `0023`). A file is limited to 20,000 blocks (a warning says when more were left out). The upload size limit, UTF-8 check and timeout apply as for every format. A binary file under a text or code name is refused (`415`).
 
 ## Import API
 

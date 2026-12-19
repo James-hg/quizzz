@@ -60,6 +60,13 @@ export function locationOf(anchor: Anchor): string {
   const parts: string[] = [];
   if (anchor.page !== undefined) parts.push(`page ${anchor.page}`);
   if (anchor.slide !== undefined) parts.push(`slide ${anchor.slide}`);
+  if (anchor.line !== undefined) {
+    parts.push(
+      anchor.endLine !== undefined && anchor.endLine !== anchor.line
+        ? `lines ${anchor.line}–${anchor.endLine}`
+        : `line ${anchor.line}`,
+    );
+  }
   if (anchor.paragraphIndex !== undefined) parts.push(`paragraph ${anchor.paragraphIndex + 1}`);
   if (anchor.headingPath?.length) parts.push(`under "${anchor.headingPath.join(" > ")}"`);
   return parts.join(", ");

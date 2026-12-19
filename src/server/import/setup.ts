@@ -7,4 +7,7 @@ import { detectDocxQuestions } from "./docx-detector";
 export function ensureImportersRegistered(): void {
   registerDefaultExtractors();
   registerDetector("docx", detectDocxQuestions);
+  // Markdown quizzes: numbered questions with the right option in **bold**. Plain text cannot
+  // mark an answer, and code files are material only, so neither has a detector.
+  registerDetector("markdown", detectDocxQuestions);
 }

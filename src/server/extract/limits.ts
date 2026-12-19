@@ -24,6 +24,12 @@ const EXTENSION_FAMILY: Record<string, Family> = {
   txt: "text",
   md: "text",
   csv: "text",
+  py: "text",
+  java: "text",
+  c: "text",
+  h: "text",
+  cpp: "text",
+  js: "text",
 };
 
 const OOXML_MIME_BY_EXTENSION: Record<string, string> = {

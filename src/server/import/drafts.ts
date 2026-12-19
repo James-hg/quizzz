@@ -237,7 +237,11 @@ export async function createImport(
   if (!detector) {
     warnings.push({
       code: "no_question_detector",
-      message: "Questions cannot be detected automatically in this format yet.",
+      message: extractor.name.startsWith("source-")
+        ? "Code files are imported as material to cite and study from, not as questions. The code is never run."
+        : extractor.name === "text"
+          ? "Plain text cannot mark which answer is right, so this file is imported as material, not questions. Use Markdown with the answer in **bold** to import questions."
+          : "Questions cannot be detected automatically in this format yet.",
     });
   } else if (built.items.length === 0) {
     warnings.push({

@@ -40,6 +40,7 @@ export const segmentKind = pgEnum("segment_kind", [
   "table",
   "slide",
   "page",
+  "code",
 ]);
 export const linkRelationship = pgEnum("link_relationship", ["origin", "evidence"]);
 export const sessionMode = pgEnum("session_mode", ["quiz", "review", "learn", "mixed", "exam"]);

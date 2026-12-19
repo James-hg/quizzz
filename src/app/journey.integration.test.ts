@@ -48,8 +48,16 @@ describe("main student journey", () => {
   it("runs from import to a finished session without ever exposing answer keys early", async () => {
     // The upload picker is driven by this endpoint.
     const formats = await call(formatsGet, "/api/import/formats", user);
-    expect(formats.body.formats).toEqual([
-      { extension: "docx", label: expect.stringContaining("docx") },
+    expect(formats.body.formats.map((f: { extension: string }) => f.extension)).toEqual([
+      "docx",
+      "txt",
+      "md",
+      "py",
+      "java",
+      "c",
+      "h",
+      "cpp",
+      "js",
     ]);
 
     const course = (
