@@ -17,6 +17,8 @@ export type PlayState = {
   selected: string[];
   text: string;
   blanks: string[];
+  /** Parsons: the lines placed so far, in order, with their indent levels. */
+  order: { lineIds: string[]; indents: number[] };
   /** Fixed for one question so a retry after a network failure cannot create a second attempt. */
   idempotencyKey: string | null;
   feedback: AnswerResult | null;
@@ -30,6 +32,7 @@ export type PlayAction =
   | { type: "select"; optionId: string; multiple: boolean }
   | { type: "text"; value: string }
   | { type: "blank"; index: number; value: string }
+  | { type: "order"; lineIds: string[]; indents: number[] }
   | { type: "submit_start"; key: string }
   | {
       type: "submit_ok";
@@ -50,12 +53,16 @@ function blankCount(question: PlayQuestion | null): number {
 /** Resets everything tied to one question while keeping the session. */
 function forQuestion(
   session: PlaySession,
-): Pick<PlayState, "phase" | "selected" | "text" | "blanks" | "idempotencyKey" | "feedback"> {
+): Pick<
+  PlayState,
+  "phase" | "selected" | "text" | "blanks" | "order" | "idempotencyKey" | "feedback"
+> {
   return {
     phase: "answering",
     selected: [],
     text: "",
     blanks: Array.from({ length: blankCount(session.current) }, () => ""),
+    order: { lineIds: [], indents: [] },
     idempotencyKey: null,
     feedback: null,
   };
@@ -119,6 +126,10 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
             blanks: state.blanks.map((b, i) => (i === action.index ? action.value : b)),
             error: null,
           }
+        : state;
+    case "order":
+      return state.phase === "answering"
+        ? { ...state, order: { lineIds: action.lineIds, indents: action.indents }, error: null }
         : state;
     case "submit_start":
       if (state.phase !== "answering") return state;
@@ -191,5 +202,9 @@ export function currentResponse(state: PlayState): PlayResponse | null {
         : null;
     case "text":
       return state.text.trim() !== "" ? { kind: "text", text: state.text } : null;
+    case "order":
+      return state.order.lineIds.length > 0
+        ? { kind: "order", lineIds: state.order.lineIds, indents: state.order.indents }
+        : null;
   }
 }

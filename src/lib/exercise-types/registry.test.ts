@@ -78,14 +78,32 @@ const EXAMPLES: {
     correct: { kind: "text", text: "3\n" },
     wrong: { kind: "text", text: "3.5" },
   },
+  parsons: {
+    content: {
+      type: "parsons",
+      prompt: "Put the lines in order to print 0, 1, 2.",
+      lines: [
+        { id: "k7", text: "for i in range(3):", indent: 0 },
+        { id: "a2", text: "print(i)", indent: 1 },
+      ],
+      distractors: [{ id: "q9", text: "print(i + 1)" }],
+    },
+    correct: { kind: "order", lineIds: ["k7", "a2"], indents: [0, 1] },
+    wrong: { kind: "order", lineIds: ["k7", "q9"], indents: [0, 1] },
+  },
 };
 
-/** Every string an answer key holds, to make sure none of it reaches play before answering. */
+/**
+ * Every string an answer key holds, to make sure none of it reaches play before answering. Line
+ * ids are not secret (play must show the lines), only their order: that is checked separately.
+ */
 function answerStrings(key: unknown): string[] {
   if (typeof key === "string") return [key];
   if (Array.isArray(key)) return key.flatMap(answerStrings);
   if (key && typeof key === "object") {
-    return Object.entries(key).flatMap(([k, v]) => (k === "kind" ? [] : answerStrings(v)));
+    return Object.entries(key).flatMap(([k, v]) =>
+      k === "kind" || k === "lineIds" || k === "alternatives" ? [] : answerStrings(v),
+    );
   }
   return [];
 }
@@ -160,9 +178,17 @@ describe("exercise-type registry", () => {
     });
 
     it("never puts the answer in what play shows before answering", () => {
-      const shown = JSON.stringify(playExtras(revision));
+      const extras = playExtras(revision, { seed: "session:question:1" });
+      const shown = JSON.stringify(extras);
       for (const secret of answerStrings(revision.answerKey)) {
         expect(shown).not.toContain(JSON.stringify(secret));
+      }
+      const key = revision.answerKey;
+      if (key.kind === "order") {
+        // Not the solution order, no indents, and nothing marking which lines are distractors.
+        const lines = (extras.parsons as { lines: { id: string }[] }).lines.map((l) => l.id);
+        expect(lines).not.toEqual(key.lineIds);
+        expect(shown).not.toMatch(/indent"|distractor/i);
       }
     });
   });

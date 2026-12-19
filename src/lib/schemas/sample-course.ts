@@ -62,6 +62,16 @@ const CONTENT_KEYS = {
   short_answer: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
   output_prediction: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
   fill_blank: ["type", "prompt", "codeSnippet", "explanation", "blanks", "caseSensitive"],
+  parsons: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "lines",
+    "distractors",
+    "indentMatters",
+    "alternatives",
+  ],
 } as const satisfies Record<QuestionType, readonly string[]>;
 
 function editDistance(a: string, b: string): number {

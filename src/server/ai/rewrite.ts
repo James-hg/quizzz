@@ -3,8 +3,10 @@ import { z } from "zod";
 import {
   checkProposal,
   hasNumbers,
+  isRewritable,
   provenanceFor,
   warningsFor,
+  type RewritableContent,
   type RewriteMode,
   type RewriteRequest,
 } from "@/lib/rewrite";
@@ -40,6 +42,13 @@ export async function prepareRewrite(
   mode: RewriteMode,
 ) {
   const { view, content } = await loadOriginal(db, userId, questionId);
+  if (!isRewritable(content)) {
+    throw new ApiError(
+      422,
+      "rewrite_not_supported",
+      "The rewrite assistant does not work on this kind of question.",
+    );
+  }
   if (mode === "vary_numbers" && !hasNumbers(content)) {
     throw new ApiError(
       422,
@@ -71,13 +80,13 @@ const varyOutput = z.object({
   blanks: z.array(z.array(z.string().min(1)).min(1)).optional(),
 });
 
-const isMcq = (c: QuestionContent) => c.type === "mcq_single" || c.type === "mcq_multi";
+const isMcq = (c: RewritableContent) => c.type === "mcq_single" || c.type === "mcq_multi";
 
 /** The question as data for the model. The answer is included so it can explain or re-derive. */
 /** Room for the longest valid question, so the answer key is never cut off. */
 const MAX_QUESTION_CHARS = 60_000;
 
-function describe(original: QuestionContent) {
+function describe(original: RewritableContent) {
   const base = { type: original.type, prompt: original.prompt, code: original.codeSnippet ?? null };
   if (original.type === "mcq_single" || original.type === "mcq_multi") {
     return {
@@ -93,7 +102,7 @@ function describe(original: QuestionContent) {
   return { ...base, accepted: original.accepted, explanation: original.explanation ?? null };
 }
 
-function system(mode: RewriteMode, original: QuestionContent): string {
+function system(mode: RewriteMode, original: RewritableContent): string {
   const common = `You help a teacher improve a practice question for students. ${DATA_NOT_INSTRUCTIONS} `;
   switch (mode) {
     case "rephrase":
@@ -124,7 +133,7 @@ function system(mode: RewriteMode, original: QuestionContent): string {
   }
 }
 
-function guidance(mode: RewriteMode, original: QuestionContent): string {
+function guidance(mode: RewriteMode, original: RewritableContent): string {
   switch (mode) {
     case "rephrase":
       return isMcq(original)
@@ -144,9 +153,9 @@ function guidance(mode: RewriteMode, original: QuestionContent): string {
 /** Builds a candidate question from the model's reply. May be invalid: it is checked next. */
 function assemble(
   mode: RewriteMode,
-  original: QuestionContent,
+  original: RewritableContent,
   raw: unknown,
-): QuestionContent | null {
+): RewritableContent | null {
   if (mode === "add_explanation") {
     const out = explanationOutput.parse(raw);
     return { ...original, explanation: out.explanation };

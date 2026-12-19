@@ -74,7 +74,8 @@ export function QuestionForm({
   const [keyConflictReason, setKeyConflictReason] = useState("");
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isMcq = draft.type === "mcq_single" || draft.type === "mcq_multi";
-  const caseApplies = !isMcq;
+  // Case only matters for typed answers, not for choosing options or ordering lines.
+  const caseApplies = !isMcq && draft.type !== "parsons";
 
   function toggleCorrect(id: string) {
     set({
@@ -287,6 +288,62 @@ export function QuestionForm({
             </button>
           </div>
           <FieldError id={`${uid}-acc-err`} message={errors.accepted} />
+        </fieldset>
+      ) : null}
+
+      {draft.type === "parsons" ? (
+        <fieldset aria-describedby={errors.parsons ? `${uid}-parsons-err` : undefined}>
+          <legend>Lines</legend>
+          <div className="field">
+            <label htmlFor={`${uid}-parsons-solution`}>Solution, in order</label>
+            <textarea
+              id={`${uid}-parsons-solution`}
+              className="mono"
+              style={{ minHeight: "8rem" }}
+              spellCheck={false}
+              value={draft.parsons.solution}
+              aria-invalid={errors.parsons ? true : undefined}
+              onChange={(e) => set({ parsons: { ...draft.parsons, solution: e.target.value } })}
+            />
+            <p className="hint">
+              One line of code per line. Indentation is kept and becomes the indent level. Students
+              see the lines shuffled.
+            </p>
+          </div>
+          <div className="field">
+            <label htmlFor={`${uid}-parsons-distractors`}>Distractor lines (optional)</label>
+            <textarea
+              id={`${uid}-parsons-distractors`}
+              className="mono"
+              spellCheck={false}
+              value={draft.parsons.distractors}
+              onChange={(e) => set({ parsons: { ...draft.parsons, distractors: e.target.value } })}
+            />
+            <p className="hint">Lines that do not belong in the solution, one per line.</p>
+          </div>
+          <div className="field">
+            <label htmlFor={`${uid}-parsons-alternatives`}>Other valid orders (optional)</label>
+            <textarea
+              id={`${uid}-parsons-alternatives`}
+              spellCheck={false}
+              value={draft.parsons.alternatives}
+              onChange={(e) => set({ parsons: { ...draft.parsons, alternatives: e.target.value } })}
+            />
+            <p className="hint">
+              One order per line, as solution line numbers, for example <code>2, 1, 3, 4</code>.
+            </p>
+          </div>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={draft.parsons.indentMatters}
+              onChange={(e) =>
+                set({ parsons: { ...draft.parsons, indentMatters: e.target.checked } })
+              }
+            />
+            Indentation counts (needed for Python)
+          </label>
+          <FieldError id={`${uid}-parsons-err`} message={errors.parsons} />
         </fieldset>
       ) : null}
 

@@ -54,6 +54,8 @@ export function toOwnerView(
     codeSnippet: revision.codeSnippet,
     options: revision.options,
     answerKey: revision.answerKey,
+    // Type-specific content (Parsons lines, ...). The owner may see it all: it is their question.
+    exercise: revision.exercise ?? null,
     explanation: revision.explanation,
     origin: revision.origin,
     evidenceStatus: revision.evidenceStatus,

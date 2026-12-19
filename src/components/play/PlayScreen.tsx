@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import type {
+  PlayQuestion,
   AiStatus,
   AnswerResult,
   CorrectAnswer,
@@ -17,7 +18,8 @@ import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { HelpPanel } from "./HelpPanel";
-import { ResultsReview } from "./review";
+import { ParsonsInput } from "./ParsonsInput";
+import { orderedLines, ResultsReview } from "./review";
 import { SessionResults } from "./SessionResults";
 import { currentResponse, initialState, playReducer } from "./state";
 
@@ -64,7 +66,23 @@ function Outcome({ result }: { result: AnswerResult }) {
   );
 }
 
-function CorrectAnswerView({ answer }: { answer: CorrectAnswer }) {
+function CorrectAnswerView({
+  answer,
+  question,
+  language,
+}: {
+  answer: CorrectAnswer;
+  question: PlayQuestion | null;
+  language: string | null;
+}) {
+  if (answer.kind === "order") {
+    return (
+      <div className="small">
+        <strong>A correct order:</strong>
+        {question ? <CodeBlock code={orderedLines(question, answer)} language={language} /> : null}
+      </div>
+    );
+  }
   if (answer.kind === "unresolved") {
     return <p className="small">No correct answer has been set for this question yet.</p>;
   }
@@ -91,7 +109,15 @@ function CorrectAnswerView({ answer }: { answer: CorrectAnswer }) {
 }
 
 /** What the server let through after an answer: everything, only the verdict, or nothing. */
-function FeedbackBody({ result }: { result: AnswerResult }) {
+function FeedbackBody({
+  result,
+  question,
+  language,
+}: {
+  result: AnswerResult;
+  question: PlayQuestion | null;
+  language: string | null;
+}) {
   if (result.disclosure === "none") {
     return (
       <>
@@ -114,7 +140,13 @@ function FeedbackBody({ result }: { result: AnswerResult }) {
         </p>
       ) : (
         <>
-          {result.correctAnswer ? <CorrectAnswerView answer={result.correctAnswer} /> : null}
+          {result.correctAnswer ? (
+            <CorrectAnswerView
+              answer={result.correctAnswer}
+              question={question}
+              language={language}
+            />
+          ) : null}
           {result.explanation ? <p className="small">{result.explanation}</p> : null}
         </>
       )}
@@ -414,6 +446,16 @@ export function PlayScreen({ initial, setTitle }: Props) {
                     );
                   })}
                 </ul>
+              ) : responseKindOf(question.type) === "order" && question.parsons ? (
+                <ParsonsInput
+                  lines={question.parsons.lines}
+                  indentMatters={question.parsons.indentMatters}
+                  value={state.order}
+                  disabled={phase !== "answering"}
+                  onChange={(next) =>
+                    dispatch({ type: "order", lineIds: next.lineIds, indents: next.indents })
+                  }
+                />
               ) : responseKindOf(question.type) === "blanks" ? (
                 <div className="stack-sm">
                   {state.blanks.map((value, i) => (
@@ -454,7 +496,11 @@ export function PlayScreen({ initial, setTitle }: Props) {
                 aria-live="polite"
                 className={`result result-${state.feedback.outcome ?? "neutral"}`}
               >
-                <FeedbackBody result={state.feedback} />
+                <FeedbackBody
+                  result={state.feedback}
+                  question={question}
+                  language={session.language}
+                />
               </div>
             ) : null}
 

@@ -17,6 +17,22 @@ export const answerKeySchema = z.discriminatedUnion("kind", [
   }),
   // Imported questions whose correct answer could not be determined. Never gradable.
   z.object({ kind: z.literal("unresolved") }),
+  // Parsons: the solution's line order and indent levels, plus other valid orders if any.
+  z.object({
+    kind: z.literal("order"),
+    lineIds: z.array(z.string().min(1)).min(2),
+    indents: z.array(z.number().int().min(0).max(8)),
+    /** Indentation is part of the answer (Python). */
+    indentMatters: z.boolean().default(true),
+    alternatives: z
+      .array(
+        z.object({
+          lineIds: z.array(z.string().min(1)).min(2),
+          indents: z.array(z.number().int().min(0).max(8)),
+        }),
+      )
+      .optional(),
+  }),
   z.object({
     kind: z.literal("blanks"),
     blanks: z.array(z.array(z.string()).min(1)).min(1),

@@ -13,6 +13,7 @@ import { TYPE_LABELS, draftFromQuestion, emptyDraft } from "./draft";
 import type { ImageChange } from "./image";
 import { QuestionForm } from "./QuestionForm";
 import { QuestionRewrite } from "./rewrite/QuestionRewrite";
+import { parsonsFromQuestion } from "./parsons-draft";
 import { CodeBlock } from "../code/CodeBlock";
 
 const EVIDENCE_LABEL: Record<string, { label: string; tone: string }> = {
@@ -57,6 +58,20 @@ export function AnswerSummary({ q }: { q: OwnerQuestionView }) {
         <strong>Accepted:</strong> {key.accepted.join(" · ")}
         {key.caseSensitive ? " (case sensitive)" : ""}
       </p>
+    );
+  }
+  if (key.kind === "order") {
+    const draft = parsonsFromQuestion(q);
+    return (
+      <div className="small">
+        <strong>Solution order{key.indentMatters === false ? "" : " (indentation counts)"}:</strong>
+        <CodeBlock code={draft.solution} />
+        {draft.distractors ? (
+          <p>
+            <strong>Distractors:</strong> {draft.distractors.split("\n").join(" · ")}
+          </p>
+        ) : null}
+      </div>
     );
   }
   return (

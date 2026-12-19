@@ -38,6 +38,7 @@ export const fillBlank = defineExerciseType({
   responseKind: "blanks",
   answerKeyKind: "blanks",
   usesOptions: false,
+  aiRewrite: true,
   contentSchema: fillBlankContent,
   exerciseSchema: z.null(),
   toRevision: (content) => ({

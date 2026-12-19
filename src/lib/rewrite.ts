@@ -1,5 +1,12 @@
 import { z } from "zod";
+import { supportsAiRewrite } from "@/lib/exercise-types";
 import type { QuestionContent } from "@/lib/schemas";
+
+/** Content of the types the rewrite assistant supports (see `aiRewrite` in the registry). */
+export type RewritableContent = Exclude<QuestionContent, { type: "parsons" }>;
+
+export const isRewritable = (content: QuestionContent): content is RewritableContent =>
+  supportsAiRewrite(content.type);
 
 /** How an existing question can be rewritten by the assistant. */
 export const REWRITE_MODES = ["rephrase", "vary_numbers", "add_explanation"] as const;
@@ -47,7 +54,7 @@ export function hasNumbers(content: Pick<QuestionContent, "prompt" | "codeSnippe
 const norm = (text: string | null | undefined) => (text ?? "").trim().replace(/\s+/g, " ");
 
 /** The parts of a question that make up its answer, for comparing before and after. */
-function answerPart(content: QuestionContent): unknown {
+function answerPart(content: RewritableContent): unknown {
   switch (content.type) {
     case "mcq_single":
     case "mcq_multi":
@@ -59,12 +66,12 @@ function answerPart(content: QuestionContent): unknown {
   }
 }
 
-const optionIds = (content: QuestionContent) =>
+const optionIds = (content: RewritableContent) =>
   content.type === "mcq_single" || content.type === "mcq_multi"
     ? content.options.map((o) => o.id)
     : [];
 
-const optionTexts = (content: QuestionContent) =>
+const optionTexts = (content: RewritableContent) =>
   content.type === "mcq_single" || content.type === "mcq_multi"
     ? content.options.map((o) => norm(o.text))
     : [];
@@ -80,6 +87,9 @@ export function checkProposal(
   proposed: QuestionContent,
 ): string | null {
   if (proposed.type !== original.type) return "the question type changed";
+  if (!isRewritable(original) || !isRewritable(proposed)) {
+    return "the rewrite assistant does not work on this kind of question";
+  }
 
   if (mode === "add_explanation") {
     if (norm(proposed.explanation).length === 0) return "no explanation was written";

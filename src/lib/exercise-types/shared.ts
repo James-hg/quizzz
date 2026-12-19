@@ -13,6 +13,7 @@ export const QUESTION_TYPES = [
   "short_answer",
   "fill_blank",
   "output_prediction",
+  "parsons",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -44,6 +45,8 @@ export type RevisionColumns = {
 /** What a revision needs for the per-type rules below. Never sent to the browser as is. */
 export type RevisionLike = Pick<RevisionColumns, "type" | "options" | "answerKey" | "exercise">;
 
+export type PlayContext = { seed: string };
+
 export type ExerciseType<T extends QuestionType = QuestionType, C = unknown> = {
   type: T;
   /** Short name for the editor and lists. */
@@ -54,6 +57,8 @@ export type ExerciseType<T extends QuestionType = QuestionType, C = unknown> = {
   answerKeyKind: Exclude<AnswerKeyKind, "unresolved">;
   /** Choices are shown as options (multiple choice). */
   usesOptions: boolean;
+  /** The AI rewrite assistant (rephrase, vary numbers, add explanation) supports this type. */
+  aiRewrite: boolean;
   /** Editor content, validated. */
   contentSchema: z.ZodType<C>;
   /** Type-specific `exercise` column content. `z.null()` for types without any. */
@@ -66,9 +71,10 @@ export type ExerciseType<T extends QuestionType = QuestionType, C = unknown> = {
   responseProblem(revision: RevisionLike, response: QuestionResponse): string | null;
   /**
    * Extra fields play may show before the student answers. Must never reveal the answer: the
-   * registry test checks every type's output against its answer key.
+   * registry test checks every type's output against its answer key. `context.seed` identifies the
+   * session item, for anything shown in a per-session order.
    */
-  playExtras(revision: RevisionLike): Record<string, unknown>;
+  playExtras(revision: RevisionLike, context?: PlayContext): Record<string, unknown>;
 };
 
 /** Identity helper that keeps each definition's literal types. */

@@ -134,6 +134,13 @@
       "when": 1797578009410,
       "tag": "0018_question_exercise",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797579523357,
+      "tag": "0019_parsons_type",
+      "breakpoints": true
     }
   ]
 }
