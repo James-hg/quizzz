@@ -37,11 +37,26 @@ export type ImportItemView = {
   sources: { ordinal: number; kind: string; text: string }[];
 };
 
+/** A content job as the browser sees it (`jobView`): progress only, never its saved state. */
+export type JobView = {
+  id: string;
+  type: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress: number;
+  stepLabel: string;
+  error: string | null;
+  retryAt: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
 export type ImportView = {
   id: string;
   courseId: string;
-  status: "extracted" | "reviewing" | "published" | "failed";
+  status: "processing" | "extracted" | "reviewing" | "published" | "failed";
   errorMessage: string | null;
+  /** The content job reading a large file, or null for a file read during the upload. */
+  job: JobView | null;
   warnings: WarningView[];
   publishedQuestionSetId: string | null;
   source: { filename: string; sizeBytes: number } | null;
