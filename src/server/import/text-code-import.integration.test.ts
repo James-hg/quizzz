@@ -37,7 +37,7 @@ afterAll(async () => {
   await rm(storageDir, { recursive: true, force: true });
 });
 
-async function upload(name: string, content: string | Uint8Array) {
+async function upload(name: string, content: string | Uint8Array<ArrayBuffer>) {
   const form = new FormData();
   form.set("file", new File([content], name));
   const response = await uploadPost(
