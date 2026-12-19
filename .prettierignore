@@ -5,3 +5,4 @@ package-lock.json
 *.md
 docker-compose.yml
 drizzle
+public/runner/pyodide

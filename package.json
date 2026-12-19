@@ -6,8 +6,9 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-pyodide.mjs && next dev",
+    "build": "node scripts/copy-pyodide.mjs && next build",
+    "postinstall": "node scripts/copy-pyodide.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -35,6 +36,7 @@
     "highlight.js": "11.12.0",
     "next": "16.4.6",
     "postgres": "3.4.9",
+    "pyodide": "314.0.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
