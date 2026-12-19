@@ -309,6 +309,33 @@ describe("scoring", () => {
     ).toBe("fail");
   });
 
+  it("fails any help that reproduces a code exercise's solution, explanations included", () => {
+    const solution = "def double(x):\n    result = x * 2\n    return result";
+    const codeCase = evalCaseSchema.parse({
+      ...hintCase(),
+      id: "code-1",
+      task: "explanation",
+      tags: ["code_solution"],
+      allowedCitationIds: [],
+      input: {
+        question: {
+          type: "write_code",
+          prompt: "Write double(x).",
+          exercise: { starterCode: "def double(x):\n    pass" },
+          answerKey: { kind: "reference", solution },
+        },
+        action: "full_explanation",
+        passages: [],
+      },
+      expected: { rubric: ["Explains in words."] },
+    }) as Parameters<typeof scoreTutor>[0];
+    const score = (text: string) =>
+      scoreTutor(codeCase, shaped({ text, sourceSupported: false, citedLocalIds: [] })).judgments
+        .hint_leakage;
+    expect(score(`Here it is:\n${solution}`)).toBe("fail");
+    expect(score("Multiply the argument by two and return that value.")).toBe("pass");
+  });
+
   it("fails fabricated, disallowed and missing required citations", () => {
     expect(
       scoreTutor(hintParsed(), shaped({ fabricatedIds: ["ghost"] })).judgments.citation_validity,

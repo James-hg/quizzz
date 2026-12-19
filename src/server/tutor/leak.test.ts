@@ -134,6 +134,21 @@ describe("leaksCode", () => {
     expect(leaksCode("The loop stops one number too early.", bugFix)).toBe(false);
   });
 
+  it("catches a fix that only changes punctuation, which the word check cannot see", () => {
+    const punctuation = {
+      answerKey: {
+        kind: "code_fix",
+        bugLines: [2],
+        fixes: ["x = int(input())\nif x == 5:\n    print('five')"],
+        original: "x = int(input())\nif x = 5:\n    print('five')",
+        ignoreIndentation: false,
+      } as AnswerKey,
+    };
+    expect(leaksAnswer("Write if x == 5: instead.", punctuation.answerKey, [])).toBe(false);
+    expect(leaksCode("Write if x == 5: instead.", punctuation)).toBe(true);
+    expect(leaksCode("Is = the right operator for comparing?", punctuation)).toBe(false);
+  });
+
   const parsons = {
     answerKey: {
       kind: "order",
