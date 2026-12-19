@@ -384,3 +384,10 @@ export type AiStatus = {
   message: string;
   retryAt?: string;
 };
+
+/** `GET/POST /api/question-sets/:id/share`. Never anything about students. */
+export type ShareStatus = {
+  share: { code: string; path: string; title: string; createdAt: string } | null;
+  sharedCount: number;
+  leftOutCount: number;
+};
