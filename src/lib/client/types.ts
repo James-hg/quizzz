@@ -80,6 +80,13 @@ export type OwnerAnswerKey =
       indentMatters?: boolean;
       alternatives?: { lineIds: string[]; indents: number[] }[];
     }
+  | {
+      kind: "code_fix";
+      bugLines: number[];
+      fixes: string[];
+      ignoreIndentation?: boolean;
+      original?: string;
+    }
   | { kind: "unresolved" };
 
 /** A question as its owner sees it in the editor (includes the answer key). */
@@ -118,6 +125,8 @@ export type PlayQuestion = {
   blankCount?: number;
   /** Only for Parsons problems: the lines, shuffled, and whether indentation counts. */
   parsons?: { lines: { id: string; text: string }[]; indentMatters: boolean };
+  /** Only for find-the-bug questions: whether to pick the wrong line before fixing it. */
+  bugFix?: { askForLine: boolean };
   /** 2 when this is the retry of a question answered wrongly earlier. */
   pass?: 1 | 2;
 };
@@ -126,13 +135,15 @@ export type PlayResponse =
   | { kind: "options"; selectedOptionIds: string[] }
   | { kind: "text"; text: string }
   | { kind: "blanks"; values: string[] }
-  | { kind: "order"; lineIds: string[]; indents: number[] };
+  | { kind: "order"; lineIds: string[]; indents: number[] }
+  | { kind: "code_fix"; selectedLines?: number[]; code: string };
 
 export type CorrectAnswer =
   | { kind: "options"; correctOptionIds: string[] }
   | { kind: "text"; accepted: string[] }
   | { kind: "blanks"; blanks: string[][] }
   | { kind: "order"; lineIds: string[]; indents: number[] }
+  | { kind: "code_fix"; bugLines: number[]; fixes: string[] }
   | { kind: "unresolved" };
 
 /** How much of a result the server revealed: everything, only right/wrong, or nothing yet. */

@@ -18,6 +18,7 @@ import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { HelpPanel } from "./HelpPanel";
+import { BugFixInput } from "./BugFixInput";
 import { ParsonsInput } from "./ParsonsInput";
 import { orderedLines, ResultsReview } from "./review";
 import { SessionResults } from "./SessionResults";
@@ -75,6 +76,19 @@ function CorrectAnswerView({
   question: PlayQuestion | null;
   language: string | null;
 }) {
+  if (answer.kind === "code_fix") {
+    return (
+      <div>
+        <p>
+          <strong>
+            The bug is on line{answer.bugLines.length === 1 ? "" : "s"} {answer.bugLines.join(", ")}
+            . A fix:
+          </strong>
+        </p>
+        <CodeBlock code={answer.fixes[0] ?? ""} language={language} />
+      </div>
+    );
+  }
   if (answer.kind === "order") {
     return (
       <div className="small">
@@ -399,7 +413,12 @@ export function PlayScreen({ initial, setTitle }: Props) {
                 // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
                 <img className="question-image" src={question.image.url} alt={question.image.alt} />
               ) : null}
-              {question.codeSnippet ? (
+              {/* A find-the-bug question with line picking shows its code in the line picker. */}
+              {question.codeSnippet &&
+              !(
+                responseKindOf(question.type) === "code_fix" &&
+                question.bugFix?.askForLine !== false
+              ) ? (
                 <CodeBlock
                   code={question.codeSnippet}
                   language={session.language}
@@ -455,6 +474,16 @@ export function PlayScreen({ initial, setTitle }: Props) {
                   onChange={(next) =>
                     dispatch({ type: "order", lineIds: next.lineIds, indents: next.indents })
                   }
+                />
+              ) : responseKindOf(question.type) === "code_fix" ? (
+                <BugFixInput
+                  code={question.codeSnippet ?? ""}
+                  askForLine={question.bugFix?.askForLine ?? true}
+                  value={state.fix}
+                  disabled={phase !== "answering"}
+                  onPickLine={(line) => dispatch({ type: "fix_line", line })}
+                  onCode={(code) => dispatch({ type: "fix_code", code })}
+                  onReset={() => dispatch({ type: "fix_code", code: question.codeSnippet ?? "" })}
                 />
               ) : responseKindOf(question.type) === "blanks" ? (
                 <div className="stack-sm">

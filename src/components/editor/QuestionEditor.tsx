@@ -74,6 +74,17 @@ export function AnswerSummary({ q }: { q: OwnerQuestionView }) {
       </div>
     );
   }
+  if (key.kind === "code_fix") {
+    return (
+      <div className="small">
+        <strong>
+          Wrong line{key.bugLines.length === 1 ? "" : "s"}: {key.bugLines.join(", ")}. Fixed code
+          {key.fixes.length > 1 ? ` (${key.fixes.length} accepted fixes)` : ""}:
+        </strong>
+        <CodeBlock code={key.fixes[0] ?? ""} />
+      </div>
+    );
+  }
   return (
     <ol className="small">
       {key.blanks.map((alts, i) => (

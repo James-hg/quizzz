@@ -3,7 +3,10 @@ import { supportsAiRewrite } from "@/lib/exercise-types";
 import type { QuestionContent } from "@/lib/schemas";
 
 /** Content of the types the rewrite assistant supports (see `aiRewrite` in the registry). */
-export type RewritableContent = Exclude<QuestionContent, { type: "parsons" }>;
+export type RewritableContent = Extract<
+  QuestionContent,
+  { type: "mcq_single" | "mcq_multi" | "short_answer" | "fill_blank" | "output_prediction" }
+>;
 
 export const isRewritable = (content: QuestionContent): content is RewritableContent =>
   supportsAiRewrite(content.type);

@@ -10,6 +10,12 @@ export const responseSchema = z.discriminatedUnion("kind", [
     lineIds: z.array(z.string().min(1).max(64)).max(60),
     indents: z.array(z.number().int().min(0).max(8)).max(60),
   }),
+  // Find and fix the bug: the line(s) the student thinks are wrong, and their fixed code.
+  z.object({
+    kind: z.literal("code_fix"),
+    selectedLines: z.array(z.number().int().min(1).max(2000)).max(50).optional(),
+    code: z.string().max(20_000),
+  }),
 ]);
 
 export type QuestionResponse = z.infer<typeof responseSchema>;

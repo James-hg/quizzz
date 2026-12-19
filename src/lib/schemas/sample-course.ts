@@ -72,6 +72,16 @@ const CONTENT_KEYS = {
     "indentMatters",
     "alternatives",
   ],
+  bug_fix: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "bugLines",
+    "fixes",
+    "askForLine",
+    "ignoreIndentation",
+  ],
 } as const satisfies Record<QuestionType, readonly string[]>;
 
 function editDistance(a: string, b: string): number {

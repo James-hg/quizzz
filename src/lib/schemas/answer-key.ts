@@ -33,6 +33,16 @@ export const answerKeySchema = z.discriminatedUnion("kind", [
       )
       .optional(),
   }),
+  // Find and fix the bug: the faulty line numbers (1-based) and one or more accepted fixed programs.
+  z.object({
+    kind: z.literal("code_fix"),
+    bugLines: z.array(z.number().int().min(1)).min(1),
+    fixes: z.array(z.string().min(1)).min(1),
+    /** The buggy program as shown, so handing it back unchanged can be marked wrong. */
+    original: z.string().optional(),
+    /** Leading indentation is ignored when comparing a fix (most languages but Python). */
+    ignoreIndentation: z.boolean().default(false),
+  }),
   z.object({
     kind: z.literal("blanks"),
     blanks: z.array(z.array(z.string()).min(1)).min(1),

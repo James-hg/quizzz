@@ -7,6 +7,13 @@ import {
   solutionLines,
   type ParsonsDraft,
 } from "./parsons-draft";
+import {
+  bugFixFromQuestion,
+  bugFixToInput,
+  emptyBugFix,
+  parseLineNumbers,
+  type BugFixDraft,
+} from "./bug-fix-draft";
 import type { OwnerQuestionView, QuestionType } from "@/lib/client/types";
 
 /** Labels come from the exercise-type registry, so the editor lists every type there is. */
@@ -30,6 +37,8 @@ export type QuestionDraft = {
   exactWhitespace: boolean;
   /** Parsons problems: the solution as code, distractors, and other valid orders. */
   parsons: ParsonsDraft;
+  /** Find the bug: the wrong lines and the accepted fixes (the buggy code is `codeSnippet`). */
+  bugFix: BugFixDraft;
   approve: boolean;
 };
 
@@ -56,6 +65,7 @@ export function emptyDraft(type: QuestionType = "mcq_single"): QuestionDraft {
     nearMiss: false,
     exactWhitespace: false,
     parsons: emptyParsons(),
+    bugFix: emptyBugFix(),
     approve: true,
   };
 }
@@ -75,6 +85,7 @@ export function draftFromQuestion(q: OwnerQuestionView): QuestionDraft {
   const key = q.answerKey;
   if (key.kind === "options") draft.correctOptionIds = key.correctOptionIds;
   if (key.kind === "order") draft.parsons = parsonsFromQuestion(q);
+  if (key.kind === "code_fix") draft.bugFix = bugFixFromQuestion(q);
   if (key.kind === "text") {
     draft.accepted = key.accepted;
     draft.caseSensitive = key.caseSensitive;
@@ -112,7 +123,14 @@ export function changeType(draft: QuestionDraft, type: QuestionType): QuestionDr
 
 export type DraftErrors = Partial<
   Record<
-    "prompt" | "options" | "correctOptionIds" | "accepted" | "blanks" | "parsons" | "form",
+    | "prompt"
+    | "options"
+    | "correctOptionIds"
+    | "accepted"
+    | "blanks"
+    | "parsons"
+    | "bugFix"
+    | "form",
     string
   >
 >;
@@ -134,6 +152,9 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
   }
   if (draft.type === "parsons") {
     return { ...common, ...parsonsToInput(draft.parsons) };
+  }
+  if (draft.type === "bug_fix") {
+    return { ...common, ...bugFixToInput(draft.bugFix) };
   }
   if (draft.type === "fill_blank") {
     return {
@@ -162,6 +183,9 @@ const FIELD_FOR_ROOT: Record<string, keyof DraftErrors> = {
   lines: "parsons",
   distractors: "parsons",
   alternatives: "parsons",
+  bugLines: "bugFix",
+  fixes: "bugFix",
+  codeSnippet: "bugFix",
 };
 
 export function validateDraft(
@@ -183,6 +207,16 @@ export function validateDraft(
   }
   if (draft.type === "parsons" && solutionLines(draft.parsons.solution).length < 2) {
     errors.parsons = "Write a solution of at least two lines.";
+  }
+  if (draft.type === "bug_fix") {
+    const lines = parseLineNumbers(draft.bugFix.bugLines);
+    if (!draft.codeSnippet.trim()) errors.bugFix = "Paste the buggy code in the Code box.";
+    else if (lines.length === 0) errors.bugFix = "Say which line is wrong.";
+    else if (lines.some((n) => !Number.isInteger(n) || n < 1)) {
+      errors.bugFix = "Write line numbers like 3 or 3, 5.";
+    } else if (draft.bugFix.fixes.every((f) => !f.trim())) {
+      errors.bugFix = "Write the fixed code.";
+    }
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
