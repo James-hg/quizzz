@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { responseProblem } from "@/lib/exercise-types";
+import { responseKindOf, responseProblem } from "@/lib/exercise-types";
 import type { QuestionResponse, SubmitAnswerInput } from "@/lib/schemas";
 import type { Database } from "@/server/db";
 import { insertAttempt } from "@/server/db/repositories/attempts";
@@ -85,7 +85,8 @@ async function replay(
     sessionEnded: isEnded(session.state),
     pass: attempt.pass as Pass,
     outcome: attempt.gradingOutcome,
-    retryAnswered: Boolean(retry),
+    // Code the student ran themselves is never retried: they could run it as often as they liked.
+    retryAnswered: Boolean(retry) || responseKindOf(revision!.type) === "code_run",
   });
   return {
     replayed: true,
@@ -168,6 +169,7 @@ export async function submitAnswer(
       const revision = parseRevisionJson(row);
 
       validateResponseShape(revision, input.response);
+      const selfChecked = responseKindOf(revision.type) === "code_run";
       const outcome = gradeResponse(revision, input.response);
 
       // Help asked for before this answer, recorded as evidence on the attempt itself.
@@ -186,8 +188,10 @@ export async function submitAnswer(
         isCorrect: outcome === "uncertain" ? null : outcome === "correct",
         gradingOutcome: outcome,
         // A retry follows a verdict the student has already seen, so it is practice, not an
-        // independent (scored) answer.
-        activityRole: pass === 2 ? "practice" : "scored",
+        // independent (scored) answer. Code the student ran in their own browser is practice
+        // too: the server cannot vouch for it.
+        activityRole: pass === 2 || selfChecked ? "practice" : "scored",
+        checkedBy: selfChecked ? "self" : "server",
         pass,
         assistanceLevel: help.strongest,
         idempotencyKey: input.idempotencyKey,
@@ -202,6 +206,7 @@ export async function submitAnswer(
 
       // A wrong first answer in requeue mode is asked once more, at the end.
       const retryOrder =
+        !selfChecked &&
         shouldRequeue(session.revealMode, pass, outcome) &&
         !session.retryOrder.includes(input.questionId)
           ? [...session.retryOrder, input.questionId]
@@ -256,7 +261,7 @@ export async function submitAnswer(
             sessionEnded: budgetReached,
             pass,
             outcome,
-            retryAnswered: pass === 2,
+            retryAnswered: pass === 2 || selfChecked,
           }),
         ),
         requeued: retryOrder.length > session.retryOrder.length,

@@ -57,4 +57,4 @@ network is blocked. Exercises use the standard library only.
 ## Not covered here
 
 - Java, C and C++ (WP-D6: research, then the owner decides per language).
-- Running tests in exercises: the editor, test panel and the "self-checked" attempt are WP-C7.
+- Exercises that use the runner (WP-C7, write code): see `docs/api.md`. The runner version stored with an exercise is `runner-1+pyodide-<version>` (`RUNNER_VERSION` in `src/lib/runner/exercise.ts`).

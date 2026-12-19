@@ -19,7 +19,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function headline(r: Results): string {
   const f = r.firstPass;
   if (f.answered === 0) return "No questions were answered in this session";
-  const right = f.independentCorrect + f.assistedCorrect;
+  const right = f.independentCorrect + f.assistedCorrect + (f.selfCheckedCorrect ?? 0);
   return `${right} correct out of ${f.answered} answered${r.retry.total > 0 ? " on the first try" : ""}`;
 }
 
@@ -99,6 +99,12 @@ export function SessionResults({
         <li>
           Questions: {r.uniqueQuestions} answered · answers recorded: {r.attempts}
         </li>
+        {f.selfChecked ? (
+          <li>
+            Code you ran yourself: {f.selfCheckedCorrect ?? 0} passed out of {f.selfChecked}. This
+            is practice and is not scored.
+          </li>
+        ) : null}
         {f.incorrect > 0 ? <li>Not right: {f.incorrect}</li> : null}
         {f.unanswered > 0 ? <li>Not answered: {f.unanswered}</li> : null}
         {f.uncertain > 0 ? <li>Could not be checked automatically: {f.uncertain}</li> : null}

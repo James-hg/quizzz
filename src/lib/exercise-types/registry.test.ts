@@ -91,6 +91,31 @@ const EXAMPLES: {
     correct: { kind: "order", lineIds: ["k7", "a2"], indents: [0, 1] },
     wrong: { kind: "order", lineIds: ["k7", "q9"], indents: [0, 1] },
   },
+  write_code: {
+    content: {
+      type: "write_code",
+      prompt: "Write add(a, b).",
+      language: "python",
+      starterCode: "def add(a, b):\n    pass",
+      solution: "def add(a, b):\n    return a + b",
+      tests: [
+        { id: "t1", name: "adds", kind: "call", functionName: "add", args: [1, 2], expected: 3 },
+      ],
+      referenceCheck: { passedTestIds: ["t1"], runnerVersion: "test" },
+    },
+    correct: {
+      kind: "code_run",
+      code: "def add(a, b):\n    return b + a",
+      results: [{ testId: "t1", passed: true }],
+      runnerVersion: "test",
+    },
+    wrong: {
+      kind: "code_run",
+      code: "def add(a, b):\n    return 0",
+      results: [{ testId: "t1", passed: false }],
+      runnerVersion: "test",
+    },
+  },
   bug_fix: {
     content: {
       type: "bug_fix",

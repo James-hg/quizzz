@@ -24,6 +24,8 @@ export type AttemptFact = {
   outcome: Outcome;
   role: "scored" | "prequestion" | "practice";
   assistance: string;
+  /** "self": the student's own browser ran the code. Practice evidence, never scored. */
+  checker?: "server" | "self";
 };
 
 type Tally = {
@@ -37,6 +39,9 @@ type Tally = {
   incorrect: number;
   /** Could not be checked automatically. Never counted as a failure. */
   uncertain: number;
+  /** Answers whose code the student ran themselves (counted in the rest too, never as scored). */
+  selfChecked: number;
+  selfCheckedCorrect: number;
 };
 
 const empty = (): Tally => ({
@@ -46,6 +51,8 @@ const empty = (): Tally => ({
   assistedCorrect: 0,
   incorrect: 0,
   uncertain: 0,
+  selfChecked: 0,
+  selfCheckedCorrect: 0,
 });
 
 /**
@@ -59,11 +66,13 @@ export function tallyAttempts(facts: readonly AttemptFact[]): { first: Tally; re
   for (const fact of facts) {
     const t = fact.pass === 1 ? first : retry;
     t.answered += 1;
+    if (fact.checker === "self") t.selfChecked += 1;
     if (fact.outcome === "incorrect") t.incorrect += 1;
     else if (fact.outcome === "uncertain") t.uncertain += 1;
     else {
       t.correct += 1;
-      if (fact.pass === 1 && fact.role === "scored" && fact.assistance === "none") {
+      if (fact.checker === "self") t.selfCheckedCorrect += 1;
+      else if (fact.pass === 1 && fact.role === "scored" && fact.assistance === "none") {
         t.independentCorrect += 1;
       } else t.assistedCorrect += 1;
     }
@@ -79,6 +88,7 @@ export async function loadAttemptFacts(db: Database, sessionId: string): Promise
       outcome: attempts.gradingOutcome,
       role: attempts.activityRole,
       assistance: attempts.assistanceLevel,
+      checker: attempts.checkedBy,
     })
     .from(attempts)
     .where(eq(attempts.sessionId, sessionId));
@@ -107,6 +117,7 @@ export async function getSessionResults(
       outcome: attempts.gradingOutcome,
       role: attempts.activityRole,
       assistance: attempts.assistanceLevel,
+      checker: attempts.checkedBy,
       // Where the question came from is read from the revision the student actually answered.
       origin: questionRevisions.origin,
       questionSetId: questionSets.id,
@@ -200,6 +211,8 @@ export async function getSessionResults(
       assistedCorrect: first.assistedCorrect,
       incorrect: first.incorrect,
       uncertain: first.uncertain,
+      selfChecked: first.selfChecked,
+      selfCheckedCorrect: first.selfCheckedCorrect,
       unanswered: session.itemOrder.length - removed - first.answered,
     },
     retry: {

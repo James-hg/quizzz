@@ -344,6 +344,12 @@ export async function shuffleOptions(
  * and not yet approved, or without an answer (see `src/lib/playability.ts`, which defines this
  * once for the server and the browser).
  */
+/**
+ * Write-code exercises in a language the runner cannot run yet (Java, C, C++) have no way to be
+ * practised, so they stay out of sessions until WP-D6 enables a runner for them.
+ */
+export const runnableOrNotCode = sql`not (${questionRevisions.type} = 'write_code' and coalesce(${questionRevisions.exercise}->>'language', '') not in ('python', 'javascript'))`;
+
 export async function listPlayableItems(db: Database, setId: string) {
   const rows = await db
     .select({ questionId: questions.id, revisionId: questions.currentRevisionId })
@@ -356,6 +362,7 @@ export async function listPlayableItems(db: Database, setId: string) {
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
         // A question with no answer cannot be graded, so it is not practised.
         sql`${questionRevisions.answerKey}->>'kind' <> ${NO_ANSWER_KIND}`,
+        runnableOrNotCode,
       ),
     )
     .orderBy(asc(questions.position));

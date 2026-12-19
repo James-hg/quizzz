@@ -43,6 +43,8 @@ export const answerKeySchema = z.discriminatedUnion("kind", [
     /** Leading indentation is ignored when comparing a fix (most languages but Python). */
     ignoreIndentation: z.boolean().default(false),
   }),
+  // Write code: the author's reference solution. Server-only; shown after the student answers.
+  z.object({ kind: z.literal("reference"), solution: z.string().min(1) }),
   z.object({
     kind: z.literal("blanks"),
     blanks: z.array(z.array(z.string()).min(1)).min(1),

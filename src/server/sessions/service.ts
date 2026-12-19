@@ -187,6 +187,8 @@ export async function completeSession(
       correct: first.correct,
       incorrect: first.incorrect,
       uncertain: first.uncertain,
+      selfChecked: first.selfChecked,
+      selfCheckedCorrect: first.selfCheckedCorrect,
       unanswered: firstPassItems.length - removed - first.answered,
       retry: {
         total: view.progress.retries,

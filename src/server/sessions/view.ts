@@ -38,6 +38,8 @@ export function resultOf(
     pass: attempt.pass as Pass,
     response: attempt.response,
     submittedAt: attempt.submittedAt,
+    // "self" when the student's own browser ran the code: practice evidence, never scored.
+    checkedBy: attempt.checkedBy,
   };
   if (disclosure === "none") return { ...base, disclosure } as const;
   const verdict = {

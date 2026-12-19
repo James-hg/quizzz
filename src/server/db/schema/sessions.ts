@@ -17,6 +17,7 @@ import { user } from "./auth";
 import { courses } from "./courses";
 import {
   activityRole,
+  attemptChecker,
   assistanceLevel,
   gradingOutcome,
   revealMode,
@@ -97,6 +98,8 @@ export const attempts = pgTable(
     isCorrect: boolean("is_correct"),
     gradingOutcome: gradingOutcome("grading_outcome").notNull(),
     activityRole: activityRole("activity_role").notNull().default("scored"),
+    // "self" for code the student ran in their own browser (WP-C7): never scored evidence.
+    checkedBy: attemptChecker("checked_by").notNull().default("server"),
     // The strongest help used before this answer, set when it is stored. Attempts are never
     // updated, so it cannot change later. "none" means answered without help.
     assistanceLevel: assistanceLevel("assistance_level").notNull().default("none"),
