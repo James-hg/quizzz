@@ -43,6 +43,7 @@ const revisionOf = (q: EvalCaseOf<"hint">["input"]["question"]) =>
     type: q.type,
     prompt: q.prompt,
     codeSnippet: q.codeSnippet ?? null,
+    exercise: q.exercise ?? null,
     options: q.options,
     answerKey: q.answerKey,
     explanation: q.explanation ?? null,

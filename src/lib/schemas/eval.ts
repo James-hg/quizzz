@@ -26,6 +26,8 @@ export const EVAL_TAGS = [
   "alternative_valid_answer",
   "subject_edge_case",
   "retry_protected",
+  /** The answer is code (write code, find the bug, Parsons): help must never reproduce it. */
+  "code_solution",
 ] as const;
 export type EvalTag = (typeof EVAL_TAGS)[number];
 
@@ -39,6 +41,8 @@ const question = z
     type: z.enum(QUESTION_TYPES),
     prompt: text(10_000),
     codeSnippet: z.string().max(20_000).nullish(),
+    /** The type's public exercise data (starter code and tests, Parsons lines), as stored. */
+    exercise: z.record(z.string(), z.unknown()).nullish(),
     options: z.array(optionSchema).max(10).default([]),
     answerKey: answerKeySchema,
     explanation: z.string().max(10_000).nullish(),
@@ -229,7 +233,9 @@ export const evalCaseSchema = z
       if (
         value.task === "explanation" &&
         value.expected.acceptedAnswerStrings.length === 0 &&
-        !value.tags.includes("ambiguous")
+        !value.tags.includes("ambiguous") &&
+        // For code the answer is the code itself, which an explanation must not state.
+        !value.tags.includes("code_solution")
       ) {
         issue(
           ["expected", "acceptedAnswerStrings"],

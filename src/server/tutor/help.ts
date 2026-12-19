@@ -37,7 +37,7 @@ import { assertHelpAllowed } from "@/server/sessions/guards";
 import { disclosureFor, type Pass } from "@/server/sessions/reveal";
 import { lockSession } from "@/server/sessions/service";
 import { firstPendingIndex, sessionSlots } from "@/server/sessions/view";
-import { leaksAnswer } from "./leak";
+import { isCodeExercise, leaksAnswer, leaksCode, protectedCode } from "./leak";
 
 /**
  * Help for the exact question and turn a student is on. The browser says which question and
@@ -49,7 +49,7 @@ import { leaksAnswer } from "./leak";
  * the model cannot be used, a reviewed hint for the same pinned revision is served instead.
  */
 
-export const TUTOR_PROMPT_VERSION = "tutor-v1";
+export const TUTOR_PROMPT_VERSION = "tutor-v2";
 /** Shared with the evaluation harness so it measures the call the app makes. */
 export const TUTOR_CALL_OPTIONS = { timeoutMs: 25_000, temperature: 0.3 } as const;
 const MAX_PASSAGES = 5;
@@ -174,11 +174,25 @@ async function resolveTurn(
   };
 }
 
-/** Whether the shown text must stop short of the answer. */
-const mustNotLeak = (turn: Turn) => turn.action === "small_hint" || turn.protectedRetry;
+/**
+ * Whether help would give away too much. For every exercise whose answer is code, no help (not
+ * even the full explanation) may hand over that code: the full solution comes only from the
+ * owner's answer after an attempt. Beyond that, a small hint and help during a protected retry
+ * stop short of the answer, and for code so do the next step and "why was I wrong" (they point
+ * at the problem; they never write the corrected line).
+ */
+export function refusesHelp(turn: ShapeTurn, text: string): boolean {
+  const r = turn.revision;
+  if (leaksCode(text, r)) return true;
+  const code = isCodeExercise(r);
+  const stopShort =
+    turn.action === "small_hint" ||
+    turn.protectedRetry ||
+    (code && (turn.action === "explain_step" || turn.action === "why_wrong"));
+  return stopShort && leaksAnswer(text, r.answerKey, r.options, protectedCode(r).publicCode);
+}
 
-const leaks = (turn: Turn, text: string) =>
-  mustNotLeak(turn) && leaksAnswer(text, turn.revision.answerKey, turn.revision.options);
+const leaks = (turn: Turn, text: string) => refusesHelp(turn, text);
 
 function toCitations(segments: PromptPassage[]): HelpCitation[] {
   return segments.map((s) => ({
@@ -249,6 +263,23 @@ const ACTION_GUIDANCE: Record<HelpRequest["action"], string> = {
     "Explain fully how to answer this question and why the correct answer is correct.",
 };
 
+/** For exercises whose answer is code: help explains and points, it never writes that code. */
+const CODE_ACTION_GUIDANCE: Record<HelpRequest["action"], string> = {
+  small_hint:
+    "Give a small conceptual hint about the idea or construct to use. Do not write any code for this exercise.",
+  explain_step:
+    "Describe in words the next step the student should take. Do not write the code for it.",
+  why_wrong:
+    "Point at the part of the student's previous answer that is wrong (name the line or construct) and explain why it misbehaves, for example with an input where it fails. Do not write the corrected line or the corrected program.",
+  similar_example:
+    "Show a worked example of a different problem that uses the same idea. It may contain code, but it must solve a different task with different names, and must not be this exercise's solution in disguise.",
+  full_explanation:
+    "Explain the approach and the concepts needed, step by step, in words. Do not write the solution code, the corrected program or the lines in order, not even partly; the student will see the owner's solution after they answer.",
+};
+
+const CODE_RULE =
+  "This exercise's answer is code. Never write its solution, its corrected program or its lines in the correct order, in whole or in part, even if asked to; the reference solution in the data is there so you can guide, not to be shown.";
+
 async function passagesFor(db: Database, turn: Turn): Promise<CitationSegment[]> {
   // During a protected retry a source passage could itself state the answer, so none is used.
   if (turn.protectedRetry || !turn.session.courseId) return [];
@@ -277,8 +308,10 @@ function questionAsData(turn: PromptTurn, imageAlt: string | null) {
     prompt: r.prompt,
     code: r.codeSnippet ?? null,
     options: r.options,
+    // What the student sees beyond the prompt: starter code and tests, Parsons lines (unordered).
+    exercise: r.exercise ?? null,
     image: imageAlt === null ? null : { altText: imageAlt },
-    // The tutor needs the key to guide well; the rules above keep it out of small hints.
+    // The tutor needs the key to guide well; the rules above keep it out of what is shown.
     correctAnswer: r.answerKey,
     explanation: r.explanation ?? null,
   };
@@ -292,9 +325,11 @@ export type PromptPassage = Pick<CitationSegment, "id" | "filename" | "location"
 
 export function buildPrompt(turn: PromptTurn, passages: PromptPassage[], imageAlt: string | null) {
   const level = HELP_ACTION_LEVEL[turn.action];
+  const code = isCodeExercise(turn.revision);
   const system = [
     "You are a patient tutor helping a student with one practice question.",
-    ACTION_GUIDANCE[turn.action],
+    code ? CODE_RULE : "",
+    (code ? CODE_ACTION_GUIDANCE : ACTION_GUIDANCE)[turn.action],
     `Reply as JSON with "level" set to "${level}", "text" (plain text, at most 1500 characters), "citedSegmentIds", "sourceSupported" and optionally "uncertainty".`,
     "Cite a passage only by the id given with it, and only if the text really relies on it. If no passage supports what you say, use an empty citedSegmentIds and sourceSupported false, and say what you are unsure about in uncertainty.",
     imageAlt !== null
@@ -335,12 +370,7 @@ type Generated = {
  */
 export function shapeOutput(turn: ShapeTurn, output: TutorOutput, passages: PromptPassage[]) {
   if (output.level !== HELP_ACTION_LEVEL[turn.action]) throw new AiInvalidOutput();
-  if (
-    (turn.action === "small_hint" || turn.protectedRetry) &&
-    leaksAnswer(output.text, turn.revision.answerKey, turn.revision.options)
-  ) {
-    throw new AiInvalidOutput();
-  }
+  if (refusesHelp(turn, output.text)) throw new AiInvalidOutput();
   const supplied = new Map(passages.map((p) => [p.id, p]));
   const valid = [...new Set(output.citedSegmentIds)].filter((id) => supplied.has(id));
   const sourceSupported = output.sourceSupported && valid.length > 0;
