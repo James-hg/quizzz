@@ -123,7 +123,8 @@ type OpenQuestion = {
 };
 
 function anchorIndex(anchor: ExtractAnchor): number | undefined {
-  return anchor.type === "docx_paragraph" ? anchor.index : undefined;
+  if (anchor.type === "docx_paragraph") return anchor.index;
+  return anchor.type === "line" ? anchor.line : undefined;
 }
 
 export function detectMcqs(extract: ExtractResult): McqDraft {

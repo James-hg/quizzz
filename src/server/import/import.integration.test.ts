@@ -234,10 +234,12 @@ describe("upload", () => {
     const { status, body } = await upload(new File([Buffer.from("MZ....")], "malware.exe"));
     expect(status).toBe(415);
     expect(body.error.code).toBe("unsupported_format");
-    expect(body.error.details.supportedFormats).toEqual([
-      { extension: "docx", label: "Word (.docx)" },
-    ]);
+    expect(body.error.details.supportedFormats).toContainEqual({
+      extension: "docx",
+      label: "Word (.docx)",
+    });
     expect(body.error.message).toContain("Word (.docx)");
+    expect(body.error.message).toContain("Python (.py)");
     const stored = await db
       .select()
       .from(sourceDocuments)
@@ -282,7 +284,8 @@ describe("upload", () => {
   it("lists the supported formats and size limit", async () => {
     const { status, body } = await call(formatsGet, "/x", { params: {} });
     expect(status).toBe(200);
-    expect(body.formats).toEqual([{ extension: "docx", label: "Word (.docx)" }]);
+    expect(body.formats[0]).toEqual({ extension: "docx", label: "Word (.docx)" });
+    expect(body.formats.map((f: { extension: string }) => f.extension)).toContain("md");
     expect(body.maxUploadBytes).toBe(20000);
     expect((await call(formatsGet, "/x", { params: {}, as: null })).status).toBe(401);
   });

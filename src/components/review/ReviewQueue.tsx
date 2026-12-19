@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PassageText } from "@/components/PassageText";
 import { apiFetch, errorMessage } from "@/lib/client/api";
 import type {
   CheckResultView,
@@ -55,19 +56,21 @@ function blocked(item: QueueQuestionView) {
 
 function Passage({ segmentId }: { segmentId: string }) {
   const [text, setText] = useState<string | null>(null);
+  const [kind, setKind] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   async function open() {
     try {
-      const { segment } = await apiFetch<{ segment: { text: string } }>(
+      const { segment } = await apiFetch<{ segment: { text: string; kind?: string } }>(
         `/api/sources/segments/${segmentId}`,
       );
       setText(segment.text);
+      setKind(segment.kind);
     } catch (e) {
       setError(errorMessage(e));
     }
   }
   if (error) return <span className="small">{error}</span>;
-  if (text !== null) return <blockquote className="small">{text}</blockquote>;
+  if (text !== null) return <PassageText text={text} kind={kind} className="small" />;
   return (
     <button type="button" className="btn btn-small btn-quiet" onClick={open}>
       Show passage

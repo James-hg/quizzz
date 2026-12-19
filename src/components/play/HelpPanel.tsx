@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { PassageText } from "@/components/PassageText";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import type { AiStatus, HelpAction, HelpResult } from "@/lib/client/types";
 import { AI_DECLINED_MESSAGE, useAiConsent } from "../AiConsent";
@@ -77,13 +78,17 @@ function AiNote({ status }: { status: AiStatus | null }) {
 
 function Citation({ citation }: { citation: HelpResult["citations"][number] }) {
   const [text, setText] = useState<string | null>(null);
+  const [kind, setKind] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   async function open() {
     setError(null);
     try {
       // The passage is read through the authenticated route the server gave, never rebuilt here.
-      const { segment } = await apiFetch<{ segment: { text: string } }>(citation.href);
+      const { segment } = await apiFetch<{ segment: { text: string; kind?: string } }>(
+        citation.href,
+      );
       setText(segment.text);
+      setKind(segment.kind);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -97,7 +102,7 @@ function Citation({ citation }: { citation: HelpResult["citations"][number] }) {
         </button>
       ) : null}
       {error ? <span role="alert"> {error}</span> : null}
-      {text !== null ? <blockquote>{text}</blockquote> : null}
+      {text !== null ? <PassageText text={text} kind={kind} /> : null}
     </li>
   );
 }

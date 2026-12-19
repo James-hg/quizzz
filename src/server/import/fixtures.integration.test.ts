@@ -236,9 +236,12 @@ describe("A7 fixtures through the import pipeline", () => {
     ]);
   });
 
-  it("reports DOCX as the only supported format", async () => {
+  it("reports Word first among the supported formats", async () => {
     ensureImportersRegistered();
     const response = await formatsGet(authRequest("/x", { cookie: alice.cookie }));
-    expect((await response.json()).formats).toEqual([{ extension: "docx", label: "Word (.docx)" }]);
+    expect((await response.json()).formats[0]).toEqual({
+      extension: "docx",
+      label: "Word (.docx)",
+    });
   });
 });
