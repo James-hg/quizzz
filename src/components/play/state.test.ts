@@ -126,6 +126,43 @@ describe("playReducer", () => {
     expect(currentResponse(state)).toBeNull();
   });
 
+  it("starts a write-code answer from the starter code and only submits after a full run", () => {
+    const code = session({
+      current: {
+        questionId: "q8",
+        revisionNumber: 1,
+        type: "write_code",
+        prompt: "Write add.",
+        codeSnippet: null,
+        options: [],
+        writeCode: {
+          language: "python",
+          starterCode: "def add(a, b):\n    pass",
+          tests: [],
+          runnable: true,
+        },
+      },
+    });
+    let state = initialState(code);
+    expect(state.write).toEqual({ code: "def add(a, b):\n    pass", results: null });
+    expect(currentResponse(state)).toBeNull();
+    state = playReducer(state, { type: "write_code", code: "def add(a, b):\n    return a + b" });
+    expect(currentResponse(state)).toBeNull();
+    state = playReducer(state, {
+      type: "write_results",
+      results: [{ testId: "t1", passed: true }],
+    });
+    expect(currentResponse(state)).toMatchObject({
+      kind: "code_run",
+      code: "def add(a, b):\n    return a + b",
+      results: [{ testId: "t1", passed: true }],
+    });
+    // Editing the code makes the earlier results stale, so it cannot be submitted until re-run.
+    state = playReducer(state, { type: "write_code", code: "def add(a, b):\n    return 0" });
+    expect(state.write.results).toBeNull();
+    expect(currentResponse(state)).toBeNull();
+  });
+
   it("shows the summary after completing", () => {
     const done = session({ state: "completed", current: null, elapsedSeconds: 75 });
     const state = playReducer(initialState(session()), {
