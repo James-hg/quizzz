@@ -19,6 +19,8 @@ export type PlayState = {
   blanks: string[];
   /** Parsons: the lines placed so far, in order, with their indent levels. */
   order: { lineIds: string[]; indents: number[] };
+  /** Find the bug: the lines picked as wrong, and the code as the student has edited it. */
+  fix: { selectedLines: number[]; code: string };
   /** Fixed for one question so a retry after a network failure cannot create a second attempt. */
   idempotencyKey: string | null;
   feedback: AnswerResult | null;
@@ -33,6 +35,8 @@ export type PlayAction =
   | { type: "text"; value: string }
   | { type: "blank"; index: number; value: string }
   | { type: "order"; lineIds: string[]; indents: number[] }
+  | { type: "fix_line"; line: number }
+  | { type: "fix_code"; code: string }
   | { type: "submit_start"; key: string }
   | {
       type: "submit_ok";
@@ -55,7 +59,7 @@ function forQuestion(
   session: PlaySession,
 ): Pick<
   PlayState,
-  "phase" | "selected" | "text" | "blanks" | "order" | "idempotencyKey" | "feedback"
+  "phase" | "selected" | "text" | "blanks" | "order" | "fix" | "idempotencyKey" | "feedback"
 > {
   return {
     phase: "answering",
@@ -63,6 +67,14 @@ function forQuestion(
     text: "",
     blanks: Array.from({ length: blankCount(session.current) }, () => ""),
     order: { lineIds: [], indents: [] },
+    // The student edits a copy of the buggy program.
+    fix: {
+      selectedLines: [],
+      code:
+        session.current && responseKindOf(session.current.type) === "code_fix"
+          ? (session.current.codeSnippet ?? "")
+          : "",
+    },
     idempotencyKey: null,
     feedback: null,
   };
@@ -130,6 +142,18 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
     case "order":
       return state.phase === "answering"
         ? { ...state, order: { lineIds: action.lineIds, indents: action.indents }, error: null }
+        : state;
+    case "fix_line": {
+      if (state.phase !== "answering") return state;
+      const picked = state.fix.selectedLines;
+      const selectedLines = picked.includes(action.line)
+        ? picked.filter((n) => n !== action.line)
+        : [...picked, action.line].sort((a, b) => a - b);
+      return { ...state, fix: { ...state.fix, selectedLines }, error: null };
+    }
+    case "fix_code":
+      return state.phase === "answering"
+        ? { ...state, fix: { ...state.fix, code: action.code }, error: null }
         : state;
     case "submit_start":
       if (state.phase !== "answering") return state;
@@ -206,5 +230,15 @@ export function currentResponse(state: PlayState): PlayResponse | null {
       return state.order.lineIds.length > 0
         ? { kind: "order", lineIds: state.order.lineIds, indents: state.order.indents }
         : null;
+    case "code_fix": {
+      const askForLine = q.bugFix?.askForLine ?? true;
+      if (state.fix.code.trim() === "") return null;
+      if (askForLine && state.fix.selectedLines.length === 0) return null;
+      return {
+        kind: "code_fix",
+        ...(state.fix.selectedLines.length > 0 ? { selectedLines: state.fix.selectedLines } : {}),
+        code: state.fix.code,
+      };
+    }
   }
 }
