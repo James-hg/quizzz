@@ -13,6 +13,7 @@ import {
   type ImportQuestionPayload,
   type ImportView,
 } from "@/lib/client/types";
+import { GenerateFromMaterial } from "./GenerateFromMaterial";
 import { ImportProgress } from "./ImportProgress";
 import { Alert } from "./ui/Alert";
 
@@ -148,6 +149,11 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
             </Link>
           ) : null}
         </Alert>
+      ) : null}
+
+      {draft.source &&
+      (draft.status === "extracted" || draft.status === "reviewing" || isPublished) ? (
+        <GenerateFromMaterial sourceDocumentId={draft.source.id} courseId={draft.courseId} />
       ) : null}
 
       {draft.warnings.length > 0 ? (
