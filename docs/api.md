@@ -86,6 +86,24 @@ npx vitest run src/server/extract src/server/import
 
 Upload a document, review the detected questions, then publish them into a question set. All routes need a session cookie and return `404` for other users' resources.
 
+Files up to `IMPORT_SYNC_MAX_BYTES` (default 2 MB) are read during the upload, which answers `201` with the finished draft. A larger file answers **`202`**: the draft has `status: "processing"`, no items yet, and a `job` (see "Content jobs") that reads the file in steps. Once the job succeeds, the draft is `extracted` with its items. If the job fails or is cancelled, the draft is `failed` with `errorMessage`.
+
+## Content jobs
+
+Long content work runs as a `content_jobs` row, in short resumable steps (`src/server/jobs/runner.ts`). Each step is claimed under a lease with `FOR UPDATE SKIP LOCKED`, runs within it, and saves a resume point (`cursor`). A step's result is saved only while its lease token is still the job's, so a worker whose lease ran out, or whose job was cancelled, cannot overwrite newer progress. The final write of an import locks the job row in the same transaction, so a cancel can never interleave with it. Only the user who started a job can see or touch it; anyone else gets `404`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/jobs/:id` | `{ job }` |
+| POST | `/api/jobs/:id/advance` | Runs one step in this request (the hosted profile has no worker). `{ job, advanced }`. `advanced: false` means nothing ran: a worker holds the job, it waits for a retry (`retryAt`), or it has finished |
+| POST | `/api/jobs/:id/cancel` | `{ job }` with `status: "cancelled"`. `409 job_finished` if it already stopped |
+
+`job` = `{ id, type, status: queued|running|succeeded|failed|cancelled, progress (0–100), stepLabel, error, retryAt, createdAt, finishedAt }`.
+- `error` is set when the job failed, or while it waits to retry. Unexpected errors are shown as a generic message, and the details are only logged.
+- The cursor (which holds the extracted text) is never sent, and it is cleared once the job finishes.
+- Retries: up to `max_attempts` (3) failed tries per step, with backoff of 5 s × 4ⁿ (capped at 10 min). A successful step resets the count. An unreadable file fails at once.
+- Types: `import_extract` today. AI work moving onto jobs (WP-C14 onward) must run each model call inside `withAiOperation` and check the starting user's consent when the step runs, never holding a concurrency lease between steps.
+
 | Route | Purpose |
 | --- | --- |
 | `GET /api/import/formats` | Supported formats and the upload size limit |
