@@ -1,12 +1,20 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
 
 describe("stored files are not web-reachable", () => {
-  it("has no public/ directory, so nothing on disk is served as a static asset", () => {
-    expect(existsSync(path.join(root, "public"))).toBe(false);
+  it("serves only the code-runner files from public/, never anything users upload", () => {
+    // public/ is for the runner's workers and Pyodide (WP-C6). Uploads live in STORAGE_DIR.
+    const publicDir = path.join(root, "public");
+    const entries = existsSync(publicDir) ? readdirSync(publicDir) : [];
+    expect(entries.filter((name) => name !== "runner")).toEqual([]);
+    const runnerDir = path.join(publicDir, "runner");
+    const runner = existsSync(runnerDir) ? readdirSync(runnerDir) : [];
+    expect(
+      runner.filter((name) => !["js-worker.js", "python-worker.js", "pyodide"].includes(name)),
+    ).toEqual([]);
   });
 
   it("defaults STORAGE_DIR outside the app source and gitignores it", () => {
