@@ -74,6 +74,17 @@ export function AnswerSummary({ q }: { q: OwnerQuestionView }) {
       </div>
     );
   }
+  if (key.kind === "reference") {
+    const exercise = q.exercise as { tests?: unknown[]; language?: string } | null | undefined;
+    return (
+      <div className="small">
+        <strong>
+          Reference solution ({exercise?.language ?? "code"}, {exercise?.tests?.length ?? 0} tests):
+        </strong>
+        <CodeBlock code={key.solution} />
+      </div>
+    );
+  }
   if (key.kind === "code_fix") {
     return (
       <div className="small">

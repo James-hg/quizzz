@@ -8,6 +8,13 @@ import {
   type ParsonsDraft,
 } from "./parsons-draft";
 import {
+  emptyWriteCode,
+  testProblem,
+  writeCodeFromQuestion,
+  writeCodeToInput,
+  type WriteCodeDraft,
+} from "./write-code-draft";
+import {
   bugFixFromQuestion,
   bugFixToInput,
   emptyBugFix,
@@ -39,6 +46,8 @@ export type QuestionDraft = {
   parsons: ParsonsDraft;
   /** Find the bug: the wrong lines and the accepted fixes (the buggy code is `codeSnippet`). */
   bugFix: BugFixDraft;
+  /** Write code: language, starter code, reference solution and the tests. */
+  writeCode: WriteCodeDraft;
   approve: boolean;
 };
 
@@ -66,6 +75,7 @@ export function emptyDraft(type: QuestionType = "mcq_single"): QuestionDraft {
     exactWhitespace: false,
     parsons: emptyParsons(),
     bugFix: emptyBugFix(),
+    writeCode: emptyWriteCode(),
     approve: true,
   };
 }
@@ -86,6 +96,7 @@ export function draftFromQuestion(q: OwnerQuestionView): QuestionDraft {
   if (key.kind === "options") draft.correctOptionIds = key.correctOptionIds;
   if (key.kind === "order") draft.parsons = parsonsFromQuestion(q);
   if (key.kind === "code_fix") draft.bugFix = bugFixFromQuestion(q);
+  if (key.kind === "reference") draft.writeCode = writeCodeFromQuestion(q);
   if (key.kind === "text") {
     draft.accepted = key.accepted;
     draft.caseSensitive = key.caseSensitive;
@@ -130,6 +141,7 @@ export type DraftErrors = Partial<
     | "blanks"
     | "parsons"
     | "bugFix"
+    | "writeCode"
     | "form",
     string
   >
@@ -155,6 +167,9 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
   }
   if (draft.type === "bug_fix") {
     return { ...common, ...bugFixToInput(draft.bugFix) };
+  }
+  if (draft.type === "write_code") {
+    return { ...common, ...writeCodeToInput(draft.writeCode) };
   }
   if (draft.type === "fill_blank") {
     return {
@@ -186,12 +201,22 @@ const FIELD_FOR_ROOT: Record<string, keyof DraftErrors> = {
   bugLines: "bugFix",
   fixes: "bugFix",
   codeSnippet: "bugFix",
+  language: "writeCode",
+  starterCode: "writeCode",
+  solution: "writeCode",
+  tests: "writeCode",
+  referenceCheck: "writeCode",
 };
 
+/**
+ * `extra` is merged into what the server receives. For write-code it carries the result of
+ * running the reference solution in the browser (`referenceCheck`).
+ */
 export function validateDraft(
   draft: QuestionDraft,
+  extra: Record<string, unknown> = {},
 ): { ok: true; input: Record<string, unknown> } | { ok: false; errors: DraftErrors } {
-  const input = draftToInput(draft);
+  const input = { ...draftToInput(draft), ...extra };
   const errors: DraftErrors = {};
 
   // Friendly messages for the common mistakes before falling back to the schema's wording.
@@ -216,6 +241,15 @@ export function validateDraft(
       errors.bugFix = "Write line numbers like 3 or 3, 5.";
     } else if (draft.bugFix.fixes.every((f) => !f.trim())) {
       errors.bugFix = "Write the fixed code.";
+    }
+  }
+  if (draft.type === "write_code") {
+    const w = draft.writeCode;
+    if (!w.solution.trim()) errors.writeCode = "Write the reference solution.";
+    else if (w.tests.length === 0) errors.writeCode = "Add at least one test.";
+    else {
+      const problem = w.tests.map((t, i) => testProblem(t, i + 1)).find(Boolean);
+      if (problem) errors.writeCode = problem;
     }
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };

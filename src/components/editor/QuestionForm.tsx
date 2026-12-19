@@ -14,6 +14,10 @@ import {
 } from "./draft";
 import type { QuestionType } from "@/lib/client/types";
 import { ImageField } from "./ImageField";
+import { WriteCodeFields } from "./WriteCodeFields";
+import { runExercise, RUNNER_VERSION } from "@/lib/runner";
+import { isRunnableLanguage, type WriteCodeTest } from "@/lib/exercise-types/write-code";
+import { writeCodeToInput } from "./write-code-draft";
 import {
   imageChangeOf,
   imageProblem,
@@ -72,10 +76,13 @@ export function QuestionForm({
   const [image, setImage] = useState<ImageValue>(() => initialImageValue(initialImage));
   const [showImageErrors, setShowImageErrors] = useState(false);
   const [keyConflictReason, setKeyConflictReason] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [failures, setFailures] = useState<{ name: string; detail: string }[]>([]);
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isMcq = draft.type === "mcq_single" || draft.type === "mcq_multi";
   // Case only matters for typed answers, not for choosing options or ordering lines.
-  const caseApplies = !isMcq && draft.type !== "parsons" && draft.type !== "bug_fix";
+  const caseApplies =
+    !isMcq && draft.type !== "parsons" && draft.type !== "bug_fix" && draft.type !== "write_code";
   const isBugFix = draft.type === "bug_fix";
 
   function toggleCorrect(id: string) {
@@ -91,7 +98,19 @@ export function QuestionForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = validateDraft(draft);
+    setFailures([]);
+    // For write-code the tests are checked first with a stand-in for the runner's answer, so every
+    // other mistake is reported before the (slower) real run.
+    const isWriteCode = draft.type === "write_code";
+    const stand = isWriteCode
+      ? {
+          referenceCheck: {
+            passedTestIds: draft.writeCode.tests.map((t) => t.id),
+            runnerVersion: RUNNER_VERSION,
+          },
+        }
+      : {};
+    const result = validateDraft(draft, stand);
     const imageError = imageProblem(image);
     setShowImageErrors(true);
     if (!result.ok || imageError) {
@@ -99,10 +118,48 @@ export function QuestionForm({
       return;
     }
     setErrors({});
+    let input = result.input;
+    if (isWriteCode && isRunnableLanguage(draft.writeCode.language)) {
+      // The reference solution must pass every test in the same runner students use.
+      const tests = writeCodeToInput(draft.writeCode).tests as WriteCodeTest[];
+      setChecking(true);
+      try {
+        const verdicts = await runExercise(
+          draft.writeCode.language,
+          draft.writeCode.solution,
+          tests,
+        );
+        const failed = verdicts.filter((v) => !v.passed);
+        if (verdicts.length !== tests.length || failed.length > 0) {
+          setFailures(
+            failed.map((v) => ({
+              name: v.test.name,
+              detail:
+                v.run.status === "ok"
+                  ? `expected ${v.expected}, got ${v.got.trim() || "nothing"}`
+                  : v.run.stderr.trim().split("\n").slice(-1)[0] || `it ${v.run.status}`,
+            })),
+          );
+          setErrors({
+            writeCode: `The reference solution does not pass ${failed.length === 1 ? "this test" : "these tests"}, so this cannot be saved yet.`,
+          });
+          return;
+        }
+        input = {
+          ...input,
+          referenceCheck: {
+            passedTestIds: verdicts.map((v) => v.test.id),
+            runnerVersion: RUNNER_VERSION,
+          },
+        };
+      } finally {
+        setChecking(false);
+      }
+    }
     const reason = keyConflictReason.trim();
     await onSubmit(
       {
-        ...result.input,
+        ...input,
         approve: draft.approve,
         ...(draft.approve && askKeyConflictReason && reason ? { keyConflictReason: reason } : {}),
       },
@@ -419,6 +476,15 @@ export function QuestionForm({
         </fieldset>
       ) : null}
 
+      {draft.type === "write_code" ? (
+        <WriteCodeFields
+          value={draft.writeCode}
+          onChange={(writeCode) => set({ writeCode })}
+          error={errors.writeCode}
+          failures={failures}
+        />
+      ) : null}
+
       {draft.type === "fill_blank" ? (
         <fieldset aria-describedby={errors.blanks ? `${uid}-blank-err` : undefined}>
           <legend>Blanks</legend>
@@ -537,8 +603,8 @@ export function QuestionForm({
       ) : null}
 
       <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Saving…" : submitLabel}
+        <button type="submit" className="btn btn-primary" disabled={busy || checking}>
+          {checking ? "Running the tests…" : busy ? "Saving…" : submitLabel}
         </button>
         {onCancel ? (
           <button type="button" className="btn" onClick={onCancel}>
