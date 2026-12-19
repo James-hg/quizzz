@@ -59,6 +59,7 @@ Copy `.env.example` to `.env.local`. Next.js, `npm run db:migrate`, `npm run sam
 
 These are limits of this app, not of the AI provider. Set them within the quota of your own Gemini key. See [docs/ai-model.md](docs/ai-model.md) for how they behave.
 | `MAX_UPLOAD_BYTES` | no | Upload size limit (default 10 MB). |
+| `IMPORT_SYNC_MAX_BYTES` | no | Uploads larger than this are read by a content job in steps (default 2 MB). See "Background jobs". |
 | `AUTH_RATE_LIMIT_MAX` | no | Sign-in/sign-up attempts per minute per client (default 10). |
 | `DB_POOL_MAX` | no | Database pool size (default 5). |
 | `SAMPLES_DIR` | no | Sample course folder (default `fixtures/sample-courses`). |
@@ -103,7 +104,19 @@ Component and state tests: `npx vitest run src/components`. The main flow (sign 
 | `npm test` | Both |
 | `npm run samples:validate` | Validate sample course fixtures (also runs in CI) |
 | `npm run samples:load -- <language> --email <email>` | Copy a sample course into an account |
+| `npm run worker` | Run background content jobs (large imports). Optional: see "Background jobs" |
 | `npm run check:bundle` | After `npm run build`, fail if a secret appears in browser-visible output: `.next/static` and the prerendered pages (`.html`, `.rsc`, `.body`, `.meta`) under `.next/server/app`. Also fails if there is nothing to scan |
+
+## Background jobs
+
+Large uploads (over `IMPORT_SYNC_MAX_BYTES`) are not read during the upload. They become a **content job** stored in the database and read in short steps: extract the file, save its passages a batch at a time, then find the questions. Each step saves where it got to, so nothing depends on work continuing after an HTTP response ends.
+
+There are two ways to run the steps, and both can be used at once:
+
+- **Local profile: a worker.** Run `npm run worker` next to `npm run dev`. It claims jobs under a lease (`FOR UPDATE SKIP LOCKED`), so several workers never run the same step. Ctrl+C stops it after the current step. If it is killed mid-step, the lease runs out (2 minutes) and the next run resumes from the last saved step.
+- **Hosted profile: no worker.** While the import screen is open, the browser calls `POST /api/jobs/:id/advance`, which runs one step inside that request (each step fits well within `maxDuration` = 60 s). Leaving the page pauses the job, and coming back resumes it.
+
+A failing step is retried up to 3 times with backoff (5 s, then 20 s). A file that cannot be read fails at once, with the reason shown on the import. The import screen has a Cancel button.
 
 ## Sample courses
 

@@ -59,6 +59,15 @@ export const envSchema = z.object({
       .positive()
       .default(2 * 1024 * 1024),
   ),
+  /** Uploads larger than this are read by a content job in steps instead of during the upload. */
+  IMPORT_SYNC_MAX_BYTES: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(2 * 1024 * 1024),
+  ),
   MAX_UPLOAD_BYTES: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.coerce

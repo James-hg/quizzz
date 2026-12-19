@@ -20,5 +20,9 @@ export const POST = handleRoute(async (request: Request, { params }: Ctx) => {
   const limits = limitsFromEnv(getEnv());
   const upload = await readUpload(request, limits.maxUploadBytes);
   const draft = await createImport(getDb(), getStorage(), user.id, courseId, upload, limits);
-  return NextResponse.json({ import: draft }, { status: 201 });
+  // A large file is still being read by a content job: 202, with the job to follow.
+  return NextResponse.json(
+    { import: draft },
+    { status: draft.status === "processing" ? 202 : 201 },
+  );
 });

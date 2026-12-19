@@ -43,18 +43,30 @@ const SEGMENT_KINDS: Record<Block["kind"], SegmentKind> = {
 
 const CHUNK = 500;
 
-/** Stores the extracted blocks as ordered source segments. Segment ordinal = block position. */
-export async function insertSegments(db: Database, sourceDocumentId: string, blocks: Block[]) {
+/**
+ * Stores extracted blocks as ordered source segments. Segment ordinal = block position, counted
+ * from `firstOrdinal` when a content job stores a long document in parts. Storing a part again
+ * (a step repeated after a crash) leaves the segments already there unchanged.
+ */
+export async function insertSegments(
+  db: Database,
+  sourceDocumentId: string,
+  blocks: Block[],
+  firstOrdinal = 0,
+) {
   for (let start = 0; start < blocks.length; start += CHUNK) {
-    await db.insert(sourceSegments).values(
-      blocks.slice(start, start + CHUNK).map((block, offset) => ({
-        sourceDocumentId,
-        ordinal: start + offset,
-        kind: SEGMENT_KINDS[block.kind],
-        text: block.text,
-        anchor: toSourceAnchor(block.anchor),
-      })),
-    );
+    await db
+      .insert(sourceSegments)
+      .values(
+        blocks.slice(start, start + CHUNK).map((block, offset) => ({
+          sourceDocumentId,
+          ordinal: firstOrdinal + start + offset,
+          kind: SEGMENT_KINDS[block.kind],
+          text: block.text,
+          anchor: toSourceAnchor(block.anchor),
+        })),
+      )
+      .onConflictDoNothing({ target: [sourceSegments.sourceDocumentId, sourceSegments.ordinal] });
   }
 }
 

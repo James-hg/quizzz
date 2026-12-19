@@ -13,6 +13,7 @@ import {
   type ImportQuestionPayload,
   type ImportView,
 } from "@/lib/client/types";
+import { ImportProgress } from "./ImportProgress";
 import { Alert } from "./ui/Alert";
 
 type Props = {
@@ -75,6 +76,10 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
     } finally {
       setBusy(null);
     }
+  }
+
+  if (draft.status === "processing" && draft.job) {
+    return <ImportProgress importId={draft.id} initialJob={draft.job} onFinished={setDraft} />;
   }
 
   if (draft.status === "failed") {

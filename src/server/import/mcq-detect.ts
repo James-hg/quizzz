@@ -187,6 +187,13 @@ export function detectMcqs(extract: ExtractResult): McqDraft {
         preamble.push(block);
         continue;
       }
+      // In Markdown the extractor has already joined wrapped lines into their list item, so a
+      // separate paragraph is notes after the question, not more of it.
+      if (block.anchor.type === "line") {
+        current = undefined;
+        last = "none";
+        continue;
+      }
       // A line that starts neither a question nor an option wraps the previous item.
       const lastOption = current.options[current.options.length - 1];
       if (last === "option" && lastOption) lastOption.styled = append(lastOption.styled, styled);

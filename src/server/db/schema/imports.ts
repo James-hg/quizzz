@@ -12,10 +12,13 @@ import {
 import type { DraftItemPayload, ImportWarning, SourceRefs } from "@/lib/schemas";
 import { user } from "./auth";
 import { courses } from "./courses";
+import { contentJobs } from "./jobs";
 import { questionSets } from "./questions";
 import { sourceDocuments } from "./sources";
 
 export const importStatus = pgEnum("import_status", [
+  /** A large file still being read by a content job. */
+  "processing",
   "extracted",
   "reviewing",
   "published",
@@ -45,6 +48,8 @@ export const importDrafts = pgTable(
     status: importStatus("status").notNull().default("extracted"),
     warnings: jsonb("warnings").$type<ImportWarning[]>().notNull().default([]),
     errorMessage: text("error_message"),
+    /** The content job reading a large file; `null` for files read during the upload. */
+    jobId: uuid("job_id").references(() => contentJobs.id, { onDelete: "set null" }),
     publishedQuestionSetId: uuid("published_question_set_id").references(() => questionSets.id, {
       onDelete: "set null",
     }),

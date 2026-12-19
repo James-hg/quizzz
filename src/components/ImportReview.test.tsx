@@ -41,6 +41,7 @@ function draft(items: ImportItemView[]): ImportView {
     courseId: "c1",
     status: "extracted",
     errorMessage: null,
+    job: null,
     warnings: [],
     publishedQuestionSetId: null,
     source: { filename: "quiz.docx", sizeBytes: 1000 },
