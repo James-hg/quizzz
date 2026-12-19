@@ -1,0 +1,1 @@
+ALTER TYPE "public"."content_job_type" ADD VALUE 'generate_questions';
