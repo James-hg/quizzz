@@ -99,6 +99,33 @@ describe("playReducer", () => {
     expect(currentResponse(state)).toEqual({ kind: "blanks", values: ["1", "2"] });
   });
 
+  it("starts a find-the-bug answer from the buggy code and needs a picked line", () => {
+    const bug = session({
+      current: {
+        questionId: "q9",
+        revisionNumber: 1,
+        type: "bug_fix",
+        prompt: "Fix it.",
+        codeSnippet: "a = 1\nprint(b)",
+        options: [],
+        bugFix: { askForLine: true },
+      },
+    });
+    let state = initialState(bug);
+    expect(state.fix).toEqual({ selectedLines: [], code: "a = 1\nprint(b)" });
+    expect(currentResponse(state)).toBeNull();
+    state = playReducer(state, { type: "fix_line", line: 2 });
+    state = playReducer(state, { type: "fix_code", code: "a = 1\nprint(a)" });
+    expect(currentResponse(state)).toEqual({
+      kind: "code_fix",
+      selectedLines: [2],
+      code: "a = 1\nprint(a)",
+    });
+    // Picking a line again unpicks it.
+    state = playReducer(state, { type: "fix_line", line: 2 });
+    expect(currentResponse(state)).toBeNull();
+  });
+
   it("shows the summary after completing", () => {
     const done = session({ state: "completed", current: null, elapsedSeconds: 75 });
     const state = playReducer(initialState(session()), {
