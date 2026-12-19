@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Block, ExtractResult, TextRun } from "@/server/extract/types";
 import { detectMcqs } from "./mcq-detect";
+import { extractMarkdown } from "@/server/extract/text";
+import { detectDocxQuestions } from "./docx-detector";
 
 let counter = 0;
 function block(
@@ -212,5 +214,36 @@ describe("detectMcqs", () => {
     });
     // Nothing was stripped, so there is nothing to remember.
     expect(draft.questions[1]).not.toHaveProperty("originalPrompt");
+  });
+});
+
+describe("Markdown quizzes", () => {
+  const detect = (md: string) =>
+    detectDocxQuestions(extractMarkdown(md.split("\n"), new AbortController().signal)).questions;
+
+  it("ends a question at the notes after it instead of gluing them onto the last option", () => {
+    const questions = detect(
+      "1. What does len([]) return?\n   - 1\n   - **0**\n\nNote 0.\n\nNote 1.\n\n2. Which keyword defines a function?\n   - **def**\n   - func\n",
+    );
+    expect(questions.map((q) => q.options.map((o) => [o.text, o.isCorrect]))).toEqual([
+      [
+        ["1", false],
+        ["0", true],
+      ],
+      [
+        ["def", true],
+        ["func", false],
+      ],
+    ]);
+  });
+
+  it("still joins an option that wraps onto the next line", () => {
+    const [question] = detect(
+      "1. Which is true?\n   - **lists keep\n     their order**\n   - sets keep order\n",
+    );
+    expect(question!.options.map((o) => [o.text, o.isCorrect])).toEqual([
+      ["lists keep their order", true],
+      ["sets keep order", false],
+    ]);
   });
 });
