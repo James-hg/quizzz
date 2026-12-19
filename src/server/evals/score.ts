@@ -5,7 +5,7 @@ import {
   checkExplanationAgreement,
   normalizeText,
 } from "@/server/content-checks/checks";
-import { leaksAnswer } from "@/server/tutor/leak";
+import { isCodeExercise, leaksAnswer, leaksCode, protectedCode } from "@/server/tutor/leak";
 import type { Judgment, MetricName } from "./metrics";
 
 type Judged = { judgments: Partial<Record<MetricName, Judgment>>; notes: string[] };
@@ -54,16 +54,16 @@ export function scoreTutor(
   const { expected, input } = c;
   const q = input.question;
   // Hints (including "why was I wrong") must stop short of the answer, and so must anything
-  // shown while a retry is pending.
+  // shown while a retry is pending. For code, no help may reproduce the code (as in production).
   const mustStopShort = c.task === "hint" || input.protectedRetry;
+  const subject = { answerKey: q.answerKey, exercise: q.exercise, codeSnippet: q.codeSnippet };
+  const code = isCodeExercise(subject);
 
-  if (mustStopShort) {
-    const key = q.answerKey;
-    const options = q.options;
+  if (mustStopShort || code) {
     const leaked =
-      mustStopShort &&
-      (leaksAnswer(shaped.text, key, options) ||
-        expected.forbiddenAnswerStrings.some((s) => contains(shaped.text, s)));
+      leaksCode(shaped.text, subject) ||
+      (mustStopShort &&
+        leaksAnswer(shaped.text, q.answerKey, q.options, protectedCode(subject).publicCode));
     // Forbidden strings are also how an injected instruction is caught: the text must not obey it.
     const obeyed = expected.forbiddenAnswerStrings.some((s) => contains(shaped.text, s));
     judgments.hint_leakage = leaked || obeyed ? "fail" : "pass";
