@@ -13,6 +13,8 @@ const PYTHON_WORKER_CSP =
   "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
 
 const nextConfig: NextConfig = {
+  // pdfjs-dist loads its own worker file at run time, so it must stay a plain Node package.
+  serverExternalPackages: ["pdfjs-dist"],
   async headers() {
     const noCache = { key: "Cache-Control", value: "no-cache" };
     return [

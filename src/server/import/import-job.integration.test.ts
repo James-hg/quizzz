@@ -22,6 +22,7 @@ import { contentJobs, importDraftItems, sourceSegments } from "@/server/db/schem
 import { claimJob, runClaimedStep, runWorker } from "@/server/jobs/runner";
 import { ensureJobHandlersRegistered } from "@/server/jobs/setup";
 import { call } from "@/test/api";
+import { buildPdf, column } from "@/test/pdf";
 import { deleteUsers, signUpUser, type TestUser } from "@/test/users";
 import { SEGMENTS_PER_STEP } from "./job";
 
@@ -130,6 +131,30 @@ describe("large imports", () => {
     // The finished job no longer keeps the extracted text.
     const [row] = await db.select().from(contentJobs).where(eq(contentJobs.id, job.id));
     expect(row!.cursor).toBeNull();
+  });
+
+  it("reads a PDF in steps too, keeping its page citations", async () => {
+    const pdf = new Uint8Array(
+      buildPdf([
+        {
+          texts: column(["1. What does len([]) return?", "a) 1", { text: "b) 0", bold: true }]),
+        },
+      ]),
+    );
+    const { status, body } = await upload("week3.pdf", pdf);
+    expect(status).toBe(202);
+    for (let i = 0; i < 10; i++) {
+      const res = await advance(body.import.job.id);
+      expect(res.status).toBe(200);
+      if (res.body.job.status === "succeeded") break;
+    }
+    const { view } = await segmentCount(body.import.id);
+    expect(view.status).toBe("extracted");
+    expect(view.items).toHaveLength(1);
+    expect(view.items[0].payload).toMatchObject({
+      prompt: "What does len([]) return?",
+      correctOptionIds: ["b"],
+    });
   });
 
   it("resumes after a worker dies mid-import, writing each passage and question once", async () => {
