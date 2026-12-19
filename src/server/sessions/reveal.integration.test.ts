@@ -369,6 +369,9 @@ describe("requeue mode", () => {
       correct: 1,
       incorrect: 1,
       uncertain: 0,
+      // Code the student ran themselves (write-code) is counted apart; none here.
+      selfChecked: 0,
+      selfCheckedCorrect: 0,
       unanswered: 0,
       retry: { total: 1, answered: 1, correct: 1, incorrect: 0, uncertain: 0 },
       revealMode: "requeue",

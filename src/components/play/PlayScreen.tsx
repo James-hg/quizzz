@@ -158,6 +158,11 @@ function FeedbackBody({
       <p>
         <Outcome result={result} />
       </p>
+      {result.checkedBy === "self" ? (
+        <p className="small muted">
+          Checked by running your code in this browser. This is practice and is not scored.
+        </p>
+      ) : null}
       {result.disclosure === "verdict" ? (
         <p className="small">
           You will see this question again at the end. The correct answer is shown after you try it
