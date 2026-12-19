@@ -121,5 +121,5 @@ meets every gate on the checked set for that task and language, with no case los
 - Free-tier limits are per project and change. Re-check the pricing and rate-limit pages on the
   day of a live run, record the date and the models seen, and exclude a model that is no longer
   free rather than paying for it.
-- Re-run after any change to a prompt version (`tutor-v1`, `generate-v1`), the content-check
+- Re-run after any change to a prompt version (`tutor-v2`, `generate-v1`), the content-check
   validator version, or the checked set. Each run records those, the fixture hash and the commit.

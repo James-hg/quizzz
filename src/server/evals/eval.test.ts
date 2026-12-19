@@ -644,7 +644,7 @@ describe("command line", () => {
       date: "2026-11-01",
     });
     expect(summary.fixtureHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(summary.promptVersions.tutor).toBe("tutor-v1");
+    expect(summary.promptVersions.tutor).toBe("tutor-v2");
     expect(summary.baseline.name).toMatch(/deterministic/);
     expect(summary.needsHumanReview).toMatch(/not scored/);
   });

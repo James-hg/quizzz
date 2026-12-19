@@ -240,7 +240,7 @@ describe("help for each action", () => {
     );
     expect(rows[0]).toMatchObject({
       provider: "gemini",
-      promptVersion: "tutor-v1",
+      promptVersion: "tutor-v2",
       pass: 1,
       attemptId: null,
     });
@@ -926,5 +926,150 @@ describe("requests", () => {
     });
     expect(bad.status, bad.text).toBe(502);
     expect(bad.text).not.toContain("event: text");
+  });
+});
+
+describe("code exercises: the tutor never writes the solution", () => {
+  const SOLUTION = [
+    "def count_evens(nums):",
+    "    total = 0",
+    "    for n in nums:",
+    "        if n % 2 == 0:",
+    "            total += 1",
+    "    return total",
+  ].join("\n");
+  const BUGGY = "for i in range(1, 3):\n    print(i)";
+  const FIXED = "for i in range(1, 4):\n    print(i)";
+
+  async function codeSession(kind: "write_code" | "bug_fix", mode: "each" | "requeue" = "each") {
+    const set = await createQuestionSet(db, alice.id, courseId, `Code ${randomUUID()}`);
+    const question = await createQuestion(
+      db,
+      alice.id,
+      set.id,
+      kind === "write_code"
+        ? ({
+            type: "write_code",
+            prompt: "Write count_evens(nums): how many numbers in nums are even.",
+            language: "python",
+            starterCode: "def count_evens(nums):\n    pass",
+            solution: SOLUTION,
+            tests: [
+              {
+                id: "t1",
+                name: "mixed",
+                kind: "call",
+                functionName: "count_evens",
+                args: [[1, 2, 4]],
+                expected: 2,
+              },
+            ],
+            referenceCheck: { passedTestIds: ["t1"], runnerVersion: "test" },
+          } as never)
+        : ({
+            type: "bug_fix",
+            prompt: "This should print 1, 2 and 3. Fix it.",
+            language: "python",
+            codeSnippet: BUGGY,
+            bugLines: [1],
+            fixes: [FIXED],
+          } as never),
+      true,
+    );
+    const { session: view } = await startOrResumeSession(db, alice.id, set.id, mode);
+    return { id: view.id, questionId: question.id };
+  }
+
+  async function approveFor(questionId: string, level: "conceptual_hint", text: string) {
+    const [hint] = await db
+      .insert(approvedHints)
+      .values({
+        questionRevisionId: await revisionOf(questionId),
+        level,
+        text,
+        origin: "owner",
+        evidenceStatus: "human_reviewed",
+        sourceSegmentIds: [],
+      })
+      .returning();
+    return hint!;
+  }
+
+  it("refuses a full explanation that pastes the reference solution, and falls back to a reviewed hint", async () => {
+    const s = await codeSession("write_code");
+    model(ok("full_explanation", { text: `Here is the answer:\n${SOLUTION}` }));
+    const refused = await ask(s.id, s.questionId, "full_explanation");
+    expect(refused.status).toBe(502);
+    expect(refused.body.error.code).toBe("ai_invalid_output");
+    expect(await events(s.id)).toHaveLength(0);
+
+    const hint = await approveFor(s.questionId, "conceptual_hint", "Count as you go.");
+    const r = await ask(s.id, s.questionId, "full_explanation");
+    expect(r.status).toBe(200);
+    expect(r.body.help).toMatchObject({ servedAs: "fallback_hint", origin: "approved" });
+    expect((await events(s.id))[0]!.approvedHintId).toBe(hint.id);
+  });
+
+  it("refuses a 'similar example' that is this exercise's solution under another heading", async () => {
+    const s = await codeSession("write_code");
+    model(ok("similar_example", { text: `A similar example:\n${SOLUTION.replace("    ", "  ")}` }));
+    expect((await ask(s.id, s.questionId, "similar_example")).status).toBe(502);
+  });
+
+  it("shows a full explanation of the approach in words, and a different worked example", async () => {
+    const s = await codeSession("write_code");
+    model(
+      ok("full_explanation", {
+        text: "Start a counter at zero. Go through each number; if it leaves no remainder when divided by 2, add one. Return the counter.",
+      }),
+    );
+    expect((await ask(s.id, s.questionId, "full_explanation")).status).toBe(200);
+    model(
+      ok("similar_example", {
+        text: "Summing odd numbers works the same way:\ndef sum_odds(values):\n    s = 0\n    for v in values:\n        if v % 2 == 1:\n            s += v\n    return s",
+      }),
+    );
+    expect((await ask(s.id, s.questionId, "similar_example")).status).toBe(200);
+  });
+
+  it("tells the model the rule, and gives it the starter code and tests it needs to guide", async () => {
+    const s = await codeSession("write_code");
+    const calls = model(ok("small_hint", { text: "Think about the remainder operator." }));
+    expect((await ask(s.id, s.questionId, "small_hint")).status).toBe(200);
+    expect(calls[0]!.system).toMatch(/Never write its solution/);
+    expect(calls[0]!.prompt).toContain("count_evens");
+    expect(calls[0]!.prompt).toContain('"functionName":"count_evens"');
+  });
+
+  it("explains why a bug fix was wrong by pointing at the bug, never with the corrected program", async () => {
+    // A wrong first answer in "retry wrong answers" mode: the retry is where this help is offered.
+    const s = await codeSession("bug_fix", "requeue");
+    const wrong = await call(answerPost, "/api/x", alice, {
+      body: {
+        questionId: s.questionId,
+        response: { kind: "code_fix", selectedLines: [2], code: BUGGY },
+        idempotencyKey: `key-${randomUUID()}`,
+        pass: 1,
+      },
+      params: { sessionId: s.id },
+    });
+    expect(wrong.body.result.outcome).toBe("incorrect");
+    const next = { id: s.id };
+
+    for (const text of [
+      `Your loop should be:\n${FIXED}`,
+      "Change line 1 to for i in range(1, 4):",
+      "It should be range(1, 4) so 3 is included.",
+    ]) {
+      model(ok("why_wrong", { text }));
+      expect((await ask(next.id, s.questionId, "why_wrong")).status, text).toBe(502);
+    }
+    const calls = model(
+      ok("why_wrong", {
+        text: "Line 1 is the problem, not line 2: range stops before its end value, so range(1, 3) never reaches 3.",
+      }),
+    );
+    expect((await ask(next.id, s.questionId, "why_wrong")).status).toBe(200);
+    expect(calls[0]!.system).toMatch(/Do not write the corrected line/);
   });
 });

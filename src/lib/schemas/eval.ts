@@ -39,6 +39,8 @@ const question = z
     type: z.enum(QUESTION_TYPES),
     prompt: text(10_000),
     codeSnippet: z.string().max(20_000).nullish(),
+    /** The type's public exercise data (starter code and tests, Parsons lines), as stored. */
+    exercise: z.record(z.string(), z.unknown()).nullish(),
     options: z.array(optionSchema).max(10).default([]),
     answerKey: answerKeySchema,
     explanation: z.string().max(10_000).nullish(),
