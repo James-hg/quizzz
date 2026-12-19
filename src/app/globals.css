@@ -771,3 +771,14 @@ legend {
   overflow-x: auto;
   tab-size: 4;
 }
+
+/* Code runner output */
+.run-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.run-error {
+  color: var(--danger);
+}

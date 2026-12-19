@@ -9,6 +9,9 @@ export function NavBar({ name, loginDisabled = false }: { name: string; loginDis
           Quizzz
         </Link>
         <div className="topbar-actions">
+          <Link href="/try" className="nav-link">
+            Try code
+          </Link>
           <Link href="/settings" className="nav-link">
             {name}
           </Link>
