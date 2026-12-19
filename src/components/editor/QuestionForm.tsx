@@ -75,7 +75,8 @@ export function QuestionForm({
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isMcq = draft.type === "mcq_single" || draft.type === "mcq_multi";
   // Case only matters for typed answers, not for choosing options or ordering lines.
-  const caseApplies = !isMcq && draft.type !== "parsons";
+  const caseApplies = !isMcq && draft.type !== "parsons" && draft.type !== "bug_fix";
+  const isBugFix = draft.type === "bug_fix";
 
   function toggleCorrect(id: string) {
     set({
@@ -162,7 +163,7 @@ export function QuestionForm({
       </div>
 
       <div className="field">
-        <label htmlFor={`${uid}-code`}>Code (optional)</label>
+        <label htmlFor={`${uid}-code`}>{isBugFix ? "Buggy code" : "Code (optional)"}</label>
         <textarea
           id={`${uid}-code`}
           className="mono"
@@ -344,6 +345,77 @@ export function QuestionForm({
             Indentation counts (needed for Python)
           </label>
           <FieldError id={`${uid}-parsons-err`} message={errors.parsons} />
+        </fieldset>
+      ) : null}
+
+      {isBugFix ? (
+        <fieldset aria-describedby={errors.bugFix ? `${uid}-bugfix-err` : undefined}>
+          <legend>The bug and its fix</legend>
+          <div className="field">
+            <label htmlFor={`${uid}-bug-lines`}>Wrong line number(s)</label>
+            <input
+              id={`${uid}-bug-lines`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={draft.bugFix.bugLines}
+              aria-invalid={errors.bugFix ? true : undefined}
+              onChange={(e) => set({ bugFix: { ...draft.bugFix, bugLines: e.target.value } })}
+            />
+            <p className="hint">Counting from 1 in the buggy code, for example 3 or 3, 5.</p>
+          </div>
+          {draft.bugFix.fixes.map((fix, i) => (
+            <div className="field" key={i}>
+              <label htmlFor={`${uid}-fix-${i}`}>
+                {i === 0 ? "Fixed code" : `Another accepted fix (${i + 1})`}
+              </label>
+              <textarea
+                id={`${uid}-fix-${i}`}
+                className="mono"
+                style={{ minHeight: "6rem" }}
+                spellCheck={false}
+                value={fix}
+                onChange={(e) =>
+                  set({
+                    bugFix: {
+                      ...draft.bugFix,
+                      fixes: draft.bugFix.fixes.map((f, j) => (j === i ? e.target.value : f)),
+                    },
+                  })
+                }
+              />
+            </div>
+          ))}
+          <p className="hint">
+            A student&apos;s fix that matches none of these is marked &quot;uncertain&quot; for you
+            to review, never wrong.
+          </p>
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => set({ bugFix: { ...draft.bugFix, fixes: [...draft.bugFix.fixes, ""] } })}
+          >
+            Add another accepted fix
+          </button>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={draft.bugFix.askForLine}
+              onChange={(e) => set({ bugFix: { ...draft.bugFix, askForLine: e.target.checked } })}
+            />
+            Ask students to pick the wrong line first
+          </label>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={draft.bugFix.ignoreIndentation}
+              onChange={(e) =>
+                set({ bugFix: { ...draft.bugFix, ignoreIndentation: e.target.checked } })
+              }
+            />
+            Ignore indentation when comparing fixes (not for Python)
+          </label>
+          <FieldError id={`${uid}-bugfix-err`} message={errors.bugFix} />
         </fieldset>
       ) : null}
 
