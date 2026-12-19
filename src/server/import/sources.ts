@@ -21,7 +21,11 @@ export function toSourceAnchor(anchor: ExtractAnchor): Anchor {
     case "slide":
       return { slide: anchor.slide };
     case "line":
-      return { paragraphIndex: anchor.line };
+      return {
+        line: anchor.line,
+        ...(anchor.endLine && anchor.endLine !== anchor.line ? { endLine: anchor.endLine } : {}),
+        ...(anchor.headingPath?.length ? { headingPath: anchor.headingPath } : {}),
+      };
     case "row":
       return { paragraphIndex: anchor.row };
   }
@@ -34,6 +38,7 @@ const SEGMENT_KINDS: Record<Block["kind"], SegmentKind> = {
   table: "table",
   slide: "slide",
   page: "page",
+  code: "code",
 };
 
 const CHUNK = 500;

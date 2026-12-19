@@ -162,6 +162,13 @@
       "when": 1797661998835,
       "tag": "0022_shared_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797662845452,
+      "tag": "0023_code_segments",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,9 @@ export const anchorSchema = z
     page: z.number().int().positive().optional(),
     slide: z.number().int().positive().optional(),
     paragraphIndex: z.number().int().nonnegative().optional(),
+    /** 1-based line range in a text, Markdown or source file. */
+    line: z.number().int().positive().optional(),
+    endLine: z.number().int().positive().optional(),
     headingPath: z.array(z.string()).optional(),
   })
   .refine((anchor) => Object.values(anchor).some((value) => value !== undefined), {
