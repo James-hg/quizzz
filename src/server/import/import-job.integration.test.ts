@@ -14,6 +14,7 @@ process.env.IMPORT_SYNC_MAX_BYTES = "300";
 import { POST as uploadPost } from "@/app/api/courses/[courseId]/imports/route";
 import { GET as importGet } from "@/app/api/imports/[importId]/route";
 import { POST as advancePost } from "@/app/api/jobs/[jobId]/advance/route";
+import { POST as retryPost } from "@/app/api/imports/[importId]/retry/route";
 import { POST as cancelPost } from "@/app/api/jobs/[jobId]/cancel/route";
 import { GET as jobGet } from "@/app/api/jobs/[jobId]/route";
 import { createCourse } from "@/server/content/courses";
@@ -43,9 +44,10 @@ afterAll(async () => {
   await rm(storageDir, { recursive: true, force: true });
 });
 
-async function upload(name: string, content: string | Uint8Array<ArrayBuffer>) {
+async function upload(name: string, content: string | Uint8Array<ArrayBuffer>, kind?: string) {
   const form = new FormData();
   form.set("file", new File([content], name));
+  if (kind) form.set("kind", kind);
   const response = await uploadPost(
     new Request("http://localhost:3000/x", {
       method: "POST",
@@ -231,6 +233,51 @@ describe("large imports", () => {
       errorMessage: "The import was cancelled.",
       items: [],
     });
+  });
+
+  it("reads a cancelled import again from its stored file, once", async () => {
+    const { body } = await upload("week3.md", LONG);
+    const importId = body.import.id;
+    expect(
+      (await call(retryPost, "/x", alice, { method: "POST", params: { importId } })).status,
+    ).toBe(409);
+    await call(cancelPost, "/x", alice, {
+      method: "POST",
+      params: { jobId: body.import.job.id },
+    });
+    expect(
+      (await call(retryPost, "/x", bob, { method: "POST", params: { importId } })).status,
+    ).toBe(404);
+
+    const retried = await call(retryPost, "/x", alice, { method: "POST", params: { importId } });
+    expect(retried.status).toBe(202);
+    expect(retried.body.import).toMatchObject({ status: "processing", errorMessage: null });
+    expect(retried.body.import.job.id).not.toBe(body.import.job.id);
+    expect(
+      (await call(retryPost, "/x", alice, { method: "POST", params: { importId } })).status,
+    ).toBe(409);
+
+    for (let i = 0; i < 10; i++) {
+      const res = await advance(retried.body.import.job.id);
+      if (res.body.job.status === "succeeded") break;
+    }
+    const { n, view } = await segmentCount(importId);
+    expect(n).toBe(BLOCKS);
+    expect(view.status).toBe("extracted");
+    expect(view.items).toHaveLength(2);
+  });
+
+  it("drafts no questions when only study material is wanted", async () => {
+    const { body } = await upload("week3.md", LONG, "material");
+    for (let i = 0; i < 10; i++) {
+      const res = await advance(body.import.job.id);
+      if (res.body.job.status === "succeeded") break;
+    }
+    const { n, view } = await segmentCount(body.import.id);
+    expect(n).toBe(BLOCKS);
+    expect(view.items).toEqual([]);
+    expect(view.warnings.map((w: { code: string }) => w.code)).toContain("material_only");
+    expect((await upload("x.md", "# Hi\n", "everything")).status).toBe(400);
   });
 
   it("hides the job from other users", async () => {

@@ -17,12 +17,13 @@ import {
 import { getStorage } from "@/server/storage";
 import { prepareDraft } from "./drafts";
 import { ensureImportersRegistered } from "./setup";
+import type { ContentKind } from "./upload";
 import { insertSegments, setExtractionStatus } from "./sources";
 
 /** Passages saved per step. */
 export const SEGMENTS_PER_STEP = 2000;
 
-type Input = { draftId: string; extractor: string };
+type Input = { draftId: string; extractor: string; kind?: ContentKind };
 type Cursor =
   | { stage: "segments"; result: ExtractResult; next: number }
   | { stage: "finish"; result: ExtractResult };
@@ -107,6 +108,7 @@ export const importJobHandler: JobHandler = {
       limits,
       cursor.result,
       input.extractor,
+      input.kind ?? "both",
     );
     try {
       await db.transaction(async (tx) => {
