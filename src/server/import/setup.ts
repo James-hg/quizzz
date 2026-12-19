@@ -10,4 +10,6 @@ export function ensureImportersRegistered(): void {
   // Markdown quizzes: numbered questions with the right option in **bold**. Plain text cannot
   // mark an answer, and code files are material only, so neither has a detector.
   registerDetector("markdown", detectDocxQuestions);
+  // PDFs: numbered questions with lettered options, the right one in bold.
+  registerDetector("pdf", detectDocxQuestions);
 }

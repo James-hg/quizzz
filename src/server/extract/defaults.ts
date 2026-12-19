@@ -1,12 +1,14 @@
 import "server-only";
 import { sourceCodeExtractors } from "./code";
 import { docxExtractor } from "./docx";
+import { pdfExtractor } from "./pdf";
 import { findExtractor, registerExtractor } from "./registry";
 import { markdownExtractor, textExtractor } from "./text";
 import type { Extractor } from "./types";
 
 const BUILT_IN: Extractor[] = [
   docxExtractor,
+  pdfExtractor,
   textExtractor,
   markdownExtractor,
   ...sourceCodeExtractors,

@@ -124,6 +124,7 @@ type OpenQuestion = {
 
 function anchorIndex(anchor: ExtractAnchor): number | undefined {
   if (anchor.type === "docx_paragraph") return anchor.index;
+  if (anchor.type === "pdf_page") return anchor.index;
   return anchor.type === "line" ? anchor.line : undefined;
 }
 
