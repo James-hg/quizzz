@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -22,8 +23,8 @@ const HINT_LEVELS_SQL = sql`('conceptual_hint', 'next_step_hint', 'partial_examp
 const tz = (name: string) => timestamp(name, { withTimezone: true });
 
 /**
- * Minimal concept record so concept evidence has something to point at. C8 (#36) adds the
- * description, method tags, and confusable links.
+ * A topic in a course (for example "loops vs recursion"). `approved` is false while it is only an
+ * AI suggestion: it then does not count anywhere until the owner approves it.
  */
 export const concepts = pgTable(
   "concepts",
@@ -36,12 +37,76 @@ export const concepts = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** Short labels for the kind of method, e.g. "recursion", "indexing". */
+    methodTags: text("method_tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    origin: text("origin").$type<"manual" | "ai_proposed">().notNull().default("manual"),
+    approved: boolean("approved").notNull().default(true),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
   },
   (t) => [
     unique("concepts_course_name_uq").on(t.courseId, t.name),
     index("concepts_owner_id_idx").on(t.ownerId),
+    check("concepts_origin_chk", sql`${t.origin} in ('manual', 'ai_proposed')`),
+  ],
+);
+
+/**
+ * Two topics students mix up, and the clue that tells them apart. The clue is required. The pair
+ * is stored once, with `concept_a_id < concept_b_id`.
+ */
+export const conceptContrasts = pgTable(
+  "concept_contrasts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    conceptAId: uuid("concept_a_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    conceptBId: uuid("concept_b_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    distinguishingClue: text("distinguishing_clue").notNull(),
+    origin: text("origin").$type<"manual" | "ai_proposed">().notNull().default("manual"),
+    approved: boolean("approved").notNull().default(true),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("concept_contrasts_pair_uq").on(t.conceptAId, t.conceptBId),
+    index("concept_contrasts_course_idx").on(t.courseId),
+    check("concept_contrasts_order_chk", sql`${t.conceptAId} < ${t.conceptBId}`),
+    check("concept_contrasts_clue_chk", sql`length(btrim(${t.distinguishingClue})) > 0`),
+    check("concept_contrasts_origin_chk", sql`${t.origin} in ('manual', 'ai_proposed')`),
+  ],
+);
+
+/** Which topics a question tests. An unapproved link is a suggestion and counts for nothing. */
+export const questionConcepts = pgTable(
+  "question_concepts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    conceptId: uuid("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    role: text("role").$type<"primary" | "secondary">().notNull().default("primary"),
+    origin: text("origin").$type<"manual" | "ai_proposed">().notNull().default("manual"),
+    approved: boolean("approved").notNull().default(true),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("question_concepts_uq").on(t.questionId, t.conceptId),
+    index("question_concepts_concept_idx").on(t.conceptId),
+    check("question_concepts_role_chk", sql`${t.role} in ('primary', 'secondary')`),
+    check("question_concepts_origin_chk", sql`${t.origin} in ('manual', 'ai_proposed')`),
   ],
 );
 
