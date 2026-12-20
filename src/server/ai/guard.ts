@@ -64,7 +64,13 @@ export async function requireAiForUser(db: Database, userId: string): Promise<Ai
 }
 
 export type AiRoute =
-  "chat" | "generate_questions" | "generate_from_material" | "suggest_concepts" | "suggest_title" | "rewrite" | "help";
+  | "chat"
+  | "generate_questions"
+  | "generate_from_material"
+  | "suggest_concepts"
+  | "suggest_title"
+  | "rewrite"
+  | "help";
 type Method = "generateText" | "generateStructured" | "streamText";
 type Outcome = "success" | "quota" | "timeout" | "invalid_output" | "unavailable" | "cancelled";
 
