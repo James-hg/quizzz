@@ -1,5 +1,6 @@
 import "server-only";
 import { importJobHandler } from "@/server/import/job";
+import { suggestConceptsHandler } from "@/server/concepts/suggest";
 import { generateQuestionsHandler } from "@/server/generation/material";
 import { registerJobHandler } from "./runner";
 
@@ -7,4 +8,5 @@ import { registerJobHandler } from "./runner";
 export function ensureJobHandlersRegistered() {
   registerJobHandler("import_extract", importJobHandler);
   registerJobHandler("generate_questions", generateQuestionsHandler);
+  registerJobHandler("suggest_concepts", suggestConceptsHandler);
 }
