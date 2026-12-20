@@ -47,8 +47,12 @@ one. Two places record that.
 
 ## Concepts
 
-- **`concepts`**: a deliberately minimal table (course, owner, unique name) so evidence has
-  something to point at. C8 (#36) adds descriptions, method tags, and confusable links.
+- **`concepts`**: a topic in a course: unique name per course, `description`, `method_tags`,
+  `origin` (`manual` or `ai_proposed`) and `approved`. An unapproved topic is an AI suggestion.
+- **`concept_contrasts`**: two topics students mix up (`concept_a_id < concept_b_id`, stored
+  once) with a required `distinguishing_clue`; also has `origin` and `approved`.
+- **`question_concepts`**: a question's topics, `role` primary or secondary, `origin`, `approved`.
+  Only approved links to approved topics count.
 - **`concept_evidence`**: per `(user, concept)`: `independent_correct`, `assisted_correct`,
   `new_problem_checks`, `last_at`. Independent and assisted outcomes are kept apart on purpose.
 
@@ -58,4 +62,5 @@ one. Two places record that.
 | --- | --- |
 | `attempts.assistance_level`, `help_events`, `approved_hints` | Tutor service (B5) and hint cache |
 | `review_states`, `scheduler_policies` | Review scheduler (B2), session planner (B3) |
-| `concepts`, `concept_evidence` | Concept tagging (C8) and the progress page (E1) |
+| `concepts`, `concept_contrasts`, `question_concepts` | Topic editing and suggestions (C15) |
+| `concept_evidence` | Answer submission (C15), same transaction as the attempt; read by the progress page (E1) |

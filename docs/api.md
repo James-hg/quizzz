@@ -387,3 +387,34 @@ changed since it was opened, `409 checks_failed` (with `details.failed`),
 Existing content: `npm run content:backfill` reports approved generated or sample questions that
 now fail a required check; `npm run content:backfill -- --apply` records the checks and sends
 those back to review as a new revision (nothing is deleted, attempts are untouched).
+
+## Topics, contrasts and question tags
+
+Topics (the `concepts` table) group a course's questions, for example "loops", "list vs dict".
+A topic has a name (unique per course, at most 60 topics), a description, and method tags. A
+**contrast** pairs two topics students mix up and always carries a distinguishing clue (empty
+text is refused). A question is tagged with topics as `primary` or `secondary`. Everything is
+owner-only; another user's course, topic or question answers `404`.
+
+AI suggestions are drafts: the topic, the contrast, and each suggested question tag are saved
+with `origin: ai_proposed` and `approved: false`, and count for nothing (no evidence, no
+selection) until the owner accepts them. The owner can edit a suggestion first.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/courses/:id/concepts` | `{ concepts, contrasts }`, including suggestions. Each topic has `questionCount` (accepted tags) and `suggestedQuestionCount` |
+| `POST /api/courses/:id/concepts` | `{ name, description?, methodTags? }`; `409 duplicate_topic`, `409 too_many_topics` |
+| `PATCH /api/courses/:id/concepts/:conceptId` | Edit fields; `{ approve: true }` accepts a suggestion and its proposed question tags |
+| `DELETE /api/courses/:id/concepts/:conceptId` | Removes the topic, its tags and contrasts, and its evidence counters. Attempts are never touched |
+| `POST /api/courses/:id/concepts/:conceptId/merge` | `{ intoId }`: moves tags, contrasts and evidence into the other topic, then removes this one |
+| `POST /api/courses/:id/contrasts` | `{ conceptAId, conceptBId, distinguishingClue }`; the pair is stored once whatever the order (`409 duplicate_contrast`) |
+| `PATCH` / `DELETE /api/courses/:id/contrasts/:contrastId` | Edit the clue (never empty), accept with `{ approve: true }`, or remove |
+| `GET` / `PUT /api/questions/:id/concepts` | Read the tags (suggestions included), or replace them with `{ concepts: [{ conceptId, role }] }`. Saved tags are accepted |
+| `POST /api/ai/suggest-concepts` | `{ courseId }` (needs AI on and consent). `202 { job }` for a `suggest_concepts` job (one model call, up to 40 question prompts sent as delimited data). `409 not_enough_questions` below three questions |
+
+**Topic evidence.** `concept_evidence` is filled in the same transaction as the answer, for the
+topics (accepted topic, accepted tag) of the question. Only a first-try (`pass 1`), `scored`,
+server-checked, `correct` answer counts: `independent_correct` when no help was used,
+`assisted_correct` otherwise. Retries, practice, self-checked code and uncertain outcomes never
+count, and an idempotent replay does not count twice. `new_problem_checks` is still unused
+(variants, D3).
