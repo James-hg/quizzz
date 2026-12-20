@@ -7,6 +7,7 @@ import { insertAttempt } from "@/server/db/repositories/attempts";
 import { parseRevisionJson } from "@/server/db/repositories/questions";
 import { attempts, questionRevisions, studySessions } from "@/server/db/schema";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
+import { recordConceptEvidence } from "@/server/concepts/evidence";
 import { gradeResponse } from "@/server/grading";
 import {
   applyScheduling,
@@ -203,6 +204,8 @@ export async function submitAnswer(
       // Same transaction as the insert, and this path is skipped for a replayed key, so a retried
       // submit never moves the schedule twice.
       await applyScheduling(database, attempt, session.policyVersion, now);
+      // Likewise: topic evidence moves once per stored attempt.
+      await recordConceptEvidence(database, attempt, now);
 
       // A wrong first answer in requeue mode is asked once more, at the end.
       const retryOrder =
