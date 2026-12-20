@@ -425,3 +425,29 @@ export async function questionsForTagging(db: Database, userId: string, courseId
     )
     .orderBy(asc(questions.createdAt));
 }
+
+/** Active questions of a course with the topic ids tagged on each (suggested ones marked). */
+export async function listTagging(db: Database, userId: string, courseId: string) {
+  const qs = await questionsForTagging(db, userId, courseId);
+  if (qs.length === 0) return [];
+  const links = await db
+    .select({
+      questionId: questionConcepts.questionId,
+      conceptId: questionConcepts.conceptId,
+      approved: questionConcepts.approved,
+    })
+    .from(questionConcepts)
+    .where(
+      inArray(
+        questionConcepts.questionId,
+        qs.map((q) => q.id),
+      ),
+    );
+  return qs.map((q) => ({
+    id: q.id,
+    prompt: q.prompt,
+    tags: links
+      .filter((l) => l.questionId === q.id)
+      .map((l) => ({ conceptId: l.conceptId, approved: l.approved })),
+  }));
+}

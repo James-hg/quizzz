@@ -54,6 +54,9 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
               Review queue ({waiting})
             </Link>
           ) : null}
+          <Link className="btn" href={`/courses/${course.id}/topics`}>
+            Topics
+          </Link>
           <Link className="btn btn-primary" href={`/courses/${course.id}/import`}>
             Import from a document
           </Link>
