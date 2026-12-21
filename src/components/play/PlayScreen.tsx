@@ -20,6 +20,7 @@ import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { HelpPanel } from "./HelpPanel";
+import { ReportButton } from "./ReportButton";
 import { WalkThroughButton } from "../learn/WalkThroughButton";
 import { BugFixInput } from "./BugFixInput";
 import { WriteCodeInput } from "./WriteCodeInput";
@@ -517,195 +518,212 @@ export function PlayScreen({ initial, setTitle }: Props) {
         </div>
       ) : (
         <div className={helpAllowed ? "play-layout" : undefined}>
-          <form
-            className="card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (phase === "answering") void submit();
-            }}
-          >
-            <fieldset style={{ border: 0, padding: 0 }} disabled={phase !== "answering"}>
-              {question.pass === 2 ? (
-                <p className="badge badge-warn">
-                  Second try: you did not get this one right earlier
-                </p>
-              ) : null}
-              <legend className="question-prompt">
-                {blanksQuestion ? numberBlanks(question.prompt) : question.prompt}
-              </legend>
-              {question.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
-                <img className="question-image" src={question.image.url} alt={question.image.alt} />
-              ) : null}
-              {/* A find-the-bug question with line picking shows its code in the line picker. */}
-              {question.codeSnippet &&
-              !(
-                responseKindOf(question.type) === "code_fix" &&
-                question.bugFix?.askForLine !== false
-              ) ? (
-                <CodeBlock
-                  code={question.codeSnippet}
-                  language={session.language}
-                  numberedBlanks={blanksQuestion}
-                  firstBlank={countBlankMarkers(question.prompt) + 1}
-                />
-              ) : null}
+          <div className="stack">
+            <form
+              className="card"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (phase === "answering") void submit();
+              }}
+            >
+              <fieldset style={{ border: 0, padding: 0 }} disabled={phase !== "answering"}>
+                {question.pass === 2 ? (
+                  <p className="badge badge-warn">
+                    Second try: you did not get this one right earlier
+                  </p>
+                ) : null}
+                <legend className="question-prompt">
+                  {blanksQuestion ? numberBlanks(question.prompt) : question.prompt}
+                </legend>
+                {question.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
+                  <img
+                    className="question-image"
+                    src={question.image.url}
+                    alt={question.image.alt}
+                  />
+                ) : null}
+                {/* A find-the-bug question with line picking shows its code in the line picker. */}
+                {question.codeSnippet &&
+                !(
+                  responseKindOf(question.type) === "code_fix" &&
+                  question.bugFix?.askForLine !== false
+                ) ? (
+                  <CodeBlock
+                    code={question.codeSnippet}
+                    language={session.language}
+                    numberedBlanks={blanksQuestion}
+                    firstBlank={countBlankMarkers(question.prompt) + 1}
+                  />
+                ) : null}
 
-              {question.methodChoice ? (
-                <fieldset className="stack-sm">
-                  <legend className="small">First: which approach does this question need?</legend>
-                  {question.methodChoice.options.map((t) => (
-                    <label key={t.conceptId} className="option">
-                      <input
-                        type="radio"
-                        name={`method-${question.questionId}`}
-                        checked={state.method === t.conceptId}
-                        onChange={() => dispatch({ type: "method", conceptId: t.conceptId })}
-                      />
-                      <span>{t.name}</span>
+                {question.methodChoice ? (
+                  <fieldset className="stack-sm">
+                    <legend className="small">
+                      First: which approach does this question need?
+                    </legend>
+                    {question.methodChoice.options.map((t) => (
+                      <label key={t.conceptId} className="option">
+                        <input
+                          type="radio"
+                          name={`method-${question.questionId}`}
+                          checked={state.method === t.conceptId}
+                          onChange={() => dispatch({ type: "method", conceptId: t.conceptId })}
+                        />
+                        <span>{t.name}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : null}
+
+                {responseKindOf(question.type) === "options" ? (
+                  <ul className="options">
+                    {question.options.map((o) => {
+                      const multiple = question.type === "mcq_multi";
+                      // Per-option marks need the answer key, so only a full disclosure may draw them.
+                      const feedback =
+                        phase === "feedback" && state.feedback?.disclosure === "full"
+                          ? state.feedback
+                          : null;
+                      const isCorrect =
+                        feedback?.correctAnswer?.kind === "options" &&
+                        feedback.correctAnswer.correctOptionIds.includes(o.id);
+                      const chosenWrong =
+                        feedback &&
+                        state.selected.includes(o.id) &&
+                        !isCorrect &&
+                        feedback.outcome === "incorrect";
+                      return (
+                        <li key={o.id}>
+                          <label
+                            className={`option ${isCorrect ? "option-correct" : ""} ${chosenWrong ? "option-wrong" : ""}`}
+                          >
+                            <input
+                              type={multiple ? "checkbox" : "radio"}
+                              name={`q-${question.questionId}`}
+                              checked={state.selected.includes(o.id)}
+                              onChange={() =>
+                                dispatch({ type: "select", optionId: o.id, multiple })
+                              }
+                            />
+                            <span>
+                              {o.text}
+                              {isCorrect ? <strong> — correct answer</strong> : null}
+                              {chosenWrong ? <strong> — your answer</strong> : null}
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : responseKindOf(question.type) === "order" && question.parsons ? (
+                  <ParsonsInput
+                    lines={question.parsons.lines}
+                    indentMatters={question.parsons.indentMatters}
+                    value={state.order}
+                    disabled={phase !== "answering"}
+                    onChange={(next) =>
+                      dispatch({ type: "order", lineIds: next.lineIds, indents: next.indents })
+                    }
+                  />
+                ) : responseKindOf(question.type) === "code_run" && question.writeCode ? (
+                  <WriteCodeInput
+                    language={question.writeCode.language}
+                    starterCode={question.writeCode.starterCode}
+                    tests={question.writeCode.tests}
+                    runnable={question.writeCode.runnable}
+                    value={state.write}
+                    disabled={phase !== "answering"}
+                    onCode={(code) => dispatch({ type: "write_code", code })}
+                    onResults={(results) => dispatch({ type: "write_results", results })}
+                  />
+                ) : responseKindOf(question.type) === "code_fix" ? (
+                  <BugFixInput
+                    code={question.codeSnippet ?? ""}
+                    askForLine={question.bugFix?.askForLine ?? true}
+                    value={state.fix}
+                    disabled={phase !== "answering"}
+                    onPickLine={(line) => dispatch({ type: "fix_line", line })}
+                    onCode={(code) => dispatch({ type: "fix_code", code })}
+                    onReset={() => dispatch({ type: "fix_code", code: question.codeSnippet ?? "" })}
+                  />
+                ) : responseKindOf(question.type) === "blanks" ? (
+                  <div className="stack-sm">
+                    {state.blanks.map((value, i) => (
+                      <div className="field" key={i}>
+                        <label htmlFor={`blank-${i}`}>Blank {i + 1}</label>
+                        <input
+                          id={`blank-${i}`}
+                          type="text"
+                          value={value}
+                          autoComplete="off"
+                          onChange={(e) =>
+                            dispatch({ type: "blank", index: i, value: e.target.value })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="field">
+                    <label htmlFor="answer-text">
+                      {question.type === "output_prediction"
+                        ? "What does it print?"
+                        : "Your answer"}
                     </label>
-                  ))}
-                </fieldset>
-              ) : null}
+                    <textarea
+                      id="answer-text"
+                      className={question.type === "output_prediction" ? "mono" : undefined}
+                      value={state.text}
+                      spellCheck={false}
+                      onChange={(e) => dispatch({ type: "text", value: e.target.value })}
+                    />
+                  </div>
+                )}
+              </fieldset>
 
-              {responseKindOf(question.type) === "options" ? (
-                <ul className="options">
-                  {question.options.map((o) => {
-                    const multiple = question.type === "mcq_multi";
-                    // Per-option marks need the answer key, so only a full disclosure may draw them.
-                    const feedback =
-                      phase === "feedback" && state.feedback?.disclosure === "full"
-                        ? state.feedback
-                        : null;
-                    const isCorrect =
-                      feedback?.correctAnswer?.kind === "options" &&
-                      feedback.correctAnswer.correctOptionIds.includes(o.id);
-                    const chosenWrong =
-                      feedback &&
-                      state.selected.includes(o.id) &&
-                      !isCorrect &&
-                      feedback.outcome === "incorrect";
-                    return (
-                      <li key={o.id}>
-                        <label
-                          className={`option ${isCorrect ? "option-correct" : ""} ${chosenWrong ? "option-wrong" : ""}`}
-                        >
-                          <input
-                            type={multiple ? "checkbox" : "radio"}
-                            name={`q-${question.questionId}`}
-                            checked={state.selected.includes(o.id)}
-                            onChange={() => dispatch({ type: "select", optionId: o.id, multiple })}
-                          />
-                          <span>
-                            {o.text}
-                            {isCorrect ? <strong> — correct answer</strong> : null}
-                            {chosenWrong ? <strong> — your answer</strong> : null}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : responseKindOf(question.type) === "order" && question.parsons ? (
-                <ParsonsInput
-                  lines={question.parsons.lines}
-                  indentMatters={question.parsons.indentMatters}
-                  value={state.order}
-                  disabled={phase !== "answering"}
-                  onChange={(next) =>
-                    dispatch({ type: "order", lineIds: next.lineIds, indents: next.indents })
-                  }
-                />
-              ) : responseKindOf(question.type) === "code_run" && question.writeCode ? (
-                <WriteCodeInput
-                  language={question.writeCode.language}
-                  starterCode={question.writeCode.starterCode}
-                  tests={question.writeCode.tests}
-                  runnable={question.writeCode.runnable}
-                  value={state.write}
-                  disabled={phase !== "answering"}
-                  onCode={(code) => dispatch({ type: "write_code", code })}
-                  onResults={(results) => dispatch({ type: "write_results", results })}
-                />
-              ) : responseKindOf(question.type) === "code_fix" ? (
-                <BugFixInput
-                  code={question.codeSnippet ?? ""}
-                  askForLine={question.bugFix?.askForLine ?? true}
-                  value={state.fix}
-                  disabled={phase !== "answering"}
-                  onPickLine={(line) => dispatch({ type: "fix_line", line })}
-                  onCode={(code) => dispatch({ type: "fix_code", code })}
-                  onReset={() => dispatch({ type: "fix_code", code: question.codeSnippet ?? "" })}
-                />
-              ) : responseKindOf(question.type) === "blanks" ? (
-                <div className="stack-sm">
-                  {state.blanks.map((value, i) => (
-                    <div className="field" key={i}>
-                      <label htmlFor={`blank-${i}`}>Blank {i + 1}</label>
-                      <input
-                        id={`blank-${i}`}
-                        type="text"
-                        value={value}
-                        autoComplete="off"
-                        onChange={(e) =>
-                          dispatch({ type: "blank", index: i, value: e.target.value })
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="field">
-                  <label htmlFor="answer-text">
-                    {question.type === "output_prediction" ? "What does it print?" : "Your answer"}
-                  </label>
-                  <textarea
-                    id="answer-text"
-                    className={question.type === "output_prediction" ? "mono" : undefined}
-                    value={state.text}
-                    spellCheck={false}
-                    onChange={(e) => dispatch({ type: "text", value: e.target.value })}
+              {phase === "feedback" && state.feedback ? (
+                <div
+                  ref={feedbackRef}
+                  tabIndex={-1}
+                  aria-live="polite"
+                  className={`result result-${state.feedback.outcome ?? "neutral"}`}
+                >
+                  <FeedbackBody
+                    result={state.feedback}
+                    question={question}
+                    language={session.language}
                   />
                 </div>
-              )}
-            </fieldset>
+              ) : null}
 
-            {phase === "feedback" && state.feedback ? (
-              <div
-                ref={feedbackRef}
-                tabIndex={-1}
-                aria-live="polite"
-                className={`result result-${state.feedback.outcome ?? "neutral"}`}
-              >
-                <FeedbackBody
-                  result={state.feedback}
-                  question={question}
-                  language={session.language}
-                />
+              <div className="row" style={{ marginTop: "1rem" }}>
+                {phase === "feedback" ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={refresh}
+                    disabled={state.busy}
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={!response || needsMethod || phase === "submitting"}
+                  >
+                    {phase === "submitting" ? "Checking…" : "Submit answer"}
+                  </button>
+                )}
               </div>
-            ) : null}
-
-            <div className="row" style={{ marginTop: "1rem" }}>
-              {phase === "feedback" ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={refresh}
-                  disabled={state.busy}
-                >
-                  Next
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={!response || needsMethod || phase === "submitting"}
-                >
-                  {phase === "submitting" ? "Checking…" : "Submit answer"}
-                </button>
-              )}
-            </div>
-          </form>
+            </form>
+            <ReportButton
+              key={`report-${question.questionId}`}
+              questionId={question.questionId}
+              onReported={refresh}
+            />
+          </div>
           {helpAllowed ? (
             <div className="stack">
               <HelpPanel

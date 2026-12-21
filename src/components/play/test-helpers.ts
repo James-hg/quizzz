@@ -47,6 +47,7 @@ export const session = (overrides: Partial<PlaySession> = {}): PlaySession => ({
 
 /** The finished-session report as the server returns it. */
 export const results = (overrides: Partial<SessionResults> = {}): SessionResults => ({
+  answers: [],
   sessionId: "s1",
   mode: "quiz",
   revealMode: "each",

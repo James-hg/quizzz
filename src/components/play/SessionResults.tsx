@@ -6,6 +6,7 @@ import { apiFetch, errorMessage } from "@/lib/client/api";
 import type { SessionResults as Results } from "@/lib/client/types";
 import { formatDate } from "@/lib/labels";
 import { Alert } from "../ui/Alert";
+import { AnswerList } from "./AnswerList";
 
 function formatClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -137,6 +138,9 @@ export function SessionResults({
           different evidence from answering on your own.
         </p>
       ) : null}
+
+      {/* The counts change with a disputed grade, so the report is read again. */}
+      <AnswerList answers={r.answers ?? []} onChanged={() => setAttempt((n) => n + 1)} />
 
       {r.questionSetsNeedingPractice.length > 0 ? (
         <div>
