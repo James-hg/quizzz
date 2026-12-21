@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 process.env.AUTH_DISABLED = "true";
 process.env.AUTH_RATE_LIMIT_MAX = "1000";
 
-import { GET as meGet, PATCH as mePatch } from "@/app/api/me/route";
+import { DELETE as meDelete, GET as meGet, PATCH as mePatch } from "@/app/api/me/route";
 import { GET as coursesGet, POST as coursesPost } from "@/app/api/courses/route";
 import { GET as courseGet } from "@/app/api/courses/[courseId]/route";
 import { authRequest } from "@/test/auth-helpers";
@@ -38,6 +38,15 @@ describe("with login disabled", () => {
       timezone: "UTC",
     });
     expect(current.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("has no account to delete, since everyone shares the local one", async () => {
+    const res = await meDelete(
+      authRequest("/api/me", { method: "DELETE", body: { password: "anything" } }),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "auth_disabled" } });
+    expect((await getLocalUser()).email).toBe("local@quizzz.local");
   });
 
   it("always returns the same local user, creating it only once", async () => {

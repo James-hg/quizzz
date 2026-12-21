@@ -559,3 +559,16 @@ Owner only (`404` otherwise).
   with the override applied (same rule as answering), and topic evidence, progress and session
   results use the new grade. Not for practice exams, unfinished sessions or self-checked code.
 - A retry that was or was not queued at the time is not changed afterwards.
+
+## Your data: export and delete
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/me/export` | A ZIP: `data/<table>.json` with your rows and `files/<storage key>` with your uploads and images. Built on each request and not kept on the server. Passwords and sign-in tokens are left out. |
+| `DELETE /api/me` | `{ password }`. `204`. `403 wrong_password`, `429 too_many_tries` (5 per 15 minutes), `409 auth_disabled` when sign-in is turned off (the account is then the shared local one). |
+
+Both are on the Settings page. The list of tables, and the order they are deleted in (children
+before parents), is `src/server/account/tables.ts`; a test fails when a new table is missing from
+it. Deletion is one transaction. The stored files are listed in `pending_file_deletions` inside it
+and removed afterwards; if the server stops in between, it finishes at its next start. Copies that
+other people made of your shared sets are theirs and stay.
