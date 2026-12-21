@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { QuestionResponse } from "@/lib/schemas";
 import type { TemplateSpec } from "@/lib/variants/template";
 import { user } from "./auth";
 import { courses } from "./courses";
@@ -360,6 +361,64 @@ export const generatedVariants = pgTable(
   (t) => [
     unique("generated_variants_values_uq").on(t.parentQuestionId, t.paramsKey),
     unique("generated_variants_question_uq").on(t.questionId),
+  ],
+);
+
+/**
+ * "Learn a topic": predictions first, then the material, then each prediction is resolved.
+ * Predictions are kept here, apart from attempts, so they can never count towards anything.
+ */
+export const topicLessons = pgTable(
+  "topic_lessons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    conceptId: uuid("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    completedAt: tz("completed_at"),
+    /** When to check the topic again, and when that check was started. */
+    checkDueAt: tz("check_due_at"),
+    checkedAt: tz("checked_at"),
+  },
+  (t) => [index("topic_lessons_user_idx").on(t.userId, t.courseId)],
+);
+
+export const lessonPredictions = pgTable(
+  "lesson_predictions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => topicLessons.id, { onDelete: "cascade" }),
+    ordinal: smallint("ordinal").notNull(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "restrict" }),
+    questionRevisionId: uuid("question_revision_id")
+      .notNull()
+      .references(() => questionRevisions.id, { onDelete: "restrict" }),
+    /** The passages that address this prediction. */
+    segmentIds: uuid("segment_ids").array().notNull(),
+    /** Null until the student has predicted, said they do not know, or skipped. */
+    answer: text("answer").$type<"predicted" | "unsure" | "skipped">(),
+    response: jsonb("response").$type<QuestionResponse>(),
+    /** When the answer to it was shown. */
+    resolvedAt: tz("resolved_at"),
+  },
+  (t) => [
+    unique("lesson_predictions_ordinal_uq").on(t.lessonId, t.ordinal),
+    index("lesson_predictions_question_idx").on(t.questionId),
+    check(
+      "lesson_predictions_answer_chk",
+      sql`${t.answer} is null or ${t.answer} in ('predicted', 'unsure', 'skipped')`,
+    ),
   ],
 );
 
