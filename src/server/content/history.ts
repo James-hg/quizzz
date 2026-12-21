@@ -4,6 +4,7 @@ import type { Database } from "@/server/db";
 import {
   attempts,
   contentChecks,
+  contentReports,
   contentReviewDecisions,
   guidedActivities,
   helpEvents,
@@ -51,7 +52,14 @@ export async function setsHaveAttempts(db: Database, setIds: string[]): Promise<
     .innerJoin(questions, eq(lessonPredictions.questionId, questions.id))
     .where(inArray(questions.questionSetId, setIds))
     .limit(1);
-  return Boolean(predicted);
+  if (predicted) return true;
+  const [reported] = await db
+    .select({ one: sql<number>`1` })
+    .from(contentReports)
+    .innerJoin(questions, eq(contentReports.questionId, questions.id))
+    .where(inArray(questions.questionSetId, setIds))
+    .limit(1);
+  return Boolean(reported);
 }
 
 /** True if this question was ever attempted or had help requested. */
@@ -79,7 +87,13 @@ export async function questionHasHistory(db: Database, questionId: string): Prom
     .from(lessonPredictions)
     .where(eq(lessonPredictions.questionId, questionId))
     .limit(1);
-  return Boolean(predicted);
+  if (predicted) return true;
+  const [reported] = await db
+    .select({ one: sql<number>`1` })
+    .from(contentReports)
+    .where(eq(contentReports.questionId, questionId))
+    .limit(1);
+  return Boolean(reported);
 }
 
 export const hasHistoryError = () =>

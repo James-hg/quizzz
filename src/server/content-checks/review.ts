@@ -8,6 +8,7 @@ import { getQuestion, setQuestionStatus, updateQuestion } from "@/server/content
 import type { Database } from "@/server/db";
 import { addRevision } from "@/server/db/repositories/questions";
 import {
+  contentReports,
   contentReviewDecisions,
   questionRevisions,
   questionRewrites,
@@ -18,6 +19,7 @@ import {
   sourceSegments,
 } from "@/server/db/schema";
 import { badRequest, conflict } from "@/server/http/errors";
+import { openReports } from "@/server/reports/service";
 import { locationOf } from "@/server/retrieval/segments";
 import { failedRequired, keyConflict, type CheckResult } from "./checks";
 import {
@@ -476,7 +478,7 @@ export async function getReviewQueue(db: Database, userId: string, courseId: str
       keyConflict: keyConflict(results),
     });
   }
-  return { questions: items, rewrites };
+  return { questions: items, rewrites, reports: await openReports(db, userId, courseId) };
 }
 
 /** How many things wait for review in a course, for a link badge. */
@@ -506,5 +508,17 @@ export async function countReviewQueue(db: Database, userId: string, courseId: s
         eq(questionSets.courseId, courseId),
       ),
     );
-  return generated + rewrites;
+  const [{ n: reports } = { n: 0 }] = await db
+    .select({ n: count() })
+    .from(contentReports)
+    .innerJoin(questions, eq(contentReports.questionId, questions.id))
+    .innerJoin(questionSets, eq(questions.questionSetId, questionSets.id))
+    .where(
+      and(
+        eq(contentReports.userId, userId),
+        eq(contentReports.status, "open"),
+        eq(questionSets.courseId, courseId),
+      ),
+    );
+  return generated + rewrites + reports;
 }

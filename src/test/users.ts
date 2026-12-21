@@ -5,6 +5,8 @@ import { purgeQuestionSets } from "@/server/content/history";
 import type { Database } from "@/server/db";
 import {
   attempts,
+  contentReports,
+  gradingOverrides,
   conceptEvidence,
   concepts,
   guidedActivities,
@@ -39,6 +41,8 @@ export async function signUpUser(db: Database): Promise<TestUser> {
 /** Test-only teardown: attempts are normally permanent, so remove them explicitly. */
 export async function deleteUsers(db: Database, userIds: string[]) {
   if (userIds.length === 0) return;
+  await db.delete(contentReports).where(inArray(contentReports.userId, userIds));
+  await db.delete(gradingOverrides).where(inArray(gradingOverrides.userId, userIds));
   // Predictions cascade from their lesson.
   await db.delete(topicLessons).where(inArray(topicLessons.userId, userIds));
   await db.delete(stepAttempts).where(inArray(stepAttempts.userId, userIds));
