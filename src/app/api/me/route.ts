@@ -1,11 +1,14 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { updateProfileSchema } from "@/lib/schemas";
+import { assertPassword, deleteAccount, limitPasswordTries } from "@/server/account/service";
 import { isAuthDisabled, LOCAL_EMAIL } from "@/server/auth/local-user";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { user } from "@/server/db/schema";
 import { badRequest, conflict, handleRoute } from "@/server/http/errors";
+import { readJson } from "@/server/http/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,4 +66,23 @@ export const PATCH = handleRoute(async (request: Request) => {
     }
     throw error;
   }
+});
+
+const deleteSchema = z.object({ password: z.string().min(1).max(200) });
+
+/**
+ * Deletes your account and everything in it, after the password is given again. Not possible while
+ * sign-in is turned off, when the account is the shared local one.
+ */
+export const DELETE = handleRoute(async (request: Request) => {
+  const current = await requireUser(request);
+  if (isAuthDisabled()) {
+    throw conflict("Sign-in is turned off, so there is no account to delete.", "auth_disabled");
+  }
+  const { password } = await readJson(request, deleteSchema);
+  const db = getDb();
+  limitPasswordTries(current.id);
+  await assertPassword(db, current.id, password);
+  await deleteAccount(db, current.id);
+  return new Response(null, { status: 204 });
 });
