@@ -572,3 +572,8 @@ before parents), is `src/server/account/tables.ts`; a test fails when a new tabl
 it. Deletion is one transaction. The stored files are listed in `pending_file_deletions` inside it
 and removed afterwards; if the server stops in between, it finishes at its next start. Copies that
 other people made of your shared sets are theirs and stay.
+
+## Accessibility preference
+
+`PATCH /api/me` also takes `reduceMotion` (boolean, default `false`): turns animations off for the
+account. The system's reduced-motion setting is followed either way.

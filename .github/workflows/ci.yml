@@ -50,3 +50,6 @@ jobs:
       - run: npm run check:bundle
         env:
           GEMINI_API_KEY: ci-leak-sentinel-0123456789
+      # Browser tests against the production build: accessibility, phone widths, keyboard use.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
