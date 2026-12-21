@@ -54,7 +54,46 @@ mode or the review scheduler. Java, C and C++ are not runnable yet (WP-D6 decide
 Packages from PyPI (`micropip`, numpy and so on) are **not** loaded: the lock file is served but the
 network is blocked. Exercises use the standard library only.
 
+## Java, C and C++: research (WP-D6)
+
+**Read on 2026-12-21. Nothing was downloaded or run**, so there are no startup times, compile times
+or correctness results yet. Nothing is enabled; write-code exercises in these languages stay out of
+sessions until the owner approves a language.
+
+What a candidate has to do here: run in a worker with no network beyond this site, be served from
+this site (the workers' CSP forbids other hosts), work without a paid service, and be legal to
+redistribute.
+
+### Candidates
+
+| Candidate | For | Licence | Size (uncompressed) | What the pages say |
+| --- | --- | --- | --- | --- |
+| [teavm-javac](https://github.com/konsoletyper/teavm-javac) | Java | Apache-2.0; includes OpenJDK parts under GPLv2 with the Classpath Exception | about 6.7 MB (compiler 4.1, two class libraries 2.6; from HTTP headers) | javac in WebAssembly, compiles and runs offline. No releases listed; the hosted files are dated 2025-06-15. Standard input for the program is not described, and TeaVM offers only part of the Java library. |
+| [CheerpJ](https://cheerpj.com/docs/licensing) | Java | Free "Community" licence for personal and educational use; business use needs a licence | not stated | A full JVM, but the free tier must load it from their CDN. Self-hosting is not part of that tier. |
+| [browsercc](https://github.com/BertalanD/browsercc) | C, C++ | MIT for the project; licences of the bundled LLVM and libraries not checked | about 95 MB (clang 43, lld 23, sysroot 29), plus 19 MB optional precompiled C++ header | Compiles and runs with standard input. No C++ exceptions or threads. A small project (10 commits). |
+| [@yowasp/clang](https://github.com/YoWASP/clang) | C, C++ | Apache-2.0 repository; npm says ISC | about 104 MB (npm) | The GitHub repository was archived on 2026-03-11, although npm shows a later change (2026-11-18). Check where it is maintained before relying on it. |
+| [JSCPP](https://github.com/felixhao28/JSCPP) | C++ subset | MIT | about 21 MB (npm) | An interpreter, not a compiler; classes are experimental and much of the library is missing. npm unchanged since 2022. |
+| [Wasmer SDK](https://github.com/wasmerio/wasmer-js) | C, C++ | not established | not stated | Alpha, and fetches packages from the Wasmer registry. |
+
+### Recommendation
+
+| Language | Recommendation | Why |
+| --- | --- | --- |
+| Java | **Measure teavm-javac first** | Small enough for a phone and can be self-hosted. Unknown: standard input, which library classes work, and what redistributing its GPL parts asks of us. |
+| C | **Measure browsercc** | A real compiler that can be self-hosted. About 95 MB before compression is a heavy first load. |
+| C++ | **Not now** | The same toolchain plus the large header, and no exceptions, which first-year courses may use. Revisit if C works well. |
+| Rejected | CheerpJ, JSCPP, Wasmer SDK | Cannot be self-hosted for free; teaches behaviour that differs from real C++; alpha and needs their registry. |
+
+### What measuring needs
+
+1. The owner's OK to download teavm-javac (about 6.7 MB from teavm.org) and browsercc (about
+   114 MB unpacked from npm).
+2. Ten exercises per language. The sample courses have no write-code exercises yet, so these have to
+   be written and checked against a real JDK and compiler.
+3. For each: download size over the network, time to ready, compile and run time on a laptop and a
+   phone, and results compared with the real toolchain (including compile errors, stdin, runtime
+   errors and the time limit).
+
 ## Not covered here
 
-- Java, C and C++ (WP-D6: research, then the owner decides per language).
 - Exercises that use the runner (WP-C7, write code): see `docs/api.md`. The runner version stored with an exercise is `runner-1+pyodide-<version>` (`RUNNER_VERSION` in `src/lib/runner/exercise.ts`).
