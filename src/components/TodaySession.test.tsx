@@ -142,12 +142,18 @@ describe("TodaySession", () => {
     expect(screen.getByText(/no help, and your results come at the end/)).toBeInTheDocument();
   });
 
-  it("keeps Learn visibly unavailable, with the reason", async () => {
+  it("offers Learn a topic for the course's topics, and the checks that are due", async () => {
+    const user = userEvent.setup();
+    plans.c1 = plan({
+      topics: [{ id: "t1", name: "Slicing" }],
+      checks: [{ conceptId: "t1", topic: "Slicing" }],
+    });
+    start = () => json({ session: { id: "s9" } });
     render(<TodaySession courses={courses} />);
     await screen.findByText("6 questions are due today.");
-    const learn = screen.getByRole("button", { name: "Learn a topic" });
-    expect(learn).toBeDisabled();
-    expect(learn).toHaveAccessibleDescription(/Not available yet/);
+    expect(screen.getByRole("button", { name: "Learn a topic" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Check Slicing" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sessions/s9"));
   });
 
   it("starts mixed practice, or says why the course cannot support it yet", async () => {

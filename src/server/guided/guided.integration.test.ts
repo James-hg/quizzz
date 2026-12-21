@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 process.env.AUTH_RATE_LIMIT_MAX = "1000";
@@ -20,8 +20,10 @@ import {
   attempts,
   conceptEvidence,
   guidedActivities,
+  helpEvents,
   reviewStates,
   stepAttempts,
+  studySessions,
 } from "@/server/db/schema";
 import { createSolution } from "@/server/solutions/service";
 import { call } from "@/test/api";
@@ -177,6 +179,28 @@ describe("a full fade sequence", () => {
     const res = await start(q[0]!);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ available: false });
+  });
+
+  it("counts an example opened before answering as help with that question", async () => {
+    await createSolution(db, alice.id, q[0]!, {
+      methodLabel: "Loop",
+      steps: STEPS.map((s) => ({ explanation: "", alternatives: [], sourceSegmentIds: [], ...s })),
+    });
+    // The quiz above is still live: q[2] is pending, q[0] and q[1] are too, so nothing fits.
+    const [quiz] = await db
+      .select()
+      .from(studySessions)
+      .where(and(eq(studySessions.userId, alice.id), eq(studySessions.state, "active")));
+    await db
+      .update(studySessions)
+      .set({ itemOrder: [q[2]!] })
+      .where(eq(studySessions.id, quiz!.id));
+
+    expect((await start(q[2]!)).status).toBe(201);
+    const events = await db.select().from(helpEvents).where(eq(helpEvents.sessionId, quiz!.id));
+    expect(events).toMatchObject([
+      { questionId: q[2], pass: 1, action: "similar_example", level: "partial_example" },
+    ]);
   });
 
   it("keeps a question that has been used as an example", async () => {
