@@ -71,3 +71,12 @@ export const contentJobs = pgTable(
     check("content_jobs_attempts_range", sql`${t.attempts} >= 0 and ${t.maxAttempts} >= 1`),
   ],
 );
+
+/**
+ * Stored files that belonged to a deleted account and still have to be removed. Written in the
+ * same transaction as the deletion, so an interrupted deletion is finished by the next one.
+ */
+export const pendingFileDeletions = pgTable("pending_file_deletions", {
+  storageKey: text("storage_key").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
