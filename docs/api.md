@@ -518,3 +518,25 @@ Owner only (`404` otherwise). A live practice exam turns lessons off (`403`).
   the check done.
 - Focused practice leaves out questions whose answer was shown in a lesson or example in the last
   24 hours, when the topic has others.
+
+## Progress
+
+`GET /api/courses/:id/progress` (owner only, `404` otherwise), shown at `/courses/:id/progress`.
+Counts for the course overall, by topic, by exercise type and by question set, computed from the
+attempts on every read.
+
+| State | Means |
+| --- | --- |
+| `not_practiced` | No answer that still counts |
+| `with_support` | Answered, but never solved alone on a first try |
+| `independent` | A first, scored, server-checked answer was right without help |
+| `delayed_recall` | And again on a later day, with nothing of that question seen earlier that day |
+
+- `newProblems`: questions solved on the very first try, on a later day than the group's first
+  practice.
+- Self-checked code passes are listed apart and never count as independent.
+- Only questions that can be practised now are counted (excluded, reported and unreviewed ones are
+  left out).
+- **Changed answers:** an attempt counts only while its revision's type and answer key match the
+  current one. Otherwise it is reported in `outdated`. No attempt is changed or removed.
+- There is no readiness score or grade prediction.
