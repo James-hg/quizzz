@@ -423,6 +423,9 @@ export function QuestionEditor({
                           Shuffle options
                         </button>
                       ) : null}
+                      <Link className="btn btn-small" href={`/questions/${q.id}/solutions`}>
+                        Worked solutions
+                      </Link>
                       <ConfirmButton
                         label="Delete"
                         disabled={busy}

@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   smallint,
   text,
@@ -191,6 +192,67 @@ export const helpEvents = pgTable(
       sql`${t.approvedHintId} is not null or ${t.contentText} is not null`,
     ),
   ],
+);
+
+/**
+ * A worked solution of one question revision: the steps of one method. A question may have
+ * several (other methods). Saving an edit adds a new version and supersedes the old one, so
+ * step answers already given keep pointing at the steps they were graded against.
+ */
+export const workedSolutions = pgTable(
+  "worked_solutions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Content, not history: it goes with its revision when a never-attempted question is deleted.
+    questionRevisionId: uuid("question_revision_id")
+      .notNull()
+      .references(() => questionRevisions.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    methodLabel: text("method_label").notNull(),
+    version: integer("version").notNull().default(1),
+    status: text("status")
+      .$type<"unreviewed" | "human_reviewed" | "superseded">()
+      .notNull()
+      .default("unreviewed"),
+    origin: text("origin").$type<"manual" | "ai_proposed" | "sample">().notNull().default("manual"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("worked_solutions_revision_idx").on(t.questionRevisionId),
+    index("worked_solutions_owner_idx").on(t.ownerId),
+    check(
+      "worked_solutions_status_chk",
+      sql`${t.status} in ('unreviewed', 'human_reviewed', 'superseded')`,
+    ),
+    check("worked_solutions_origin_chk", sql`${t.origin} in ('manual', 'ai_proposed', 'sample')`),
+  ],
+);
+
+export const solutionSteps = pgTable(
+  "solution_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    solutionId: uuid("solution_id")
+      .notNull()
+      .references(() => workedSolutions.id, { onDelete: "cascade" }),
+    ordinal: smallint("ordinal").notNull(),
+    /** What this step does, in words. Shown even when the step is blank. */
+    instruction: text("instruction").notNull(),
+    /** The code of the step, as shown in a worked example. */
+    code: text("code").notNull(),
+    explanation: text("explanation").notNull().default(""),
+    /** Other ways of writing the step that are just as right. */
+    alternatives: jsonb("alternatives").$type<string[]>().notNull().default([]),
+    /** Ordinals of the steps that must come before this one. */
+    dependsOn: jsonb("depends_on").$type<number[]>().notNull().default([]),
+    sourceSegmentIds: uuid("source_segment_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+  },
+  (t) => [unique("solution_steps_ordinal_uq").on(t.solutionId, t.ordinal)],
 );
 
 /** Where a student stands with one question in the review schedule. */
