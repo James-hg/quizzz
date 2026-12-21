@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 export const PASSWORD = "e2e horse battery";
 
@@ -11,45 +11,80 @@ export async function signUp(page: Page, name = "E2E") {
   return { email };
 }
 
+/** Any API call as the signed-in page user; fails the test unless it succeeds. */
+export async function api<T = Record<string, unknown>>(
+  page: Page,
+  method: "GET" | "PATCH" | "PUT" | "DELETE",
+  url: string,
+  data?: unknown,
+) {
+  const origin = new URL(baseURL()).origin;
+  const response = await page.request.fetch(url, { method, data, headers: { origin } });
+  expect(response.ok(), `${method} ${url}: ${response.status()} ${await response.text()}`).toBe(
+    true,
+  );
+  return (await response.json()) as T;
+}
+
 export async function post<T = Record<string, unknown>>(page: Page, url: string, data: unknown) {
-  const origin = new URL(test_baseURL()).origin;
+  const origin = new URL(baseURL()).origin;
   const response = await page.request.post(url, { data, headers: { origin } });
   expect(response.ok(), `${url}: ${response.status()} ${await response.text()}`).toBe(true);
   return (await response.json()) as T;
 }
 
-const test_baseURL = () => `http://localhost:${process.env.E2E_PORT ?? 3100}`;
+export const baseURL = () => test.info().project.use.baseURL!;
 
-/** A course with one set of the student's own questions, ready to practise. */
-export async function seedSet(page: Page) {
+export async function createCourse(page: Page, title = "Intro to programming") {
   const { course } = await post<{ course: { id: string } }>(page, "/api/courses", {
-    title: "Intro to programming",
+    title,
     subject: "CS",
     language: "python",
   });
+  return course.id;
+}
+
+export async function createSet(page: Page, courseId: string, questions: unknown[]) {
   const { questionSet } = await post<{ questionSet: { id: string } }>(
     page,
-    `/api/courses/${course.id}/question-sets`,
+    `/api/courses/${courseId}/question-sets`,
     { title: "Lists and loops" },
   );
-  const url = `/api/question-sets/${questionSet.id}/questions`;
-  await post(page, url, {
-    type: "mcq_single",
-    prompt: "What does this print?",
-    codeSnippet: "items = [1, 2, 3]\nfor item in items:\n    print(item * 10, end=' ')",
-    options: [
-      { id: "a", text: "10 20 30" },
-      { id: "b", text: "1 2 3" },
-    ],
-    correctOptionIds: ["a"],
-  });
-  await post(page, url, {
-    type: "short_answer",
-    prompt: "Which function returns the length of a list?",
-    accepted: ["len"],
-    caseSensitive: false,
-  });
-  return { courseId: course.id, setId: questionSet.id };
+  const ids: string[] = [];
+  for (const question of questions) {
+    const made = await post<{ question: { id: string } }>(
+      page,
+      `/api/question-sets/${questionSet.id}/questions`,
+      question,
+    );
+    ids.push(made.question.id);
+  }
+  return { setId: questionSet.id, ids };
+}
+
+export const choiceQuestion = {
+  type: "mcq_single",
+  prompt: "What does this print?",
+  codeSnippet: "items = [1, 2, 3]\nfor item in items:\n    print(item * 10, end=' ')",
+  options: [
+    { id: "a", text: "10 20 30" },
+    { id: "b", text: "1 2 3" },
+  ],
+  correctOptionIds: ["a"],
+};
+
+export const shortQuestion = {
+  type: "short_answer",
+  prompt: "Which function returns the length of a list?",
+  accepted: ["len"],
+  caseSensitive: false,
+};
+
+/** A course with one set of the student's own questions, ready to practise. */
+export async function seedSet(page: Page) {
+  const courseId = await createCourse(page);
+  const { setId, ids } = await createSet(page, courseId, [choiceQuestion, shortQuestion]);
+  return { courseId, setId, ids };
 }
 
 /** Fails on any violation axe rates serious or critical, naming the elements. */
