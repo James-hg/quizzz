@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import type { TodayPlan } from "@/lib/client/types";
+import { LearnTopic } from "./learn/LearnTopic";
 import { Alert } from "./ui/Alert";
 
 type Course = { id: string; title: string };
-type Mode = "review" | "exam" | "mixed";
+type Mode = "review" | "exam" | "mixed" | "learn";
 
 const LIMITED: Record<string, string> = {
   budget: "More is due than fits, so the rest waits for another day.",
@@ -60,7 +61,7 @@ export function TodaySession({ courses }: { courses: Course[] }) {
     setAttempt((n) => n + 1);
   }
 
-  async function start(mode: Mode) {
+  async function start(mode: Mode, topicId?: string) {
     if (!plan || budget === null) return;
     setStarting(mode);
     setError(null);
@@ -69,7 +70,7 @@ export function TodaySession({ courses }: { courses: Course[] }) {
       const res = await apiFetch<{
         session?: { id: string };
         details?: { reasons: string[] };
-      }>("/api/sessions", { body: { courseId, mode, timeBudgetMinutes: budget } });
+      }>("/api/sessions", { body: { courseId, mode, topicId, timeBudgetMinutes: budget } });
       if (!res.session) {
         setMixedReasons(res.details?.reasons ?? []);
         setStarting(null);
@@ -203,6 +204,26 @@ export function TodaySession({ courses }: { courses: Course[] }) {
             </>
           )}
 
+          {plan.checks?.length ? (
+            <div className="stack-sm">
+              <p className="small">Time to check what you learned:</p>
+              <ul className="list">
+                {plan.checks.map((c) => (
+                  <li key={c.conceptId} className="row">
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={starting !== null || budget === null}
+                      onClick={() => void start("learn", c.conceptId)}
+                    >
+                      Check {c.topic}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           <div className="row">
             {live ? (
               <Link className="btn btn-primary" href={`/sessions/${live}`}>
@@ -236,18 +257,12 @@ export function TodaySession({ courses }: { courses: Course[] }) {
                   Practice under exam conditions: no help, and your results come at the end.
                 </span>
               </li>
-              <li className="row">
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled
-                  aria-describedby="learn-why"
-                >
-                  Learn a topic
-                </button>
-                <span id="learn-why" className="small muted">
-                  Not available yet. Guided topic learning is planned for a later phase.
-                </span>
+              <li>
+                <LearnTopic
+                  key={plan.course.id}
+                  courseId={plan.course.id}
+                  topics={plan.topics ?? []}
+                />
               </li>
               <li className="row">
                 <button

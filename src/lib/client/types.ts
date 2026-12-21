@@ -351,6 +351,10 @@ export type TodayPlan = {
   deferredDueCount: number;
   limitedBy: "budget" | "content" | null;
   liveSessionId?: string;
+  /** Approved topics of the course, for "Learn a topic". */
+  topics?: { id: string; name: string }[];
+  /** Topics a finished lesson asked to check again. */
+  checks?: { conceptId: string; topic: string }[];
 };
 
 /** `GET /api/sessions/:id/results`: the finished-session report, from the server's own records. */

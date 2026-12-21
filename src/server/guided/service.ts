@@ -8,6 +8,7 @@ import {
   conceptEvidence,
   concepts,
   guidedActivities,
+  helpEvents,
   questionConcepts,
   questionRevisions,
   questionSets,
@@ -20,6 +21,7 @@ import {
 } from "@/server/db/schema";
 import { gradeStep, matchCompleted, type Path } from "@/server/grading/steps";
 import { conflict, forbidden, notFound } from "@/server/http/errors";
+import { recentlyShown } from "@/server/lessons/service";
 import { usableSolutions } from "@/server/solutions/service";
 import { nextLevel, startLevel } from "./policy";
 
@@ -107,6 +109,47 @@ async function pendingQuestions(db: Database, userId: string, courseId: string) 
     for (const id of session.retryOrder) if (!done.has(`${id}:2`)) pending.add(id);
   }
   return pending;
+}
+
+/**
+ * Looking at a similar example while the question is still unanswered is help with it, so the
+ * answer that follows must not count as independent.
+ */
+async function recordAsHelp(db: Database, userId: string, courseId: string, questionId: string) {
+  const live = await db
+    .select()
+    .from(studySessions)
+    .where(
+      and(
+        eq(studySessions.userId, userId),
+        eq(studySessions.courseId, courseId),
+        inArray(studySessions.state, ["active", "paused"]),
+      ),
+    );
+  for (const session of live) {
+    const revisionId = session.revisionIds[questionId];
+    if (!revisionId) continue;
+    const answered = await db
+      .select({ pass: attempts.pass })
+      .from(attempts)
+      .where(and(eq(attempts.sessionId, session.id), eq(attempts.questionId, questionId)));
+    const passes = [
+      ...(session.itemOrder.includes(questionId) ? [1] : []),
+      ...(session.retryOrder.includes(questionId) ? [2] : []),
+    ];
+    const open = passes.find((p) => !answered.some((a) => a.pass === p));
+    if (!open) continue;
+    await db.insert(helpEvents).values({
+      userId,
+      sessionId: session.id,
+      questionId,
+      questionRevisionId: revisionId,
+      pass: open,
+      action: "similar_example",
+      level: "partial_example",
+      contentText: "Opened a worked example of a similar question.",
+    });
+  }
 }
 
 async function courseOf(db: Database, questionId: string) {
@@ -200,6 +243,7 @@ export async function startGuided(
         (a.id < b.id ? -1 : 1),
     )[0];
   if (!example) return { available: false, reason: NO_EXAMPLE };
+  await recordAsHelp(db, userId, courseId, questionId);
 
   const [running] = await db
     .select()
@@ -266,7 +310,9 @@ async function viewOf(db: Database, activity: ActivityRow) {
       toPath({ id: solution.id, steps }),
       activity.completed.map((c) => c.code),
     ) ?? [];
-  const by = new Map(done.map((stepIndex, i) => [stepIndex, activity.completed[i]!.by]));
+  const by = new Map<number, CompletedStep["by"]>(
+    done.map((stepIndex, i) => [stepIndex, activity.completed[i]!.by]),
+  );
   return {
     id: activity.id,
     questionId: activity.questionId,
@@ -284,7 +330,7 @@ async function viewOf(db: Database, activity: ActivityRow) {
       activity.completed.every((c) => c.by === "shown"),
     remaining: steps.length - done.length,
     steps: steps.map((s, i) => {
-      const state = by.get(i) ?? "blank";
+      const state: CompletedStep["by"] | "blank" = by.get(i) ?? "blank";
       return {
         instruction: s.instruction,
         state,
@@ -451,12 +497,15 @@ export async function followUpQuestion(db: Database, userId: string, activityId:
   const pending = await pendingQuestions(db, userId, activity.courseId);
   const example = pool.find((q) => q.id === activity.questionId);
   if (!example) return null;
+  // "On your own" means a question whose answer was not just shown.
+  const shown = await recentlyShown(db, userId, new Date(Date.now() - 86_400_000));
   const candidates = pool.filter(
     (q) =>
       related(q, example) &&
       q.id !== activity.questionId &&
       q.id !== activity.sourceQuestionId &&
       !pending.has(q.id) &&
+      !shown.has(q.id) &&
       q.type !== "write_code",
   );
   if (candidates.length === 0) return null;
