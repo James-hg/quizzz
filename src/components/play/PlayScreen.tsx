@@ -4,6 +4,7 @@ import { responseKindOf } from "@/lib/exercise-types";
 import { CodeBlock } from "../code/CodeBlock";
 import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import type {
@@ -13,6 +14,7 @@ import type {
   CorrectAnswer,
   PlaySession,
   SessionSummary,
+  TopicOption,
 } from "@/lib/client/types";
 import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
@@ -52,6 +54,79 @@ const MODE_LABEL: Record<string, string> = {
   end: "Results at the end",
   requeue: "Wrong answers retried once",
 };
+
+const MODE_TITLE: Record<string, string> = {
+  exam: "Exam practice",
+  mixed: "Mixed practice",
+  learn: "Focused practice",
+};
+
+/** Mixed practice, after answering: which method it was and what tells the two apart. */
+function ContrastNote({ contrast }: { contrast: NonNullable<AnswerResult["contrast"]> }) {
+  const name = (id: string | null) =>
+    contrast.topics.find((t) => t.conceptId === id)?.name ?? "another topic";
+  return (
+    <div className="hint stack-sm">
+      <p>
+        {contrast.methodCorrect === null
+          ? `This one was about ${name(contrast.conceptId)}.`
+          : contrast.methodCorrect
+            ? `✓ You picked the right approach: ${name(contrast.conceptId)}.`
+            : `✗ You picked ${name(contrast.chosenConceptId)}. This one was about ${name(contrast.conceptId)}.`}
+      </p>
+      <p className="small">
+        <strong>How to tell them apart:</strong> {contrast.clue}
+      </p>
+    </div>
+  );
+}
+
+/** Leaves a mixed session for practice on a single topic. Answers already given are kept. */
+function SwitchToFocused({
+  topics,
+  disabled,
+  onPick,
+}: {
+  topics: TopicOption[];
+  disabled: boolean;
+  onPick: (topicId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="stack-sm">
+      <div>
+        <button
+          type="button"
+          className="btn btn-quiet btn-small"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          Switch to focused practice
+        </button>
+      </div>
+      {open ? (
+        <div className="stack-sm">
+          <p className="small muted">
+            Too much at once? This ends the mixed session and practises one topic on its own.
+          </p>
+          <div className="row">
+            {topics.map((t) => (
+              <button
+                key={t.conceptId}
+                type="button"
+                className="btn btn-small"
+                disabled={disabled}
+                onClick={() => onPick(t.conceptId)}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Outcome({ result }: { result: AnswerResult }) {
   const text =
@@ -158,6 +233,7 @@ function FeedbackBody({
       <p>
         <Outcome result={result} />
       </p>
+      {result.contrast ? <ContrastNote contrast={result.contrast} /> : null}
       {result.checkedBy === "self" ? (
         <p className="small muted">
           Checked by running your code in this browser. This is practice and is not scored.
@@ -185,6 +261,7 @@ function FeedbackBody({
 }
 
 export function PlayScreen({ initial, setTitle }: Props) {
+  const router = useRouter();
   const [state, dispatch] = useReducer(playReducer, initial, initialState);
   const { session, phase } = state;
   const question = session.current;
@@ -230,6 +307,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
           response,
           idempotencyKey: key,
           pass: question.pass ?? 1,
+          ...(state.method ? { methodChoice: state.method } : {}),
         },
       });
       dispatch({ type: "submit_ok", result, progress, requeued });
@@ -281,15 +359,36 @@ export function PlayScreen({ initial, setTitle }: Props) {
     }
   }
 
+  async function switchToFocused(topicId: string) {
+    dispatch({ type: "busy" });
+    try {
+      await apiFetch(`/api/sessions/${session.id}/complete`, { method: "POST" });
+      const { session: next } = await apiFetch<{ session: { id: string } }>("/api/sessions", {
+        body: {
+          courseId: session.courseId,
+          mode: "learn",
+          topicId,
+          timeBudgetMinutes: session.timeBudgetMinutes ?? 10,
+        },
+      });
+      router.push(`/sessions/${next.id}`);
+    } catch (e) {
+      dispatch({ type: "fail", error: errorMessage(e) });
+    }
+  }
+
   const { total, answered, removed } = session.progress;
   const percent = total - removed > 0 ? Math.round((answered / (total - removed)) * 100) : 0;
   const running = session.state === "active";
   const response = currentResponse(state);
+  const needsMethod = Boolean(question?.methodChoice) && !state.method;
 
   if (state.summary) {
     return (
       <div className="stack page-narrow">
-        <h1>{session.mode === "exam" ? "Exam practice complete" : "Session complete"}</h1>
+        <h1>
+          {MODE_TITLE[session.mode] ? `${MODE_TITLE[session.mode]} complete` : "Session complete"}
+        </h1>
         <SessionResults
           sessionId={session.id}
           questionSetId={session.questionSetId}
@@ -326,7 +425,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
               {setTitle}
             </Link>
           </p>
-          <h1>{session.mode === "exam" ? "Exam practice" : "Practice"}</h1>
+          <h1>{MODE_TITLE[session.mode] ?? "Practice"}</h1>
           {session.timeBudgetMinutes ? (
             <span className="badge">{session.timeBudgetMinutes} minute plan</span>
           ) : null}
@@ -377,6 +476,14 @@ export function PlayScreen({ initial, setTitle }: Props) {
           ? ` (includes ${session.progress.retries} ${session.progress.retries === 1 ? "retry" : "retries"})`
           : ""}
       </p>
+
+      {session.mode === "mixed" && session.focusTopics?.length ? (
+        <SwitchToFocused
+          topics={session.focusTopics}
+          disabled={state.busy || phase === "submitting"}
+          onPick={(id) => void switchToFocused(id)}
+        />
+      ) : null}
 
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
       {removed > 0 ? (
@@ -441,6 +548,23 @@ export function PlayScreen({ initial, setTitle }: Props) {
                   numberedBlanks={blanksQuestion}
                   firstBlank={countBlankMarkers(question.prompt) + 1}
                 />
+              ) : null}
+
+              {question.methodChoice ? (
+                <fieldset className="stack-sm">
+                  <legend className="small">First: which approach does this question need?</legend>
+                  {question.methodChoice.options.map((t) => (
+                    <label key={t.conceptId} className="option">
+                      <input
+                        type="radio"
+                        name={`method-${question.questionId}`}
+                        checked={state.method === t.conceptId}
+                        onChange={() => dispatch({ type: "method", conceptId: t.conceptId })}
+                      />
+                      <span>{t.name}</span>
+                    </label>
+                  ))}
+                </fieldset>
               ) : null}
 
               {responseKindOf(question.type) === "options" ? (
@@ -574,7 +698,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={!response || phase === "submitting"}
+                  disabled={!response || needsMethod || phase === "submitting"}
                 >
                   {phase === "submitting" ? "Checking…" : "Submit answer"}
                 </button>

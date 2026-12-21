@@ -412,6 +412,14 @@ selection) until the owner accepts them. The owner can edit a suggestion first.
 | `GET` / `PUT /api/questions/:id/concepts` | Read the tags (suggestions included), or replace them with `{ concepts: [{ conceptId, role }] }`. Saved tags are accepted |
 | `POST /api/ai/suggest-concepts` | `{ courseId }` (needs AI on and consent). `202 { job }` for a `suggest_concepts` job (one model call, up to 40 question prompts sent as delimited data). `409 not_enough_questions` below three questions |
 
+**Sessions.** `POST /api/sessions` also takes `{ courseId, mode: "mixed", timeBudgetMinutes }` and
+`{ courseId, mode: "learn", topicId, timeBudgetMinutes }` (see [planner.md](planner.md)). Mixed
+practice that lacks variety answers `200 { limitation: "not_enough_variety", details: { contrasts,
+reasons } }`. When a question has `current.methodChoice`, the answer must include
+`methodChoice` (one of those topic ids); otherwise it must not (`400 invalid_response`). Results
+of answered mixed questions carry `contrast` (topics, clue, which one it was, the pick), and the
+session results carry `method: { asked, correct }`.
+
 **Topic evidence.** `concept_evidence` is filled in the same transaction as the answer, for the
 topics (accepted topic, accepted tag) of the question. Only a first-try (`pass 1`), `scored`,
 server-checked, `correct` answer counts: `independent_correct` when no help was used,

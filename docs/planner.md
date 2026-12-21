@@ -37,6 +37,34 @@ and must be called by the help route. Finishing early reveals results, like any 
 Exams do not change the review schedule differently from other sessions: the scheduler only
 reacts to scored first tries.
 
+## Mixed practice
+
+`mode: mixed` (`src/server/planner/mixed.ts`, also pure) interleaves topics students confuse. It
+uses only **accepted** contrasts, topics and question tags.
+
+- A contrast is usable when the student has answered at least one question on **both** topics
+  (initial exposure), and each side has at least 2 playable questions not tagged with the other.
+- Questions come in pairs, one from each side, in an A B B A pattern, so neighbours contrast and
+  the next side cannot be read off the last one. No topic is asked more than twice in a row.
+- Within a side: due first, then never answered, then seen with misses first. After every 4 pair
+  questions one due review from outside the pairs may follow.
+- Every 3rd pair question asks for the method first: the student picks one of the two topic
+  names. Topic names appear nowhere else before answering.
+- With no usable contrast the answer is `{ limitation: "not_enough_variety", details }` and no
+  session is created. Nothing is made up to fill it.
+
+**Grading.** The pick and the answer are recorded apart: `attempts.chosen_concept_id` and
+`attempts.error_kind` (`method_selection`, `execution`, `none`), while `grading_outcome` is
+always the answer itself. The review schedule and topic evidence look only at the answer: the
+pick is not a recall attempt. After answering, the feedback names the topic and shows the
+contrast's distinguishing clue.
+
+## Focused practice
+
+`mode: learn` with a `topicId` asks only that accepted topic's questions, ordered like a review.
+A mixed session offers it ("Switch to focused practice"). One focused session is live per
+course: starting another topic ends the previous one, keeping its answers.
+
 ## Time budget
 
 Only active time counts (paused time does not). The answer in progress is always kept. The
