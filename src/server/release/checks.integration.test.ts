@@ -8,6 +8,8 @@ import { questions } from "@/server/db/schema";
 import { deleteUsers, signUpUser } from "@/test/users";
 import { uncheckedWriteCode } from "./checks";
 
+process.env.AUTH_RATE_LIMIT_MAX = "1000";
+
 const { db, client } = createDb(process.env.TEST_DATABASE_URL!);
 let userId: string;
 let setId: string;
@@ -18,7 +20,7 @@ beforeAll(async () => {
   setId = (await createQuestionSet(db, userId, course.id, "S")).id;
 });
 afterAll(async () => {
-  await deleteUsers(db, [userId]);
+  if (userId) await deleteUsers(db, [userId]);
   await client.end();
 });
 
