@@ -103,7 +103,7 @@ export function GuidedExample({
             <strong>{step.instruction}</strong>
             {step.state !== "blank" ? (
               <>
-                <span className="small muted">{SOURCE[step.state]}</span>
+                <div className="small muted">{SOURCE[step.state]}</div>
                 <CodeBlock code={step.code ?? ""} language={language} />
                 {step.explanation ? <p className="small">{step.explanation}</p> : null}
               </>
