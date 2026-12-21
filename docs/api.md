@@ -496,3 +496,25 @@ A template says which values of a question may change and how the answer is comp
 - A question with a template refuses the AI "vary numbers" rewrite (`409 use_template`).
 - **Limit:** templates cover what these expressions can compute. A question whose answer needs a
   program run has to be written by hand.
+
+## Learn a topic
+
+Predictions first, then the material, then each prediction is resolved. Predictions are ungraded:
+they are stored apart from attempts and never change review dates, topic evidence or results.
+Owner only (`404` otherwise). A live practice exam turns lessons off (`403`).
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/lessons` | `{ conceptId }`. `201` new, `200` resumed, or `200 { available: false, reason }` |
+| `GET /api/lessons/:id` | `phase`: `predicting` (questions only), `learning` (material shown), `completed` |
+| `PUT /api/lessons/:id/predictions/:predictionId` | `{ answer: "predicted", response }`, `{ answer: "unsure" }` or `{ answer: "skipped" }`. Once only |
+| `POST /api/lessons/:id/predictions/:predictionId/resolve` | Shows that answer, the explanation and whether the prediction matched; only after all are made |
+| `POST /api/lessons/:id/complete` | Needs every prediction that was not skipped to be resolved. Schedules the later check (2 days) |
+
+- **Questions:** 2 or 3 playable questions of the topic (choice, short answer, output, blanks)
+  that have a **linked passage**, which is the material shown. With fewer than 2 the lesson is
+  unavailable. Questions waiting in a live session are never used.
+- **Later check:** due topics show on the home page. Starting focused practice on the topic marks
+  the check done.
+- Focused practice leaves out questions whose answer was shown in a lesson or example in the last
+  24 hours, when the topic has others.
