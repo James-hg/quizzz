@@ -93,7 +93,7 @@ test("a whole practice run with only the keyboard, on a phone screen", async ({ 
 
   await tabTo(page, "Finish session");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Your answers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your answers", exact: true })).toBeVisible();
   await expectNoSeriousViolations(page, "results");
   await expectNoSidewaysScroll(page, "results");
 });

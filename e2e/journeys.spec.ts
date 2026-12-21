@@ -152,7 +152,7 @@ test("a wrong answer comes back once, and results keep the two tries apart", asy
   await page.getByRole("button", { name: "Submit answer" }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Finish session" }).click();
-  await expect(page.getByRole("heading", { name: "Your answers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your answers", exact: true })).toBeVisible();
   await expect(page.getByText(/retry|second try/i).first()).toBeVisible();
 });
 
