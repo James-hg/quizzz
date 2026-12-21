@@ -92,7 +92,12 @@ async function replay(
   return {
     replayed: true,
     sessionEnded: isEnded(session.state),
-    result: resultOf(attempt, parseRevisionJson(revision!), disclosure),
+    result: resultOf(
+      attempt,
+      parseRevisionJson(revision!),
+      disclosure,
+      session.itemMeta[attempt.questionId],
+    ),
     requeued: attempt.pass === 1 && session.retryOrder.includes(attempt.questionId),
     progress: await progressOf(db, attempt.sessionId, sessionSlots(session).length),
   };
@@ -170,6 +175,17 @@ export async function submitAnswer(
       const revision = parseRevisionJson(row);
 
       validateResponseShape(revision, input.response);
+      const meta = session.itemMeta[input.questionId];
+      const asking = Boolean(meta?.askMethod) && pass === 1;
+      if (asking && !input.methodChoice) {
+        throw invalid("Pick which approach applies before you answer.");
+      }
+      if (
+        input.methodChoice &&
+        !(asking && meta!.topics.some((t) => t.conceptId === input.methodChoice))
+      ) {
+        throw invalid("That choice is not one of the options for this question.");
+      }
       const selfChecked = responseKindOf(revision.type) === "code_run";
       const outcome = gradeResponse(revision, input.response);
 
@@ -195,6 +211,15 @@ export async function submitAnswer(
         checkedBy: selfChecked ? "self" : "server",
         pass,
         assistanceLevel: help.strongest,
+        // Picking the method and carrying it out are recorded apart: `gradingOutcome` is always
+        // the answer itself, which is also all the review schedule looks at.
+        chosenConceptId: input.methodChoice ?? null,
+        errorKind:
+          asking && input.methodChoice !== meta!.conceptId
+            ? "method_selection"
+            : outcome === "incorrect"
+              ? "execution"
+              : "none",
         idempotencyKey: input.idempotencyKey,
         startedAt: now,
         submittedAt: now,
@@ -266,6 +291,7 @@ export async function submitAnswer(
             outcome,
             retryAnswered: pass === 2 || selfChecked,
           }),
+          meta,
         ),
         requeued: retryOrder.length > session.retryOrder.length,
         progress: { answered: answered.size, total: slots.length },

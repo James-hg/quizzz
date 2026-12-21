@@ -20,14 +20,18 @@ export const dynamic = "force-dynamic";
 
 /**
  * Starts or resumes a session. A question-set body is the original practice quiz. A course body
- * (`mode: review | exam` with a time budget) plans a short session across the whole course.
- * Resuming returns 200; a new session returns 201.
+ * (`mode: review | exam | mixed | learn` with a time budget) plans a short session across the
+ * course; `learn` needs a `topicId`. Resuming returns 200; a new session returns 201. Mixed
+ * practice that lacks variety returns 200 with `{ limitation, details }` and no session.
  */
 export const POST = handleRoute(async (request: Request) => {
   const user = await requireUser(request);
   const input = await readJson(request, createSessionSchema);
   if ("courseId" in input) {
-    const { created, session, plan } = await startOrResumeCourseSession(getDb(), user.id, input);
+    const result = await startOrResumeCourseSession(getDb(), user.id, input);
+    // Mixed practice without enough variety: say why, and create nothing.
+    if ("limitation" in result) return NextResponse.json(result);
+    const { created, session, plan } = result;
     return NextResponse.json(
       { session, ...(plan ? { plan: planSummary(plan) } : {}) },
       { status: created ? 201 : 200 },

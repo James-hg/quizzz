@@ -12,12 +12,13 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { QuestionResponse } from "@/lib/schemas";
+import type { QuestionResponse, SessionItemMeta } from "@/lib/schemas";
 import { user } from "./auth";
 import { courses } from "./courses";
 import {
   activityRole,
   attemptChecker,
+  errorKind,
   assistanceLevel,
   gradingOutcome,
   revealMode,
@@ -59,6 +60,12 @@ export const studySessions = pgTable(
       .notNull()
       .default("v1")
       .references(() => schedulerPolicies.version, { onDelete: "restrict" }),
+    // Mixed practice: per question, the contrast it belongs to and whether the method is asked
+    // first. Fixed at creation, so later edits to topics cannot change a running session.
+    itemMeta: jsonb("item_meta").$type<SessionItemMeta>().notNull().default({}),
+    // Focused practice ("learn" mode): the one topic the session is about. No foreign key, so
+    // deleting a topic never rewrites session history.
+    focusConceptId: uuid("focus_concept_id"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
@@ -103,6 +110,10 @@ export const attempts = pgTable(
     // The strongest help used before this answer, set when it is stored. Attempts are never
     // updated, so it cannot change later. "none" means answered without help.
     assistanceLevel: assistanceLevel("assistance_level").notNull().default("none"),
+    // Mixed practice: the topic the student picked before solving, when the session asked, and
+    // which part went wrong. Null on attempts stored before this was recorded.
+    chosenConceptId: uuid("chosen_concept_id"),
+    errorKind: errorKind("error_kind"),
     // 1 for the first answer to a question in a session, 2 for its single retry.
     pass: smallint("pass").notNull().default(1),
     idempotencyKey: text("idempotency_key").notNull(),

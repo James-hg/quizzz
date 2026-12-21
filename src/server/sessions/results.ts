@@ -118,6 +118,8 @@ export async function getSessionResults(
       role: attempts.activityRole,
       assistance: attempts.assistanceLevel,
       checker: attempts.checkedBy,
+      chosenConceptId: attempts.chosenConceptId,
+      errorKind: attempts.errorKind,
       // Where the question came from is read from the revision the student actually answered.
       origin: questionRevisions.origin,
       questionSetId: questionSets.id,
@@ -130,6 +132,7 @@ export async function getSessionResults(
     .where(eq(attempts.sessionId, sessionId));
 
   const { first, retry } = tallyAttempts(rows);
+  const picks = rows.filter((r) => r.chosenConceptId !== null);
 
   const questionIds = new Set(rows.map((r) => r.questionId));
   const originOf = new Map(rows.map((r) => [r.questionId, r.origin]));
@@ -222,6 +225,13 @@ export async function getSessionResults(
       incorrect: retry.incorrect,
       uncertain: retry.uncertain,
     },
+    // Mixed practice: how often the method was picked correctly, apart from the answers.
+    method: picks.length
+      ? {
+          asked: picks.length,
+          correct: picks.filter((r) => r.errorKind !== "method_selection").length,
+        }
+      : null,
     originalQuestions: questionIds.size - generated.length,
     generatedQuestions: generated.length,
     questionSetsNeedingPractice: [...needs.values()].sort(

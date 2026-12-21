@@ -53,6 +53,8 @@ export type Candidate = {
   scoredAttempts: number;
   /** The latest scored first try was wrong. */
   lastFirstTryMissed: boolean;
+  /** Accepted topics tagged on the question. Only mixed and focused practice read it. */
+  topicIds?: string[];
 };
 
 export type PlanInput = {
@@ -112,18 +114,18 @@ export function capacityFor(
   return Math.max(1, Math.floor((budgetMinutes * 60) / seconds));
 }
 
-const bySet = (a: Candidate, b: Candidate) =>
+export const bySet = (a: Candidate, b: Candidate) =>
   compare(a.questionSetTitle, b.questionSetTitle) ||
   compare(a.questionSetId, b.questionSetId) ||
   a.position - b.position ||
   compare(a.questionId, b.questionId);
 
-const dueOrder = (a: Candidate, b: Candidate) =>
+export const dueOrder = (a: Candidate, b: Candidate) =>
   Number(b.due!.relearning) - Number(a.due!.relearning) ||
   b.due!.daysOverdue - a.due!.daysOverdue ||
   compare(a.questionId, b.questionId);
 
-const seenOrder = (a: Candidate, b: Candidate) =>
+export const seenOrder = (a: Candidate, b: Candidate) =>
   Number(b.lastFirstTryMissed) - Number(a.lastFirstTryMissed) ||
   a.scoredAttempts - b.scoredAttempts ||
   compare(a.questionId, b.questionId);

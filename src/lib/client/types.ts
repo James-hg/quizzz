@@ -128,6 +128,8 @@ export type OwnerQuestionView = {
 
 export type PlayOption = { id: string; text: string };
 
+export type TopicOption = { conceptId: string; name: string };
+
 export type PlayQuestion = {
   questionId: string;
   revisionNumber: number;
@@ -137,6 +139,8 @@ export type PlayQuestion = {
   /** The picture this question shows, if any. Only the owner of the question can load it. */
   image?: { id: string; url: string; alt: string } | null;
   options: PlayOption[];
+  /** Mixed practice, when asked: pick which of these applies before answering. */
+  methodChoice?: { options: TopicOption[] };
   /** Only for fill-in questions: how many answers to collect. */
   blankCount?: number;
   /** Only for Parsons problems: the lines, shuffled, and whether indentation counts. */
@@ -188,6 +192,14 @@ export type AnswerResult = {
   disclosure: Disclosure;
   response: PlayResponse;
   submittedAt: string;
+  /** Mixed practice: which of two confusable topics this was, and how to tell them apart. */
+  contrast?: {
+    topics: TopicOption[];
+    clue: string;
+    conceptId: string;
+    chosenConceptId: string | null;
+    methodCorrect: boolean | null;
+  };
   /** "self": the student's own browser ran the code (practice only, never scored). */
   checkedBy?: "server" | "self";
   /** Present for `verdict` and `full`. */
@@ -219,6 +231,8 @@ export type PlaySession = {
   language: string | null;
   mode: string;
   revealMode: RevealMode;
+  /** Mixed practice: topics the student can switch to focused practice on. */
+  focusTopics?: TopicOption[];
   /** Set for planned review and exam sessions: new questions stop once it is used up. */
   timeBudgetMinutes: number | null;
   state: "active" | "paused" | "completed" | "abandoned";
@@ -362,6 +376,8 @@ export type SessionResults = {
     unanswered: number;
   };
   retry: { total: number; answered: number; correct: number; incorrect: number; uncertain: number };
+  /** Mixed practice: picks of the method, apart from the answers. */
+  method?: { asked: number; correct: number } | null;
   originalQuestions: number;
   generatedQuestions: number;
   questionSetsNeedingPractice: {

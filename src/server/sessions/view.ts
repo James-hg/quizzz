@@ -1,6 +1,7 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { playExtras } from "@/lib/exercise-types";
+import type { SessionItemMeta } from "@/lib/schemas";
 import type { QuestionImageView } from "@/lib/images";
 import { loadImagesForRevisions } from "@/server/images/service";
 import { revealAnswer } from "@/server/grading";
@@ -32,6 +33,8 @@ export function resultOf(
   attempt: AttemptRow,
   revision: RevisionRow,
   disclosure: Disclosure = "full",
+  /** Mixed practice only: the contrast this question belongs to. */
+  meta?: SessionItemMeta[string],
 ) {
   const base = {
     attemptId: attempt.id,
@@ -46,6 +49,21 @@ export function resultOf(
     ...base,
     outcome: attempt.gradingOutcome as AnswerOutcome,
     isCorrect: attempt.isCorrect,
+    // Only after answering: which topic it was, the clue that tells the two apart, and whether
+    // the student's pick (when asked) was that one.
+    ...(meta
+      ? {
+          contrast: {
+            topics: meta.topics,
+            clue: meta.clue,
+            conceptId: meta.conceptId,
+            chosenConceptId: attempt.chosenConceptId,
+            methodCorrect: attempt.chosenConceptId
+              ? attempt.chosenConceptId === meta.conceptId
+              : null,
+          },
+        }
+      : {}),
   };
   if (disclosure === "verdict") return { ...verdict, disclosure } as const;
   return {
@@ -151,7 +169,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
         position,
         pass,
         status: "answered",
-        result: resultOf(attempt, revision, disclosure),
+        result: resultOf(attempt, revision, disclosure, session.itemMeta[questionId]),
         ...(ended
           ? {
               question: questionForPlay(
@@ -179,6 +197,8 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
     ? await loadImagesForRevisions(db, [currentRevision.id])
     : new Map<string, QuestionImageView>();
 
+  const pendingMeta = pending ? session.itemMeta[pending.questionId] : undefined;
+
   return {
     id: session.id,
     questionSetId: session.questionSetId,
@@ -186,6 +206,13 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
     language: course?.language ?? null,
     mode: session.mode,
     revealMode: session.revealMode,
+    // Mixed practice: the topics the student can switch to focused practice on. A list, never
+    // attached to a question.
+    focusTopics: [
+      ...new Map(
+        Object.values(session.itemMeta).flatMap((m) => m.topics.map((t) => [t.conceptId, t])),
+      ).values(),
+    ].sort((a, b) => (a.name < b.name ? -1 : 1)),
     timeBudgetMinutes: session.timeBudgetMinutes,
     state: session.state,
     startedAt: session.startedAt,
@@ -209,6 +236,10 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
               `${session.id}:${pending.questionId}:${pending.pass}`,
             ),
             pass: pending.pass,
+            // The two topics to choose from, without saying which one applies.
+            ...(pendingMeta?.askMethod && pending.pass === 1
+              ? { methodChoice: { options: pendingMeta.topics } }
+              : {}),
           }
         : null,
   };

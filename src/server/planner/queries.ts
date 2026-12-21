@@ -8,6 +8,9 @@ import type { Database } from "@/server/db";
 import { getSchedulerPolicy } from "@/server/db/repositories/scheduler";
 import {
   attempts,
+  conceptContrasts,
+  concepts,
+  questionConcepts,
   questionRevisions,
   questionSets,
   questions,
@@ -24,6 +27,7 @@ import {
   type Candidate,
   type PlannerParams,
 } from "./index";
+import type { Contrast } from "./mixed";
 
 export type PlanningData = {
   course: Awaited<ReturnType<typeof assertOwnsCourse>>;
@@ -245,4 +249,72 @@ export async function courseCounts(
     total.excluded += c.excluded;
   }
   return total;
+}
+
+/**
+ * The topic side of planning: which accepted topics each candidate is tagged with, the accepted
+ * contrasts of the course, and the topics the student has answered a question on. Suggestions
+ * that are still waiting for approval count for nothing here.
+ */
+export async function loadTopicData(
+  db: Database,
+  userId: string,
+  courseId: string,
+  candidates: readonly Candidate[],
+): Promise<{ candidates: Candidate[]; contrasts: Contrast[]; exposedTopics: Set<string> }> {
+  await assertOwnsCourse(db, userId, courseId);
+  const topics = await db
+    .select({ id: concepts.id, name: concepts.name })
+    .from(concepts)
+    .where(and(eq(concepts.courseId, courseId), eq(concepts.ownerId, userId), concepts.approved));
+  const names = new Map(topics.map((t) => [t.id, t.name]));
+  const links = topics.length
+    ? await db
+        .select({ questionId: questionConcepts.questionId, conceptId: questionConcepts.conceptId })
+        .from(questionConcepts)
+        .where(
+          and(inArray(questionConcepts.conceptId, [...names.keys()]), questionConcepts.approved),
+        )
+    : [];
+  const contrasts = (
+    await db
+      .select()
+      .from(conceptContrasts)
+      .where(and(eq(conceptContrasts.courseId, courseId), conceptContrasts.approved))
+  ).flatMap((c) => {
+    const a = names.get(c.conceptAId);
+    const b = names.get(c.conceptBId);
+    return a && b
+      ? [
+          {
+            id: c.id,
+            a: { id: c.conceptAId, name: a },
+            b: { id: c.conceptBId, name: b },
+            clue: c.distinguishingClue,
+          },
+        ]
+      : [];
+  });
+  // Exposure is any answer to a tagged question, including ones that cannot be planned now.
+  const answered = names.size
+    ? await db
+        .selectDistinct({ conceptId: questionConcepts.conceptId })
+        .from(questionConcepts)
+        .innerJoin(
+          attempts,
+          and(eq(attempts.questionId, questionConcepts.questionId), eq(attempts.userId, userId)),
+        )
+        .where(
+          and(inArray(questionConcepts.conceptId, [...names.keys()]), questionConcepts.approved),
+        )
+    : [];
+  const byQuestion = new Map<string, string[]>();
+  for (const l of links) {
+    byQuestion.set(l.questionId, [...(byQuestion.get(l.questionId) ?? []), l.conceptId]);
+  }
+  return {
+    candidates: candidates.map((c) => ({ ...c, topicIds: byQuestion.get(c.questionId) ?? [] })),
+    contrasts,
+    exposedTopics: new Set(answered.map((a) => a.conceptId)),
+  };
 }
