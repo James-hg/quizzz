@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { grantAiConsent, resetAiState } from "@/test/ai-state";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as answerPost } from "@/app/api/sessions/[sessionId]/answers/route";
@@ -490,7 +490,10 @@ describe("reveal rules", () => {
     // The events belong to the retry, and the retry attempt is the one that claims them.
     const retry = await answer(s.id, q, "b", 2);
     expect(retry.body.result.disclosure).toBe("full");
-    const [second] = await db.select().from(attempts).where(eq(attempts.pass, 2));
+    const [second] = await db
+      .select()
+      .from(attempts)
+      .where(and(eq(attempts.sessionId, s.id), eq(attempts.pass, 2)));
     expect(second!.assistanceLevel).toBe("next_step_hint");
   });
 
