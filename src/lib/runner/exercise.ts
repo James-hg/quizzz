@@ -1,10 +1,11 @@
 import type { WriteCodeTest } from "@/lib/exercise-types/write-code";
 import { outputMatches, returnMatches } from "./compare";
-import { browserRunner, PYODIDE_VERSION, type RunOptions } from "./runner";
+import { browserRunner, CLANG_VERSION, PYODIDE_VERSION, type RunOptions } from "./runner";
 import type { RunTest, TestRun } from "./types";
 
 /** The runner version stored with a check: the runtime the tests passed on. */
-export const RUNNER_VERSION = `runner-1+pyodide-${PYODIDE_VERSION}`;
+export const runnerVersion = (language: string) =>
+  language === "c" ? `runner-1+browsercc-${CLANG_VERSION}` : `runner-1+pyodide-${PYODIDE_VERSION}`;
 
 export function toRunTest(test: WriteCodeTest): RunTest {
   return test.kind === "io"

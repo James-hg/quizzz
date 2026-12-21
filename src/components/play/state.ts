@@ -1,5 +1,5 @@
 import { responseKindOf } from "@/lib/exercise-types";
-import { RUNNER_VERSION } from "@/lib/runner/exercise";
+import { runnerVersion } from "@/lib/runner/exercise";
 import type {
   AnswerResult,
   PlayQuestion,
@@ -275,7 +275,7 @@ export function currentResponse(state: PlayState): PlayResponse | null {
             kind: "code_run",
             code: state.write.code,
             results: state.write.results,
-            runnerVersion: RUNNER_VERSION,
+            runnerVersion: runnerVersion(q.writeCode?.language ?? ""),
           }
         : null;
     case "code_fix": {

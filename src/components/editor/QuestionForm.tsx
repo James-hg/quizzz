@@ -15,7 +15,7 @@ import {
 import type { QuestionType } from "@/lib/client/types";
 import { ImageField } from "./ImageField";
 import { WriteCodeFields } from "./WriteCodeFields";
-import { runExercise, RUNNER_VERSION } from "@/lib/runner";
+import { runExercise, runnerVersion } from "@/lib/runner";
 import { isRunnableLanguage, type WriteCodeTest } from "@/lib/exercise-types/write-code";
 import { writeCodeToInput } from "./write-code-draft";
 import {
@@ -55,6 +55,15 @@ function FieldError({ id, message }: { id: string; message?: string }) {
       {message}
     </p>
   ) : null;
+}
+
+/**
+ * The line of a run's error output worth showing: a C compiler's first error, otherwise the last
+ * line (which names a Python or JavaScript exception).
+ */
+function errorLine(stderr: string): string | undefined {
+  const lines = stderr.trim().split("\n");
+  return lines.find((l) => /:\d+:\d+: (fatal )?error:/.test(l)) ?? lines.at(-1);
 }
 
 export function QuestionForm({
@@ -106,7 +115,7 @@ export function QuestionForm({
       ? {
           referenceCheck: {
             passedTestIds: draft.writeCode.tests.map((t) => t.id),
-            runnerVersion: RUNNER_VERSION,
+            runnerVersion: runnerVersion(draft.writeCode.language),
           },
         }
       : {};
@@ -137,7 +146,7 @@ export function QuestionForm({
               detail:
                 v.run.status === "ok"
                   ? `expected ${v.expected}, got ${v.got.trim() || "nothing"}`
-                  : v.run.stderr.trim().split("\n").slice(-1)[0] || `it ${v.run.status}`,
+                  : errorLine(v.run.stderr) || `it ${v.run.status}`,
             })),
           );
           setErrors({
@@ -149,7 +158,7 @@ export function QuestionForm({
           ...input,
           referenceCheck: {
             passedTestIds: verdicts.map((v) => v.test.id),
-            runnerVersion: RUNNER_VERSION,
+            runnerVersion: runnerVersion(draft.writeCode.language),
           },
         };
       } finally {

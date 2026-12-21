@@ -30,7 +30,13 @@ describe("write_code content", () => {
     ).toBe(false);
     expect(parse({}).success).toBe(true);
   });
-  it("lets Java, C and C++ be saved without a check, since they cannot run yet", () => {
+  it("needs a checked, output-only test for C", () => {
+    const io = [{ id: "t1", name: "prints", kind: "io", expected: "3" }];
+    expect(parse({ language: "c", tests: io }).success).toBe(true);
+    expect(parse({ language: "c", tests: io, referenceCheck: undefined }).success).toBe(false);
+    expect(parse({ language: "c" }).success).toBe(false); // its test calls a function
+  });
+  it("lets Java and C++ be saved without a check, since they cannot run", () => {
     expect(
       parse({
         language: "java",

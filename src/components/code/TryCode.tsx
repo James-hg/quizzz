@@ -3,15 +3,21 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   browserRunner,
+  loadingMessage,
   type RunnableLanguage,
   type RunnerStatus,
   type TestRun,
 } from "@/lib/runner";
 
-const LABEL: Record<RunnableLanguage, string> = { python: "Python", javascript: "JavaScript" };
+const LABEL: Record<RunnableLanguage, string> = {
+  python: "Python",
+  javascript: "JavaScript",
+  c: "C",
+};
 const STARTER: Record<RunnableLanguage, string> = {
   python: 'name = input("Your name? ")\nprint(f"Hello, {name}!")',
   javascript: "const name = input();\nconsole.log(`Hello, ${name}!`);",
+  c: '#include <stdio.h>\n\nint main(void) {\n    char name[64];\n    scanf("%63s", name);\n    printf("Hello, %s!\\n", name);\n    return 0;\n}',
 };
 
 /**
@@ -85,7 +91,9 @@ export function TryCode({ initialLanguage = "python" }: { initialLanguage?: Runn
         />
       </div>
       <div className="field">
-        <label htmlFor={`${id}-stdin`}>Input (one line per input() call)</label>
+        <label htmlFor={`${id}-stdin`}>
+          {language === "c" ? "Input" : "Input (one line per input() call)"}
+        </label>
         <textarea
           id={`${id}-stdin`}
           className="code-input"
@@ -106,7 +114,7 @@ export function TryCode({ initialLanguage = "python" }: { initialLanguage?: Runn
         ) : null}
         <span role="status" aria-live="polite" className="muted small">
           {status === "loading"
-            ? "Loading Python (first time only, a few seconds)…"
+            ? loadingMessage(language)
             : status === "running"
               ? "Running…"
               : result
@@ -147,8 +155,13 @@ export function RunOutput({ result }: { result: TestRun }) {
       </div>
       {result.stderr ? (
         <div>
-          <strong>Errors</strong>
-          <pre className="code run-output run-error" tabIndex={0} aria-label="Errors">
+          {/* A C program that ran can still carry compiler warnings. */}
+          <strong>{result.status === "ok" ? "Warnings" : "Errors"}</strong>
+          <pre
+            className="code run-output run-error"
+            tabIndex={0}
+            aria-label={result.status === "ok" ? "Warnings" : "Errors"}
+          >
             {result.stderr}
           </pre>
         </div>
