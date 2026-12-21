@@ -80,6 +80,15 @@ and these steps are never scored. Its follow-up is an ordinary session.
   per parent) and its validation status. The new question's revision has origin
   `template_variant`.
 
+## Lessons
+
+- **`topic_lessons`**: one "Learn a topic" run: topic, completion, and when the later check is due
+  and was started.
+- **`lesson_predictions`**: each prequestion: the pinned revision, the passages that address it,
+  what the student answered (`predicted`, `unsure`, `skipped`) and when it was resolved.
+
+Predictions are deliberately not attempts, so nothing that reads attempts can count them.
+
 ## Who fills these
 
 | Table | Written by |

@@ -78,7 +78,7 @@ export function resultOf(
  * What the student may see of a question before answering: no key, no explanation. The only
  * thing derived from the key is how many blanks a fill-in question has, which the form needs.
  */
-function questionForPlay(
+export function questionForPlay(
   revision: RevisionRow,
   questionId: string,
   image: QuestionImageView | null,

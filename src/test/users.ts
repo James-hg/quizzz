@@ -10,6 +10,7 @@ import {
   guidedActivities,
   helpEvents,
   stepAttempts,
+  topicLessons,
   reviewStates,
   courses,
   questionImages,
@@ -38,6 +39,8 @@ export async function signUpUser(db: Database): Promise<TestUser> {
 /** Test-only teardown: attempts are normally permanent, so remove them explicitly. */
 export async function deleteUsers(db: Database, userIds: string[]) {
   if (userIds.length === 0) return;
+  // Predictions cascade from their lesson.
+  await db.delete(topicLessons).where(inArray(topicLessons.userId, userIds));
   await db.delete(stepAttempts).where(inArray(stepAttempts.userId, userIds));
   await db.delete(guidedActivities).where(inArray(guidedActivities.userId, userIds));
   await db.delete(helpEvents).where(inArray(helpEvents.userId, userIds));

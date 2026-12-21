@@ -7,6 +7,7 @@ import {
   contentReviewDecisions,
   guidedActivities,
   helpEvents,
+  lessonPredictions,
   questionRevisions,
   questionSets,
   questionSourceLinks,
@@ -43,7 +44,14 @@ export async function setsHaveAttempts(db: Database, setIds: string[]): Promise<
     .innerJoin(questions, eq(guidedActivities.questionId, questions.id))
     .where(inArray(questions.questionSetId, setIds))
     .limit(1);
-  return Boolean(guided);
+  if (guided) return true;
+  const [predicted] = await db
+    .select({ one: sql<number>`1` })
+    .from(lessonPredictions)
+    .innerJoin(questions, eq(lessonPredictions.questionId, questions.id))
+    .where(inArray(questions.questionSetId, setIds))
+    .limit(1);
+  return Boolean(predicted);
 }
 
 /** True if this question was ever attempted or had help requested. */
@@ -65,7 +73,13 @@ export async function questionHasHistory(db: Database, questionId: string): Prom
     .from(guidedActivities)
     .where(eq(guidedActivities.questionId, questionId))
     .limit(1);
-  return Boolean(guided);
+  if (guided) return true;
+  const [predicted] = await db
+    .select({ one: sql<number>`1` })
+    .from(lessonPredictions)
+    .where(eq(lessonPredictions.questionId, questionId))
+    .limit(1);
+  return Boolean(predicted);
 }
 
 export const hasHistoryError = () =>

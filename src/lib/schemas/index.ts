@@ -17,3 +17,4 @@ export * from "./eval";
 export * from "./concepts";
 export * from "./solutions";
 export * from "./guided";
+export * from "./lessons";

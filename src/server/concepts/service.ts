@@ -10,6 +10,7 @@ import {
   questionConcepts,
   questionRevisions,
   questionSets,
+  topicLessons,
   questions,
 } from "@/server/db/schema";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
@@ -269,6 +270,11 @@ export async function mergeConcept(
         })
         .onConflictDoNothing();
     }
+
+    await database
+      .update(topicLessons)
+      .set({ conceptId: intoId })
+      .where(eq(topicLessons.conceptId, fromId));
 
     await database.delete(concepts).where(eq(concepts.id, fromId));
     return into;
