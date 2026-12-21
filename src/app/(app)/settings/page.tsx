@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AccountData } from "@/components/AccountData";
 import { PasswordForm, ProfileForm } from "@/components/SettingsForms";
 import { isAuthDisabled } from "@/server/auth/local-user";
 import { requirePageUser } from "@/server/auth/page";
@@ -25,6 +26,7 @@ export default async function SettingsPage() {
         emailLocked={isAuthDisabled()}
       />
       <PasswordForm />
+      <AccountData canDelete={!isAuthDisabled()} />
     </div>
   );
 }
