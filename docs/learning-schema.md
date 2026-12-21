@@ -63,6 +63,15 @@ one. Two places record that.
 - **`solution_steps`**: `ordinal`, `instruction`, `code`, `explanation`, `alternatives`,
   `depends_on` (earlier ordinals), `source_segment_ids`.
 
+## Guided activities
+
+- **`guided_activities`**: one worked or faded example per row: the question, the solution
+  followed, `level`, the steps completed (shown, answered, or revealed), `misses`, `status`.
+- **`step_attempts`**: each answer to a blank step, idempotent per user. Never changed.
+
+Fading is its own activity, not a planned session: a session item is exactly one scored answer,
+and these steps are never scored. Its follow-up is an ordinary session.
+
 ## Who fills these
 
 | Table | Written by |

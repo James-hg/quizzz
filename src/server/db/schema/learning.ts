@@ -255,6 +255,70 @@ export const solutionSteps = pgTable(
   (t) => [unique("solution_steps_ordinal_uq").on(t.solutionId, t.ordinal)],
 );
 
+/** One step of a guided example, as far as the student has got: who put it there. */
+export type CompletedStep = { code: string; by: "shown" | "answered" | "revealed" };
+
+/**
+ * A worked or faded example a student is working through. `level` is how many steps were left
+ * blank. This is supported practice: it never creates an attempt, so it is never independent
+ * evidence. It is history all the same (what the student was shown), so the question is kept.
+ */
+export const guidedActivities = pgTable(
+  "guided_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "restrict" }),
+    /** The question whose solution is the example. */
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "restrict" }),
+    /** The question the student was stuck on, when the example was offered from one. */
+    sourceQuestionId: uuid("source_question_id"),
+    /** The solution being followed; it changes if the student takes another method. */
+    solutionId: uuid("solution_id")
+      .notNull()
+      .references(() => workedSolutions.id, { onDelete: "restrict" }),
+    level: smallint("level").notNull(),
+    completed: jsonb("completed").$type<CompletedStep[]>().notNull(),
+    misses: smallint("misses").notNull().default(0),
+    status: text("status").$type<"active" | "completed">().notNull().default("active"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("guided_activities_user_idx").on(t.userId, t.courseId),
+    index("guided_activities_question_idx").on(t.questionId),
+    check("guided_activities_status_chk", sql`${t.status} in ('active', 'completed')`),
+  ],
+);
+
+/** Each answer to a blank step, kept like any answer: never changed or removed. */
+export const stepAttempts = pgTable(
+  "step_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => guidedActivities.id, { onDelete: "restrict" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    answer: text("answer").notNull(),
+    matched: boolean("matched").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("step_attempts_user_key_uq").on(t.userId, t.idempotencyKey),
+    index("step_attempts_activity_idx").on(t.activityId),
+  ],
+);
+
 /** Where a student stands with one question in the review schedule. */
 export const reviewStates = pgTable(
   "review_states",
