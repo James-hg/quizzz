@@ -16,6 +16,8 @@ export type PlayState = {
   phase: Phase;
   /** Selected option ids (multiple choice), the text answer, or one value per blank. */
   selected: string[];
+  /** Mixed practice: the topic picked before answering, when the session asks. */
+  method: string | null;
   text: string;
   blanks: string[];
   /** Parsons: the lines placed so far, in order, with their indent levels. */
@@ -39,6 +41,7 @@ export type PlayState = {
 export type PlayAction =
   | { type: "select"; optionId: string; multiple: boolean }
   | { type: "text"; value: string }
+  | { type: "method"; conceptId: string }
   | { type: "blank"; index: number; value: string }
   | { type: "order"; lineIds: string[]; indents: number[] }
   | { type: "write_code"; code: string }
@@ -69,6 +72,7 @@ function forQuestion(
   PlayState,
   | "phase"
   | "selected"
+  | "method"
   | "text"
   | "blanks"
   | "order"
@@ -80,6 +84,7 @@ function forQuestion(
   return {
     phase: "answering",
     selected: [],
+    method: null,
     text: "",
     blanks: Array.from({ length: blankCount(session.current) }, () => ""),
     order: { lineIds: [], indents: [] },
@@ -152,6 +157,8 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
         : [action.optionId];
       return { ...state, selected, error: null };
     }
+    case "method":
+      return { ...state, method: action.conceptId };
     case "text":
       return state.phase === "answering" ? { ...state, text: action.value, error: null } : state;
     case "blank":

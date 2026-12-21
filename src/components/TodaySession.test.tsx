@@ -142,15 +142,32 @@ describe("TodaySession", () => {
     expect(screen.getByText(/no help, and your results come at the end/)).toBeInTheDocument();
   });
 
-  it("keeps Learn and Mixed visibly unavailable, with the reason", async () => {
+  it("keeps Learn visibly unavailable, with the reason", async () => {
     render(<TodaySession courses={courses} />);
     await screen.findByText("6 questions are due today.");
     const learn = screen.getByRole("button", { name: "Learn a topic" });
-    const mixed = screen.getByRole("button", { name: "Mixed practice" });
     expect(learn).toBeDisabled();
-    expect(mixed).toBeDisabled();
     expect(learn).toHaveAccessibleDescription(/Not available yet/);
-    expect(mixed).toHaveAccessibleDescription(/Not available yet/);
+  });
+
+  it("starts mixed practice, or says why the course cannot support it yet", async () => {
+    const user = userEvent.setup();
+    start = () =>
+      json({ limitation: "not_enough_variety", details: { reasons: ["Add a contrast first."] } });
+    render(<TodaySession courses={courses} />);
+    await screen.findByText("6 questions are due today.");
+    await user.click(screen.getByRole("button", { name: "Mixed practice" }));
+    expect(await screen.findByText("Add a contrast first.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open topics" })).toHaveAttribute(
+      "href",
+      "/courses/c1/topics",
+    );
+    expect(push).not.toHaveBeenCalled();
+
+    start = () => json({ session: { id: "mix1" } }, 201);
+    await user.click(screen.getByRole("button", { name: "Mixed practice" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/sessions/mix1"));
+    expect(calls.at(-1)!.body).toEqual({ courseId: "c1", mode: "mixed", timeBudgetMinutes: 10 });
   });
 
   it("offers to resume a running session instead of starting another, with its fixed length", async () => {

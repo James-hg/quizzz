@@ -8,7 +8,7 @@ import type { TodayPlan } from "@/lib/client/types";
 import { Alert } from "./ui/Alert";
 
 type Course = { id: string; title: string };
-type Mode = "review" | "exam";
+type Mode = "review" | "exam" | "mixed";
 
 const LIMITED: Record<string, string> = {
   budget: "More is due than fits, so the rest waits for another day.",
@@ -27,6 +27,7 @@ export function TodaySession({ courses }: { courses: Course[] }) {
   const [budget, setBudget] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState<Mode | null>(null);
+  const [mixedReasons, setMixedReasons] = useState<string[] | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function TodaySession({ courses }: { courses: Course[] }) {
     setPlan(null);
     setBudget(null);
     setError(null);
+    setMixedReasons(null);
   }
 
   function retry() {
@@ -62,11 +64,18 @@ export function TodaySession({ courses }: { courses: Course[] }) {
     if (!plan || budget === null) return;
     setStarting(mode);
     setError(null);
+    setMixedReasons(null);
     try {
-      const { session } = await apiFetch<{ session: { id: string } }>("/api/sessions", {
-        body: { courseId, mode, timeBudgetMinutes: budget },
-      });
-      router.push(`/sessions/${session.id}`);
+      const res = await apiFetch<{
+        session?: { id: string };
+        details?: { reasons: string[] };
+      }>("/api/sessions", { body: { courseId, mode, timeBudgetMinutes: budget } });
+      if (!res.session) {
+        setMixedReasons(res.details?.reasons ?? []);
+        setStarting(null);
+        return;
+      }
+      router.push(`/sessions/${res.session.id}`);
     } catch (e) {
       setError(
         e instanceof ApiClientError && e.code === "no_playable_questions"
@@ -244,16 +253,29 @@ export function TodaySession({ courses }: { courses: Course[] }) {
                 <button
                   type="button"
                   className="btn btn-small"
-                  disabled
-                  aria-describedby="mixed-why"
+                  disabled={starting !== null || budget === null}
+                  onClick={() => void start("mixed")}
                 >
-                  Mixed practice
+                  {starting === "mixed" ? "Starting…" : "Mixed practice"}
                 </button>
-                <span id="mixed-why" className="small muted">
-                  Not available yet. Mixed problem types are planned for a later phase.
+                <span className="small muted">
+                  Questions on easily confused topics, so you have to decide which method applies.
                 </span>
               </li>
             </ul>
+            {mixedReasons ? (
+              <div role="status">
+                <Alert tone="warning">
+                  Mixed practice needs more variety in this course first.
+                  <ul className="list small">
+                    {mixedReasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                  <Link href={`/courses/${plan.course.id}/topics`}>Open topics</Link>
+                </Alert>
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}

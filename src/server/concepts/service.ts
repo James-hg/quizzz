@@ -35,6 +35,18 @@ async function ownedConcept(db: Database, userId: string, courseId: string, conc
   return row;
 }
 
+/** An accepted topic of the user's course, or 404. */
+export async function assertOwnsTopic(
+  db: Database,
+  userId: string,
+  courseId: string,
+  conceptId: string,
+) {
+  const row = await ownedConcept(db, userId, courseId, conceptId);
+  if (!row.approved) throw notFound("Topic not found");
+  return row;
+}
+
 /** Topics, contrasts and how many questions each topic has, for one course. */
 export async function listConcepts(db: Database, userId: string, courseId: string) {
   await assertOwnsCourse(db, userId, courseId);

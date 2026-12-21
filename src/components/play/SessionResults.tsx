@@ -116,6 +116,11 @@ export function SessionResults({
               : ""}
           </li>
         ) : null}
+        {r.method ? (
+          <li>
+            Picking the approach: {r.method.correct} right out of {r.method.asked}
+          </li>
+        ) : null}
         {r.generatedQuestions > 0 ? (
           <li>
             From your questions: {r.originalQuestions} · AI-generated: {r.generatedQuestions}

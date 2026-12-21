@@ -70,3 +70,6 @@ export const helpAction = pgEnum("help_action", [
 ]);
 export const reviewState = pgEnum("review_state", ["new", "learning", "reviewing", "suspended"]);
 export const hintOrigin = pgEnum("hint_origin", ["owner", "ai_proposed", "sample"]);
+
+/** Which part of an answer went wrong: picking the method, or carrying it out. */
+export const errorKind = pgEnum("error_kind", ["method_selection", "execution", "none"]);
