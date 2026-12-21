@@ -278,6 +278,17 @@ export function PlayScreen({ initial, setTitle }: Props) {
     if (phase === "feedback") feedbackRef.current?.focus();
   }, [phase]);
 
+  // "Next" removes itself, which would leave keyboard and screen-reader users at the top of the
+  // page: move them to the new question instead. Not on first load.
+  const questionRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef<string | null>(null);
+  const shown = question ? `${question.questionId}:${question.pass ?? 1}` : null;
+  useEffect(() => {
+    if (!shown) return;
+    if (shownRef.current && shownRef.current !== shown) questionRef.current?.focus();
+    shownRef.current = shown;
+  }, [shown]);
+
   // Whether AI help can be used right now. Practice never depends on it, so a failure is silent.
   useEffect(() => {
     if (!helpAllowed) return;
@@ -518,7 +529,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
         </div>
       ) : (
         <div className={helpAllowed ? "play-layout" : undefined}>
-          <div className="stack">
+          <div className="stack" ref={questionRef} tabIndex={-1}>
             <form
               className="card"
               onSubmit={(e) => {

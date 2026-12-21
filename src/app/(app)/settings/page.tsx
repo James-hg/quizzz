@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AccountData } from "@/components/AccountData";
-import { PasswordForm, ProfileForm } from "@/components/SettingsForms";
+import { MotionForm, PasswordForm, ProfileForm } from "@/components/SettingsForms";
 import { isAuthDisabled } from "@/server/auth/local-user";
 import { requirePageUser } from "@/server/auth/page";
 
@@ -25,6 +25,7 @@ export default async function SettingsPage() {
         timezones={timezones}
         emailLocked={isAuthDisabled()}
       />
+      <MotionForm reduceMotion={user.reduceMotion} />
       <PasswordForm />
       <AccountData canDelete={!isAuthDisabled()} />
     </div>

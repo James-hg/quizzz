@@ -96,7 +96,7 @@ export function SampleCourses({ samples, loaded }: Props) {
                   className="btn btn-primary"
                   onClick={() => load(sample.language)}
                   disabled={busy !== null}
-                  aria-label={`Add ${sample.title} to my courses`}
+                  aria-label={`Add to my courses: ${sample.title}`}
                 >
                   {busy === sample.language ? "Adding…" : "Add to my courses"}
                 </button>

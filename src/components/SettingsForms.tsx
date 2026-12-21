@@ -10,6 +10,45 @@ import { Field } from "./ui/Field";
 
 type Profile = { email: string; displayName: string; timezone: string };
 
+/** Turns animation off for this account, on every device. */
+export function MotionForm({ reduceMotion }: { reduceMotion: boolean }) {
+  const router = useRouter();
+  const [checked, setChecked] = useState(reduceMotion);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+
+  async function save(next: boolean) {
+    setChecked(next);
+    setError(null);
+    setMessage("");
+    try {
+      await apiFetch("/api/me", { method: "PATCH", body: { reduceMotion: next } });
+      setMessage("Saved.");
+      router.refresh();
+    } catch (e) {
+      setChecked(!next);
+      setError(errorMessage(e));
+    }
+  }
+
+  return (
+    <section className="card stack-sm" aria-labelledby="a11y-heading">
+      <h2 id="a11y-heading">Accessibility</h2>
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      <label className="row">
+        <input type="checkbox" checked={checked} onChange={(e) => void save(e.target.checked)} />
+        <span>Reduce motion</span>
+      </label>
+      <p className="hint">
+        Turns off animations. Your device setting is always followed, whether or not this is on.
+      </p>
+      <p role="status" className="small">
+        {message}
+      </p>
+    </section>
+  );
+}
+
 export function ProfileForm({
   profile,
   timezones,

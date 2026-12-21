@@ -584,6 +584,49 @@ legend {
   }
 }
 
+/* The same, chosen in Settings. */
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Fingers need bigger targets than a mouse pointer does. */
+@media (pointer: coarse), (max-width: 600px) {
+  .btn,
+  .btn-small,
+  .option,
+  .bugfix-line,
+  .nav-link,
+  .brand,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  summary,
+  label.row {
+    min-height: 2.75rem;
+  }
+  .nav-link,
+  .brand {
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn,
+  .btn-small {
+    min-width: 2.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+  }
+}
+
 .question-image {
   display: block;
   max-width: 100%;
