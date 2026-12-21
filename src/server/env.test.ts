@@ -64,3 +64,14 @@ describe("parseEnv", () => {
     ).toBe(true);
   });
 });
+
+describe("GEMINI_BASE_URL", () => {
+  it("accepts only an address on this machine", () => {
+    for (const ok of ["", "http://127.0.0.1:3102", "http://localhost:9/v1"]) {
+      expect(() => parseEnv({ ...valid, GEMINI_BASE_URL: ok })).not.toThrow();
+    }
+    for (const bad of ["https://example.com", "http://127.0.0.1.example.com", "nonsense"]) {
+      expect(() => parseEnv({ ...valid, GEMINI_BASE_URL: bad })).toThrow(/GEMINI_BASE_URL/);
+    }
+  });
+});

@@ -123,3 +123,10 @@ meets every gate on the checked set for that task and language, with no case los
   free rather than paying for it.
 - Re-run after any change to a prompt version (`tutor-v2`, `generate-v1`), the content-check
   validator version, or the checked set. Each run records those, the fixture hash and the commit.
+
+## Testing the AI paths in a browser
+
+`GEMINI_BASE_URL` points the provider somewhere else, and only an address on this machine is
+accepted. The end-to-end tests use it with `e2e/fake-gemini.mjs`, which answers like the model API
+with whatever the test sets. No key and no outside request is involved, so these tests say nothing
+about how a real model behaves.

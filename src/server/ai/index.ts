@@ -16,6 +16,7 @@ export function createProvider(env: {
   AI_PROVIDER: "gemini" | "disabled";
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_BASE_URL?: string;
 }): AiProvider {
   if (env.AI_PROVIDER === "gemini") {
     if (!env.GEMINI_API_KEY) {
@@ -24,6 +25,7 @@ export function createProvider(env: {
     return new GeminiProvider({
       apiKey: env.GEMINI_API_KEY,
       model: env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL,
+      baseUrl: env.GEMINI_BASE_URL,
     });
   }
   return new DisabledProvider();

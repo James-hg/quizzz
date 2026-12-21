@@ -73,7 +73,7 @@ test("a whole practice run with only the keyboard, on a phone screen", async ({ 
   await page.keyboard.press("Space");
   await tabTo(page, "Submit answer");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible();
   await expectNoSeriousViolations(page, "feedback");
   await tabTo(page, "Next");
   await page.keyboard.press("Enter");
@@ -87,13 +87,13 @@ test("a whole practice run with only the keyboard, on a phone screen", async ({ 
   await page.keyboard.type("len");
   await tabTo(page, "Submit answer");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible();
   await tabTo(page, "Next");
   await page.keyboard.press("Enter");
 
   await tabTo(page, "Finish session");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Your answers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your answers", exact: true })).toBeVisible();
   await expectNoSeriousViolations(page, "results");
   await expectNoSidewaysScroll(page, "results");
 });
