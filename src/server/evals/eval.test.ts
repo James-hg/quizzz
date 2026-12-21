@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -690,6 +690,32 @@ describe("command line", () => {
       total: 0,
       unvalidated: expect.stringMatching(/no checked cases/),
     });
+  });
+
+  it("gates: passes the smoke set, fails when nothing was checked or a grader accepts a wrong answer", async () => {
+    expect(await runCli(["--dir", SMOKE, "--gate"], harness().deps)).toBe(0);
+
+    const empty = mkdtempSync(path.join(os.tmpdir(), "evals-empty-"));
+    expect(await runCli(["--dir", empty, "--gate"], harness().deps)).toBe(3);
+
+    // The case says "incorrect" for an answer the app's grader accepts: a false accept.
+    const dir = mkdtempSync(path.join(os.tmpdir(), "evals-gate-"));
+    mkdirSync(path.join(dir, "python"));
+    const file = path.join(SMOKE, "python", "short_answer_grading.jsonl");
+    const [first] = readFileSync(file, "utf8").split("\n");
+    const c = JSON.parse(first!);
+    c.input.question = {
+      type: "short_answer",
+      prompt: "Which function counts the items in a list?",
+      options: [],
+      answerKey: { kind: "text", accepted: ["len"] },
+    };
+    c.input.response = { kind: "text", text: "len" };
+    c.expected = { outcome: "incorrect", why: "made up for this test" };
+    writeFileSync(path.join(dir, "python", "short_answer_grading.jsonl"), JSON.stringify(c));
+    const h = harness();
+    expect(await runCli(["--dir", dir, "--gate"], h.deps)).toBe(3);
+    expect(h.err.join("\n")).toMatch(/Gate failed: false_accept/);
   });
 
   it("refuses bad options and invalid fixtures", async () => {

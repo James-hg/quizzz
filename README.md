@@ -57,14 +57,14 @@ Copy `.env.example` to `.env.local`. Next.js, `npm run db:migrate`, `npm run sam
 | `AI_MAX_CONCURRENT_CALLS` | no | AI operations running at once across all app instances (default 2). |
 | `AI_MAX_INPUT_CHARS` | no | Longest prompt (messages plus system text) sent to the model (default 100000). |
 | `AI_MAX_OUTPUT_TOKENS` | no | Upper bound on the output tokens any call may ask for (default 4096). |
-
-These are limits of this app, not of the AI provider. Set them within the quota of your own Gemini key. See [docs/ai-model.md](docs/ai-model.md) for how they behave.
 | `MAX_UPLOAD_BYTES` | no | Upload size limit (default 10 MB). |
 | `IMPORT_SYNC_MAX_BYTES` | no | Uploads larger than this are read by a content job in steps (default 2 MB). See "Background jobs". |
 | `AUTH_RATE_LIMIT_MAX` | no | Sign-in/sign-up attempts per minute per client (default 10). |
 | `DB_POOL_MAX` | no | Database pool size (default 5). |
 | `SAMPLES_DIR` | no | Sample course folder (default `fixtures/sample-courses`). |
 | `TEST_DATABASE_URL` | for tests | Dedicated database for integration tests; never `DATABASE_URL`. |
+
+The `AI_*` limits are limits of this app, not of the AI provider. Set them within the quota of your own Gemini key. See [docs/ai-model.md](docs/ai-model.md) for how they behave.
 
 ### AI: disabled vs Gemini
 
@@ -123,6 +123,14 @@ A failing step is retried up to 3 times with backoff (5 s, then 20 s). A file th
 ## Sample courses
 
 Ready-made courses (one per language) a student can copy into their account. The content is written and checked by the project owner; see [fixtures/sample-courses/README.md](fixtures/sample-courses/README.md) for the format and how to add one. With none present, the app shows none.
+
+## Limitations
+
+- **Imports:** DOCX, text PDF, PPTX, TXT, Markdown and source files (`.py`, `.java`, `.c`, `.cpp`, `.h`, `.js`). No scanned or image-only pages (no OCR), spreadsheets or notebooks. Detected questions can be wrong, so you review them before publishing.
+- **Running code:** Python and JavaScript only, in your browser. Those results are your own practice record ("self-checked"), never a score. Java, C and C++ cannot be run yet.
+- **No accuracy guarantee:** AI text can be wrong. No AI model has passed this project's evaluation yet (see [docs/release-gates.md](docs/release-gates.md)), and AI is off by default.
+- **Free tiers:** the hosted setup runs on free plans with size and usage limits, pauses when unused, and is not a backup. See [docs/deployment.md](docs/deployment.md).
+- **Tested in:** desktop Chrome and an emulated phone. Not yet tried with a screen reader or on a real phone.
 
 ## Project layout
 

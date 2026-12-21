@@ -77,6 +77,17 @@ test("a model that writes the solution is not passed on", async ({ page }) => {
   expect(await ask()).not.toContain("total = a + b");
 });
 
+test("a model that is unavailable leaves practice working", async ({ page }) => {
+  await modelSays(page, "", { status: 503 });
+  await startPractice(page);
+  await page.getByRole("button", { name: "Small hint" }).click();
+  await page.getByRole("button", { name: "Accept and continue" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.getByRole("radio", { name: "10 20 30" }).check();
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await expect(page.getByText("✓ Correct")).toBeVisible();
+});
+
 test("running out of quota pauses AI and leaves practice working", async ({ page }) => {
   await modelSays(page, "", { status: 429 });
   await startPractice(page);

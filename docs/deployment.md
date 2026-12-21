@@ -51,7 +51,7 @@ The app never changes the schema by itself.
 | `MAX_UPLOAD_BYTES` | `4194304` | Vercel rejects request bodies over 4.5 MB. The default (10 MB) is for local use. |
 | `IMPORT_SYNC_MAX_BYTES` | default (2 MB) | |
 | `MAX_IMAGE_BYTES` | default (2 MB) | |
-| `AI_PROVIDER` | `disabled`, or `gemini` | |
+| `AI_PROVIDER` | `disabled` (recommended until the gates in `release-gates.md` pass), or `gemini` | |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | only with `gemini` | See `ai-model.md`. |
 | `AI_REQUESTS_PER_MINUTE` | `5` | Per user. |
 | `AI_REQUESTS_PER_HOUR` | `30` | Per user. |

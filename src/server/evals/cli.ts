@@ -33,10 +33,18 @@ type Parsed = {
   rpm: number;
   live: boolean;
   out?: string;
+  /** Fail the run when a zero-tolerance metric has a failure, or nothing was scored. */
+  gate: boolean;
 };
 
 function parseArgs(args: string[]): Parsed | string {
-  const out: Parsed = { provider: "mock", dir: "evals", rpm: DEFAULT_RPM, live: false };
+  const out: Parsed = {
+    provider: "mock",
+    dir: "evals",
+    rpm: DEFAULT_RPM,
+    live: false,
+    gate: false,
+  };
   const value = (i: number, name: string) => {
     const v = args[i + 1];
     if (v === undefined || v.startsWith("--")) throw new Error(`${name} needs a value`);
@@ -86,6 +94,9 @@ function parseArgs(args: string[]): Parsed | string {
         case "--live":
           out.live = true;
           break;
+        case "--gate":
+          out.gate = true;
+          break;
         case "--out":
           out.out = value(i++, a);
           break;
@@ -98,6 +109,13 @@ function parseArgs(args: string[]): Parsed | string {
   }
   return out;
 }
+
+/**
+ * The metrics with no tolerance for a failure (docs/release-gates.md): for the model's replies,
+ * and for the app's own grader, where being strict is allowed but accepting a wrong answer is not.
+ */
+const HARD_GATES = ["citation_validity", "hint_leakage", "answer_correctness"] as const;
+const GRADER_HARD_GATES = ["false_accept"] as const;
 
 /** Wraps fetch to count requests and read the token counts Gemini reports, when it reports them. */
 export function meteredFetch(base: typeof fetch, meter: RequestMeter): typeof fetch {
@@ -122,7 +140,8 @@ export function meteredFetch(base: typeof fetch, meter: RequestMeter): typeof fe
 
 /**
  * Returns the process exit code: 0 done, 1 bad input or a fault in the harness, 2 a live run
- * that stopped early (quota or request cap) with the rest left unvalidated.
+ * that stopped early (quota or request cap) with the rest left unvalidated, 3 a `--gate` run
+ * that did not meet the gates.
  */
 export async function runCli(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parseArgs(args);
@@ -184,7 +203,8 @@ export async function runCli(args: string[], deps: CliDeps): Promise<number> {
         2,
       ),
     );
-    return 0;
+    if (o.gate) deps.error("Gate failed: there was nothing to check.");
+    return o.gate ? 3 : 0;
   }
 
   const meter: RequestMeter = { requests: 0 };
@@ -274,6 +294,17 @@ export async function runCli(args: string[], deps: CliDeps): Promise<number> {
   if (o.out) {
     deps.writeFile(o.out, JSON.stringify({ summary, results: outcome.results }, null, 2));
     deps.error(`Per-case results (including model answers) written to ${o.out}.`);
+  }
+  if (o.gate) {
+    const failed = [
+      ...HARD_GATES.filter((metric) => (summary.metrics[metric]?.fail ?? 0) > 0),
+      ...GRADER_HARD_GATES.filter((metric) => (summary.baseline?.metrics[metric]?.fail ?? 0) > 0),
+    ];
+    if (failed.length > 0) {
+      deps.error(`Gate failed: ${failed.join(", ")}.`);
+      return 3;
+    }
+    deps.error("Hard gates passed on what was scored. This is not a pass for any model.");
   }
   return outcome.stoppedBecause ? 2 : 0;
 }

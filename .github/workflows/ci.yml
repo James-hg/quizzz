@@ -42,7 +42,11 @@ jobs:
       - run: npm test
       # Checks the evaluation harness end to end with canned answers: no key, no network. Its
       # numbers are smoke evidence about the harness, never about a model.
-      - run: npm run eval -- --provider mock --dir src/test/fixtures/eval-smoke
+      - run: npm run eval -- --provider mock --dir src/test/fixtures/eval-smoke --gate
+      # Release gates (docs/release-gates.md). The drafts are unchecked, so this guards the app's
+      # own checks and grader, not any model.
+      - run: npm run eval -- --provider mock --dir evals/drafts --gate
+      - run: npm run release:check
       - run: npm run build
         env:
           # A recognizable value: check:bundle fails if it shows up in browser-visible output.
