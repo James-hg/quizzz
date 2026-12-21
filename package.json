@@ -32,6 +32,7 @@
     "e2e": "npm run build && playwright test"
   },
   "dependencies": {
+    "@supabase/storage-js": "2.121.0",
     "better-auth": "1.7.10",
     "drizzle-orm": "0.45.4",
     "fast-xml-parser": "5.12.1",

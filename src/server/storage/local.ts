@@ -1,10 +1,8 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { assertStorageKey, newStorageKey } from "./keys";
 import { StorageKeyError, StorageNotFoundError, type StorageAdapter } from "./types";
-
-const KEY_PATTERN = /^[0-9a-f]{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
  * Stores files on local disk under `baseDir`. Keys are random UUIDs (sharded by their first
@@ -19,15 +17,14 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   private pathFor(key: string): string {
-    if (!KEY_PATTERN.test(key)) throw new StorageKeyError(key);
+    assertStorageKey(key);
     const resolved = path.resolve(this.root, key);
     if (!resolved.startsWith(this.root + path.sep)) throw new StorageKeyError(key);
     return resolved;
   }
 
   async put(data: Uint8Array): Promise<string> {
-    const id = randomUUID();
-    const key = `${id.slice(0, 2)}/${id}`;
+    const key = newStorageKey();
     const target = this.pathFor(key);
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
     // "wx" fails if the file exists, so a key can never overwrite another file.
