@@ -1,8 +1,8 @@
 # In-browser code runner
 
-Students run Python and JavaScript in their own browser. **Nothing runs on the server**, and a
+Students run Python, JavaScript and C in their own browser. **Nothing runs on the server**, and a
 browser-run result is practice evidence only ("self-checked"): it never feeds scored evidence, exam
-mode or the review scheduler. Java, C and C++ are not runnable yet (WP-D6 decides, per language).
+mode or the review scheduler. Java and C++ are not runnable (see the end of this page).
 
 ## How it works
 
@@ -14,6 +14,7 @@ mode or the review scheduler. Java, C and C++ are not runnable yet (WP-D6 decide
   globals. `input()` reads the test's stdin.
 - **JavaScript** (`public/runner/js-worker.js`): a new worker per test. `input()` / `prompt()` /
   `readline()` read the test's stdin, one line per call. `console.log` is captured.
+- **C** (`public/runner/c-compile-worker.js` and `c-run-worker.js`): see "C" below. C has `io` tests only.
 - Compare results with `outputMatches` (`exact`, `trimmed`, `float`) and `returnMatches`.
 - The **Try code** page (`/try`) is a scratchpad that uses the same runner.
 
@@ -21,10 +22,10 @@ mode or the review scheduler. Java, C and C++ are not runnable yet (WP-D6 decide
 
 | Limit | Value | Where |
 |---|---|---|
-| Time per test | 5 s (default), then the worker is terminated | `exchange()` in `runner.ts` |
+| Time per test | 5 s (default), then the worker is terminated; compiling C has its own 30 s | `exchange()` in `runner.ts` |
 | Output per test | 20 000 characters, then the run stops with "Output limit reached" | the workers |
 | Stop button | aborts the run and terminates the worker | `AbortSignal` |
-| First load | 60 s to load Python before it gives up | `LOAD_TIMEOUT_MS` |
+| First load | 60 s to load Python and 180 s to load the C compiler before giving up | `LOAD_TIMEOUT_MS`, `C_LOAD_TIMEOUT_MS` |
 
 - **No network.** Each worker gets its own `Content-Security-Policy` from `next.config.ts` (a worker follows
   the policy sent with its script): the JavaScript worker has `default-src 'none'`, so it can make no
@@ -54,22 +55,46 @@ mode or the review scheduler. Java, C and C++ are not runnable yet (WP-D6 decide
 Packages from PyPI (`micropip`, numpy and so on) are **not** loaded: the lock file is served but the
 network is blocked. Exercises use the standard library only.
 
-## Java, C and C++ (WP-D6)
+## C
 
-**Measured on 2026-12-21. Nothing is enabled:** write-code exercises in these languages stay out of
-sessions until the owner approves a language.
+Enabled on 2026-12-21 on the owner's decision.
 
-### Recommendation
+| | |
+|---|---|
+| Package | [`browsercc`](https://github.com/BertalanD/browsercc) **0.1.1** on npm (pinned): clang and lld from LLVM 20.1.2 with the wasi-sdk 25 sysroot |
+| Licences | `third_party/clang-wasm/`, published with the files at `/runner/clang/<version>/LICENSES/` |
+| Hosting | Self-hosted. `scripts/copy-clang.mjs` copies `clang` and `lld` into `public/runner/clang/<version>/` and compresses the sysroot, at the same times as Pyodide. The folder is git-ignored. |
+| Size | 72 MB of files; about 30 MB downloaded with gzip, 26 MB with brotli, the first time |
+| Upgrading | change the version in `package.json` and `CLANG_VERSION` in `src/lib/runner/runner.ts` (a unit test checks they match), then check the licences again and run `e2e/c.spec.ts` |
+
+**How a run works.** One compile worker loads the compiler and is kept. It compiles the program once
+per run; each test then runs the result in a fresh worker with its own WASI shim: standard input,
+output and exit only, **no files**, no command-line arguments, no network. It calls clang as
+`clang`, not through the library's `compile()`, which compiles as C++. Flags: `-std=gnu17 -O0 -Wall
+-fsanitize=undefined -fsanitize-trap=undefined`, an 8 MB stack and at most 256 MB of memory.
+Warnings are shown with the output.
+
+**Mistakes that stop a program.** WebAssembly alone lets a program write through a null pointer or
+past an array and carry on. The trap checks stop those, division by zero and signed overflow. The
+bare WebAssembly message is replaced by one that lists the likely causes; it cannot say which one,
+or on which line.
+
+**What is not caught:** overflowing a `malloc` block, use after free and uninitialised values. A
+program that passes here can still be wrong on a desktop with sanitizers.
+
+**Not tested:** phones, where the download and the compile speed matter most, and Safari and
+Firefox.
+
+## Java and C++ (not offered)
+
+Write-code exercises in these languages can be saved, and stay out of sessions.
 
 | Language | Recommendation | Why |
 | --- | --- | --- |
-| C | **Go** | All ten exercises matched a real compiler and compiles took well under a second. The cost is a large first download. |
 | Java | **No-go for now** | The published teavm-javac files have no `Scanner` and no standard input, and ordinary library calls fail. One of ten exercises ran as written. |
-| C++ | **Not now** | Works with the same toolchain, but has no exceptions and needs a further download to compile quickly. |
+| C++ | **Not now** | Works with the same toolchain as C, but has no exceptions and needs a further download to compile quickly. |
 
-The owner decides each language.
-
-### How it was measured
+### How Java and C were measured (2026-12-21)
 
 - [teavm-javac](https://github.com/konsoletyper/teavm-javac): the four files published on
   teavm.org, dated 2025-06-15. A newer build from source was **not** tried.
@@ -80,6 +105,8 @@ The owner decides each language.
   under the same Content-Security-Policy as the Python worker. No request left the machine.
 
 ### Results
+
+The C column was measured before C was enabled, on the same compiler.
 
 | | Java (teavm-javac) | C (browsercc) |
 | --- | --- | --- |
@@ -94,22 +121,6 @@ The owner decides each language.
 
 Served with brotli, the first fetch at 10 Mbit/s takes about 3 s (Java) or 20 s (C). On
 Vercel Hobby's 100 GB a month, C allows roughly 4,000 first loads. **Phones were not measured.**
-
-### C: what enabling it needs
-
-- **Drive clang directly.** The library's `compile()` runs it as `clang++`, which rejects
-  `-std=c17` and would compile C by C++ rules. Calling `Clang` and `LLD` with `thisProgram: "clang"`
-  works.
-- **Turn on trap checks** (`-O0 -fsanitize=undefined -fsanitize-trap=undefined`). WebAssembly does
-  not stop a program that writes through a null pointer or past an array: at `-O0` without the
-  checks, both
-  ran to the end and printed output. With them, those two and division by zero stop the run, and
-  the ten exercises still matched. The message is only `unreachable`, so the app has to explain it.
-- Heap overflows and use after free were not tested, and these checks are not meant to catch them.
-  A passing run is weaker evidence than on a desktop with sanitizers.
-- **Licences:** the package ships only its own MIT licence. Find and ship the licences of the
-  bundled LLVM, wasi-libc and libc++ before redistributing it.
-- A small project (10 commits). Pin the version and keep the files self-hosted.
 
 ### Java: what failed
 
@@ -134,4 +145,5 @@ Only these points were checked.
 
 ## Not covered here
 
-- Exercises that use the runner (WP-C7, write code): see `docs/api.md`. The runner version stored with an exercise is `runner-1+pyodide-<version>` (`RUNNER_VERSION` in `src/lib/runner/exercise.ts`).
+- Exercises that use the runner (WP-C7, write code): see `docs/api.md`. The runner version stored with an exercise is `runner-1+pyodide-<version>`, or `runner-1+browsercc-<version>` for C (`runnerVersion()` in `src/lib/runner/exercise.ts`).
+- A C or other exercise saved before its language could run has no reference check. It is left out of sessions until the owner opens and saves it in the editor; `npm run release:check` lists those.

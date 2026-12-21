@@ -32,7 +32,7 @@ The app never changes the schema by itself.
 ## 3. Vercel
 
 1. Import the GitHub repository. The framework preset is Next.js; keep the default build command
-   (`npm run build`, which also copies the Python runtime into `public/`).
+   (`npm run build`, which also copies the Python runtime and the C compiler into `public/`).
 2. Add the variables below for **Production**. `BETTER_AUTH_URL` must be the address people use,
    for example `https://your-project.vercel.app`.
 3. Leave Fluid compute on. No cron job is needed: large imports are read in steps by the browser
@@ -82,6 +82,12 @@ Read on **2026-12-21**. Check them again before relying on them.
 
 **Over the limit:** the feature cannot be used again until 30 days have passed, and Vercel can
 pause the team (<https://vercel.com/docs/limits/fair-use-guidelines>, updated 2026-12-15).
+
+**The C compiler** is about 72 MB of static files made during the build, and a student's first C
+run downloads about 30 MB of it (26 MB with brotli), so 100 GB a month covers a few thousand first
+C runs; browsers then keep it. Hobby limits **source** uploads by the Vercel CLI to 100 MB
+(<https://vercel.com/docs/limits>, updated 2026-12-10); the compiler is build output, but no
+deployment with it has been tried.
 
 The account export is streamed so the 4.5 MB response limit should not apply to it; this has not
 been tried on Vercel.

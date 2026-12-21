@@ -127,7 +127,7 @@ Ready-made courses (one per language) a student can copy into their account. The
 ## Limitations
 
 - **Imports:** DOCX, text PDF, PPTX, TXT, Markdown and source files (`.py`, `.java`, `.c`, `.cpp`, `.h`, `.js`). No scanned or image-only pages (no OCR), spreadsheets or notebooks. Detected questions can be wrong, so you review them before publishing.
-- **Running code:** Python and JavaScript only, in your browser. Those results are your own practice record ("self-checked"), never a score. Java, C and C++ cannot be run yet.
+- **Running code:** Python, JavaScript and C, in your browser. Those results are your own practice record ("self-checked"), never a score. Java and C++ cannot be run. The C compiler is a large first download (about 30 MB), does not catch every memory mistake (see `docs/code-runner.md`), and has not been tried on a phone.
 - **No accuracy guarantee:** AI text can be wrong. No AI model has passed this project's evaluation yet (see [docs/release-gates.md](docs/release-gates.md)), and AI is off by default.
 - **Free tiers:** the hosted setup runs on free plans with size and usage limits, pauses when unused, and is not a backup. See [docs/deployment.md](docs/deployment.md).
 - **Tested in:** desktop Chrome and an emulated phone. Not yet tried with a screen reader or on a real phone.
