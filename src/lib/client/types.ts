@@ -334,7 +334,23 @@ export type QueueRewriteView = {
   keyConflict: boolean;
 };
 
-export type ReviewQueueView = { questions: QueueQuestionView[]; rewrites: QueueRewriteView[] };
+export type QueueReportView = {
+  id: string;
+  questionId: string;
+  reason: "wrong_answer" | "unclear" | "broken" | "other";
+  details: string;
+  prompt: string;
+  setId: string;
+  setTitle: string;
+  /** Whether the question was edited after it was reported. */
+  edited: boolean;
+};
+
+export type ReviewQueueView = {
+  questions: QueueQuestionView[];
+  rewrites: QueueRewriteView[];
+  reports?: QueueReportView[];
+};
 
 /** `GET /api/today?courseId=`: the recommended session for one course. Metadata only. */
 export type TodayPlan = {
@@ -359,6 +375,17 @@ export type TodayPlan = {
 
 /** `GET /api/sessions/:id/results`: the finished-session report, from the server's own records. */
 export type SessionResults = {
+  answers: {
+    attemptId: string;
+    questionId: string;
+    prompt: string;
+    pass: number;
+    /** The grade that counts now. */
+    outcome: "correct" | "incorrect" | "uncertain";
+    override: { outcome: "correct" | "incorrect" | "uncertain"; reason: string } | null;
+    reported: boolean;
+    canOverride: boolean;
+  }[];
   sessionId: string;
   mode: string;
   revealMode: RevealMode;

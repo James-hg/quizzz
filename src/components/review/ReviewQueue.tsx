@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ReportedQuestions } from "./ReportedQuestions";
 import { PassageText } from "@/components/PassageText";
 import { apiFetch, errorMessage } from "@/lib/client/api";
 import type {
@@ -305,7 +306,8 @@ function ReviewQueueInner({ courseId, queue }: { courseId: string; queue: Review
     }
   }
 
-  if (queue.questions.length === 0 && queue.rewrites.length === 0) {
+  const reports = queue.reports ?? [];
+  if (queue.questions.length === 0 && queue.rewrites.length === 0 && reports.length === 0) {
     return (
       <p className="muted">
         Nothing is waiting for review. AI-proposed questions, sample questions and AI rewrites show
@@ -316,6 +318,7 @@ function ReviewQueueInner({ courseId, queue }: { courseId: string; queue: Review
 
   return (
     <div className="stack">
+      {reports.length > 0 ? <ReportedQuestions reports={reports} /> : null}
       {queue.questions.length > 0 ? (
         <section className="stack" aria-labelledby="queue-questions">
           <div className="row row-between">

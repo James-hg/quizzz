@@ -560,7 +560,11 @@ describe("rejecting, editing and the queue", () => {
 
     // Another user's course, and your own empty one.
     expect((await queue(courseId, bob)).status).toBe(404);
-    expect((await queue(bobCourseId, bob)).body).toEqual({ questions: [], rewrites: [] });
+    expect((await queue(bobCourseId, bob)).body).toEqual({
+      questions: [],
+      rewrites: [],
+      reports: [],
+    });
     expect((await queue(bobCourseId, alice)).status).toBe(404);
     expect((await queue(courseId, null)).status).toBe(401);
   });

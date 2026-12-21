@@ -8,6 +8,7 @@ import type { Database } from "@/server/db";
 import {
   attempts,
   concepts,
+  gradingOverrides,
   questionConcepts,
   questionRevisions,
   questionSets,
@@ -55,11 +56,13 @@ export async function courseProgress(db: Database, userId: string, courseId: str
     ? await db
         .select({
           attempt: attempts,
+          override: gradingOverrides.outcome,
           type: questionRevisions.type,
           answerKey: questionRevisions.answerKey,
         })
         .from(attempts)
         .innerJoin(questionRevisions, eq(attempts.questionRevisionId, questionRevisions.id))
+        .leftJoin(gradingOverrides, eq(gradingOverrides.attemptId, attempts.id))
         .where(and(eq(attempts.userId, userId), inArray(attempts.questionId, ids)))
     : [];
 
@@ -67,9 +70,9 @@ export async function courseProgress(db: Database, userId: string, courseId: str
     active.map((q) => {
       const facts: AttemptFact[] = answered
         .filter((a) => a.attempt.questionId === q.id)
-        .map(({ attempt, type, answerKey }) => ({
+        .map(({ attempt, override, type, answerKey }) => ({
           pass: attempt.pass,
-          outcome: attempt.gradingOutcome,
+          outcome: override ?? attempt.gradingOutcome,
           role: attempt.activityRole,
           checker: attempt.checkedBy,
           assisted: attempt.assistanceLevel !== "none",

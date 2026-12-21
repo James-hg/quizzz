@@ -89,6 +89,11 @@ and these steps are never scored. Its follow-up is an ordinary session.
 
 Predictions are deliberately not attempts, so nothing that reads attempts can count them.
 
+## Reports and overrides
+
+- **`content_reports`**: who reported which question revision, why, and how it was resolved.
+- **`grading_overrides`**: at most one per attempt: the outcome that counts now and the reason.
+
 ## Who fills these
 
 | Table | Written by |

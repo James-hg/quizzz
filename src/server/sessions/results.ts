@@ -4,6 +4,7 @@ import { assertOwnsSession } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import {
   attempts,
+  gradingOverrides,
   questionRevisions,
   courses,
   questionSets,
@@ -110,8 +111,13 @@ export async function getSessionResults(
     throw conflict("Results are available when the session ends.", "session_in_progress");
   }
 
-  const rows = await db
+  const stored = await db
     .select({
+      attemptId: attempts.id,
+      prompt: questionRevisions.prompt,
+      overrideOutcome: gradingOverrides.outcome,
+      overrideReason: gradingOverrides.reason,
+      status: questions.status,
       questionId: attempts.questionId,
       pass: attempts.pass,
       outcome: attempts.gradingOutcome,
@@ -129,14 +135,36 @@ export async function getSessionResults(
     .innerJoin(questionRevisions, eq(attempts.questionRevisionId, questionRevisions.id))
     .innerJoin(questions, eq(attempts.questionId, questions.id))
     .innerJoin(questionSets, eq(questions.questionSetId, questionSets.id))
+    .leftJoin(gradingOverrides, eq(gradingOverrides.attemptId, attempts.id))
     .where(eq(attempts.sessionId, sessionId));
+
+  // Counts use the grade that stands now.
+  const rows = stored.map((r) => ({ ...r, outcome: r.overrideOutcome ?? r.outcome }));
+  const order = [...session.itemOrder, ...session.retryOrder];
+  const answers = rows
+    .map((r) => ({
+      attemptId: r.attemptId,
+      questionId: r.questionId,
+      prompt: r.prompt,
+      pass: r.pass,
+      outcome: r.outcome,
+      override: r.overrideOutcome
+        ? { outcome: r.overrideOutcome, reason: r.overrideReason! }
+        : null,
+      reported: r.status === "reported",
+      // Practice exams keep their grades, and self-checked code has none to change.
+      canOverride: session.mode !== "exam" && r.checker === "server" && !r.overrideOutcome,
+    }))
+    .sort((a, b) => a.pass - b.pass || order.indexOf(a.questionId) - order.indexOf(b.questionId));
 
   const { first, retry } = tallyAttempts(rows);
   const picks = rows.filter((r) => r.chosenConceptId !== null);
 
   const questionIds = new Set(rows.map((r) => r.questionId));
   const originOf = new Map(rows.map((r) => [r.questionId, r.origin]));
-  const generated = [...originOf.values()].filter((o) => o === "ai_proposed" || o === "ai_variant");
+  const generated = [...originOf.values()].filter(
+    (o) => o === "ai_proposed" || o === "ai_variant" || o === "template_variant",
+  );
 
   // Question sets where first tries went wrong, needed help, or could not be checked. These are
   // question sets, not topics: topic tags arrive with the concept work (C8).
@@ -199,6 +227,7 @@ export async function getSessionResults(
   const notice = examNotes(examDate, schedule, now, tz).join(" ");
 
   return {
+    answers,
     sessionId: session.id,
     mode: session.mode,
     revealMode: session.revealMode,

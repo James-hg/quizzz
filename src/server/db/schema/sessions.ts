@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { QuestionResponse, SessionItemMeta } from "@/lib/schemas";
+import type { ReportReason } from "@/lib/schemas/reports";
 import { user } from "./auth";
 import { courses } from "./courses";
 import {
@@ -24,6 +25,7 @@ import {
   revealMode,
   sessionMode,
   sessionState,
+  questionStatus,
 } from "./enums";
 import { schedulerPolicies } from "./scheduler";
 import { questionRevisions, questionSets, questions } from "./questions";
@@ -128,4 +130,54 @@ export const attempts = pgTable(
     index("attempts_question_id_idx").on(t.questionId),
     index("attempts_question_revision_id_idx").on(t.questionRevisionId),
   ],
+);
+
+/** A student says a question is broken. It leaves practice until they resolve it. */
+export const contentReports = pgTable(
+  "content_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "restrict" }),
+    /** The revision the report is about. */
+    questionRevisionId: uuid("question_revision_id")
+      .notNull()
+      .references(() => questionRevisions.id, { onDelete: "restrict" }),
+    reason: text("reason").$type<ReportReason>().notNull(),
+    details: text("details").notNull().default(""),
+    /** What the question's status was, so dismissing puts it back. */
+    previousStatus: questionStatus("previous_status").notNull(),
+    status: text("status").$type<"open" | "fixed" | "dismissed">().notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("content_reports_question_idx").on(t.questionId),
+    index("content_reports_user_idx").on(t.userId, t.status),
+  ],
+);
+
+/**
+ * A student's recorded disagreement with how an answer was graded. The attempt keeps its own
+ * grade; this is what counts from now on. One per attempt, never changed.
+ */
+export const gradingOverrides = pgTable(
+  "grading_overrides",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "restrict" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    outcome: gradingOutcome("outcome").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("grading_overrides_attempt_uq").on(t.attemptId)],
 );

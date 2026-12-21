@@ -540,3 +540,22 @@ attempts on every read.
 - **Changed answers:** an attempt counts only while its revision's type and answer key match the
   current one. Otherwise it is reported in `outdated`. No attempt is changed or removed.
 - There is no readiness score or grade prediction.
+
+## Reports and disputed grades
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/questions/:id/reports` | `{ reason, details? }` (`wrong_answer`, `unclear`, `broken`, `other`). `201`, or `200` when already open |
+| `POST /api/reports/:id/resolve` | `{ action: "fixed" \| "dismiss" }`. `fixed` needs an edit since the report (`409 not_changed`) |
+| `POST /api/attempts/:id/override` | `{ outcome: "correct" \| "incorrect", reason }` |
+
+Owner only (`404` otherwise).
+
+- **Reported** questions have status `reported`: they are left out of new sessions, lessons and
+  examples, and dropped from a running session if unanswered. Past answers stay. Only resolving
+  the report brings them back. Open reports are listed on the course review page.
+- **Disputed grades:** the attempt is never changed; the override is a separate record with its
+  reason, one per attempt. The review schedule of that question is rebuilt from its stored answers
+  with the override applied (same rule as answering), and topic evidence, progress and session
+  results use the new grade. Not for practice exams, unfinished sessions or self-checked code.
+- A retry that was or was not queued at the time is not changed afterwards.
