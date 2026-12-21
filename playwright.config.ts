@@ -32,6 +32,8 @@ const app = (port: number, env: Record<string, string>) => ({
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",
+  // Again afterwards, so a paused AI provider does not leak into the integration tests.
+  globalTeardown: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
