@@ -29,7 +29,21 @@ export const envSchema = z.object({
     (value) => value === undefined || isLoopbackUrl(value),
     "may only be an address on this machine (127.0.0.1 or localhost)",
   ),
-  STORAGE_DIR: z.string().min(1),
+  // Where uploads are kept: a folder on this machine, or a private Supabase Storage bucket.
+  STORAGE_DRIVER: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["local", "supabase"]).default("local"),
+  ),
+  STORAGE_DIR: optionalString,
+  SUPABASE_URL: optionalString.refine(
+    (value) => value === undefined || value.startsWith("https://") || isLoopbackUrl(value),
+    "must be an https address",
+  ),
+  SUPABASE_SERVICE_ROLE_KEY: optionalString,
+  SUPABASE_BUCKET: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().trim().min(1).default("quizzz"),
+  ),
   // Local-only escape hatch: skip login and act as a built-in local user. Refused in production.
   AUTH_DISABLED: z.preprocess(
     (value) =>
@@ -107,6 +121,16 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   if (!result.success) {
     throw new EnvError(
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
+    );
+  }
+  const required =
+    result.data.STORAGE_DRIVER === "supabase"
+      ? (["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const)
+      : (["STORAGE_DIR"] as const);
+  const missing = required.filter((name) => !result.data[name]);
+  if (missing.length) {
+    throw new EnvError(
+      missing.map((name) => `${name}: required when STORAGE_DRIVER=${result.data.STORAGE_DRIVER}`),
     );
   }
   if (result.data.AUTH_DISABLED && source.NODE_ENV === "production") {

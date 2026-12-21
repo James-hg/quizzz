@@ -75,3 +75,23 @@ describe("GEMINI_BASE_URL", () => {
     }
   });
 });
+
+describe("storage settings", () => {
+  const hosted = {
+    ...valid,
+    STORAGE_DIR: "",
+    STORAGE_DRIVER: "supabase",
+    SUPABASE_URL: "https://abc.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-key",
+  };
+
+  it("needs a folder locally, and the project address and key for Supabase", () => {
+    expect(() => parseEnv({ ...valid, STORAGE_DIR: "" })).toThrow(/STORAGE_DIR/);
+    expect(parseEnv(hosted).SUPABASE_BUCKET).toBe("quizzz");
+    expect(() => parseEnv({ ...hosted, SUPABASE_URL: "" })).toThrow(/SUPABASE_URL/);
+    expect(() => parseEnv({ ...hosted, SUPABASE_SERVICE_ROLE_KEY: "" })).toThrow(
+      /SUPABASE_SERVICE_ROLE_KEY/,
+    );
+    expect(() => parseEnv({ ...hosted, SUPABASE_URL: "http://abc.supabase.co" })).toThrow(/https/);
+  });
+});

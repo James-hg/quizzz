@@ -3,7 +3,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-const SECRET_ENV_NAMES = ["GEMINI_API_KEY", "BETTER_AUTH_SECRET", "DATABASE_URL"];
+const SECRET_ENV_NAMES = [
+  "GEMINI_API_KEY",
+  "BETTER_AUTH_SECRET",
+  "DATABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+];
 
 // Everything under .next/static is downloaded by browsers.
 const STATIC_FILES = /\.(html|rsc|js|css|json|txt|map)$/;
