@@ -10,6 +10,7 @@ export type SessionUser = {
   name: string;
   displayName: string | null;
   timezone: string;
+  reduceMotion: boolean;
 };
 
 async function userFromHeaders(requestHeaders: Headers): Promise<SessionUser | null> {
@@ -17,13 +18,18 @@ async function userFromHeaders(requestHeaders: Headers): Promise<SessionUser | n
   if (isAuthDisabled()) return getLocalUser();
   const result = await getAuth().api.getSession({ headers: requestHeaders });
   if (!result) return null;
-  const u = result.user as typeof result.user & { displayName?: string | null; timezone?: string };
+  const u = result.user as typeof result.user & {
+    displayName?: string | null;
+    timezone?: string;
+    reduceMotion?: boolean;
+  };
   return {
     id: u.id,
     email: u.email,
     name: u.name,
     displayName: u.displayName ?? null,
     timezone: u.timezone ?? "UTC",
+    reduceMotion: u.reduceMotion ?? false,
   };
 }
 

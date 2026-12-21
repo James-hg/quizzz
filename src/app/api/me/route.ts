@@ -19,6 +19,7 @@ const publicFields = {
   name: user.name,
   displayName: user.displayName,
   timezone: user.timezone,
+  reduceMotion: user.reduceMotion,
 };
 
 export const GET = handleRoute(async (request: Request) => {
