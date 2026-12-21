@@ -28,6 +28,7 @@ const ORIGIN_LABEL: Record<string, string> = {
   ai_proposed: "AI-proposed",
   ai_variant: "AI-varied",
   sample: "Sample",
+  template_variant: "From your template",
 };
 
 function Checks({ checks }: { checks: CheckResultView[] }) {

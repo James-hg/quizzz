@@ -426,6 +426,9 @@ export function QuestionEditor({
                       <Link className="btn btn-small" href={`/questions/${q.id}/solutions`}>
                         Worked solutions
                       </Link>
+                      <Link className="btn btn-small" href={`/questions/${q.id}/variants`}>
+                        Variants
+                      </Link>
                       <ConfirmButton
                         label="Delete"
                         disabled={busy}

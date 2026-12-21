@@ -30,7 +30,7 @@ import {
 
 /** Revisions that need the owner's decision: generated or sample content not yet approved. */
 const REVIEWABLE: readonly EvidenceState[] = ["generated_unreviewed", "needs_review"];
-const NON_OWNER_ORIGINS = ["ai_proposed", "ai_variant", "sample"] as const;
+const NON_OWNER_ORIGINS = ["ai_proposed", "ai_variant", "sample", "template_variant"] as const;
 export const MAX_BULK = 50;
 const MAX_QUEUE = 200;
 

@@ -211,6 +211,13 @@
       "when": 1797887523101,
       "tag": "0029_guided_activities",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797887731222,
+      "tag": "0030_question_templates",
+      "breakpoints": true
     }
   ]
 }

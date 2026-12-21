@@ -39,7 +39,14 @@ export async function backfillContentChecks(
     .from(questions)
     .innerJoin(questionRevisions, eq(questions.currentRevisionId, questionRevisions.id))
     .innerJoin(questionSets, eq(questions.questionSetId, questionSets.id))
-    .where(inArray(questionRevisions.origin, ["ai_proposed", "ai_variant", "sample"]));
+    .where(
+      inArray(questionRevisions.origin, [
+        "ai_proposed",
+        "ai_variant",
+        "sample",
+        "template_variant",
+      ]),
+    );
 
   const report: BackfillReport = { checked: 0, failing: [], quarantined: 0 };
   for (const row of rows) {

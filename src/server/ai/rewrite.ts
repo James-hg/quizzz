@@ -17,6 +17,7 @@ import { ApiError } from "@/server/http/errors";
 import { AiInvalidOutput } from "./errors";
 import { DATA_NOT_INSTRUCTIONS, delimitData } from "./prompt";
 import type { AiMessage, AiProvider } from "./provider";
+import { hasTemplate } from "@/server/variants/templates";
 
 export type RewriteProposal = {
   mode: RewriteMode;
@@ -47,6 +48,14 @@ export async function prepareRewrite(
       422,
       "rewrite_not_supported",
       "The rewrite assistant does not work on this kind of question.",
+    );
+  }
+  // Where the owner wrote a template, numbers are varied by computing them, not by the model.
+  if (mode === "vary_numbers" && (await hasTemplate(db, questionId))) {
+    throw new ApiError(
+      409,
+      "use_template",
+      "This question has a template: make variants from it on its Variants page. Their answers are computed, not guessed.",
     );
   }
   if (mode === "vary_numbers" && !hasNumbers(content)) {

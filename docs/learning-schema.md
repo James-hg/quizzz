@@ -72,6 +72,14 @@ one. Two places record that.
 Fading is its own activity, not a planned session: a session item is exactly one scored answer,
 and these steps are never scored. Its follow-up is an ordinary session.
 
+## Variant templates
+
+- **`variant_templates`**: at most one per question: the owner's `spec` (prompt, parameters,
+  answer rule, wrong-answer rules).
+- **`generated_variants`**: each instance: parent question, new question, the values used (unique
+  per parent) and its validation status. The new question's revision has origin
+  `template_variant`.
+
 ## Who fills these
 
 | Table | Written by |

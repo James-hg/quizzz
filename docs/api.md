@@ -471,3 +471,28 @@ their instruction only, never their code.
 - **Evidence:** example and step answers are never attempts, so they count for nothing
   independent. Seeing an example counts as having seen that question, so recalling it the same day
   is not a delayed check. Questions used as examples are excluded rather than deleted.
+
+## Question templates and variants
+
+A template says which values of a question may change and how the answer is computed. Owner only
+(`404` otherwise). No model is involved.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/questions/:id/template` | `{ template, variants }` |
+| `PUT /api/questions/:id/template` | `{ prompt, parameters, answer, distractors? }`. Refused (`400 bad_template`) unless it can make a valid question; returns one `example` |
+| `DELETE /api/questions/:id/template` | Removes it; variants already made stay |
+| `POST /api/questions/:id/variants` | `{ count }` (1 to 10) → `{ created, withheld }`. `withheld` says why fewer were made |
+
+- **Parameters:** `{ name, min, max }` (integers) or `{ name, choices }`. `{name}` in the prompt
+  marks where each goes.
+- **Expressions** (`src/lib/variants/expression.ts`) are declarative, not code: arithmetic with
+  Python's rules, text, comparisons and a short list of functions (`abs`, `min`, `max`, `len`,
+  `str`, `int`, `range_sum`, `range_count`). Each instance's answer is computed from its own
+  values; the parent's answer is never copied.
+- **Variants** are new questions, `excluded`, origin `template_variant`, `needs_review`: they enter
+  the review queue with the content checks and are practised only once approved. They keep the
+  parent's topics. Values are never reused for the same parent, and the parent is never repeated.
+- A question with a template refuses the AI "vary numbers" rewrite (`409 use_template`).
+- **Limit:** templates cover what these expressions can compute. A question whose answer needs a
+  program run has to be written by hand.
