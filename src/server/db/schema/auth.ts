@@ -20,6 +20,8 @@ export const user = pgTable("user", {
   // App profile fields (Better Auth additional fields).
   displayName: text("display_name"),
   timezone: text("timezone").notNull().default("UTC"),
+  /** Turns off animation for this person, on top of the system setting. */
+  reduceMotion: boolean("reduce_motion").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

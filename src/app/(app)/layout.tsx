@@ -6,11 +6,11 @@ import { requirePageUser } from "@/server/auth/page";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requirePageUser();
   return (
-    <>
+    <div data-motion={user.reduceMotion ? "reduce" : undefined}>
       <NavBar name={user.displayName ?? user.name} loginDisabled={isAuthDisabled()} />
-      <main id="main" className="page">
+      <main id="main" className="page" tabIndex={-1}>
         {children}
       </main>
-    </>
+    </div>
   );
 }

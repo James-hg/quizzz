@@ -102,6 +102,7 @@ Component and state tests: `npx vitest run src/components`. The main flow (sign 
 | `npm run test:unit` | Unit and component tests, no database needed |
 | `npm run test:integration` | Integration tests against `TEST_DATABASE_URL` (each test is rolled back) |
 | `npm test` | Both |
+| `npm run e2e` | Build, then browser tests (accessibility, phone widths, keyboard) against `TEST_DATABASE_URL`. Uses the installed Google Chrome; CI installs Chromium |
 | `npm run samples:validate` | Validate sample course fixtures (also runs in CI) |
 | `npm run samples:load -- <language> --email <email>` | Copy a sample course into an account |
 | `npm run worker` | Run background content jobs (large imports). Optional: see "Background jobs" |

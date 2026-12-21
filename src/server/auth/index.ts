@@ -40,6 +40,7 @@ export function createAuth(db: Database, options: AuthOptions) {
         displayName: { type: "string", required: false },
         // Written only by PATCH /api/me, which validates it as an IANA zone.
         timezone: { type: "string", required: false, input: false, defaultValue: "UTC" },
+        reduceMotion: { type: "boolean", required: false, input: false, defaultValue: false },
       },
     },
     advanced: {

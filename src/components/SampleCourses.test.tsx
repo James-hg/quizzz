@@ -64,7 +64,7 @@ describe("SampleCourses", () => {
     const fetchMock = stubFetch(201, { courseId: "course-1", alreadyLoaded: false });
     const user = userEvent.setup();
     render(<SampleCourses samples={[python]} loaded={{}} />);
-    await user.click(screen.getByRole("button", { name: "Add Python basics to my courses" }));
+    await user.click(screen.getByRole("button", { name: "Add to my courses: Python basics" }));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/samples/python/load",
       expect.objectContaining({ method: "POST" }),
@@ -78,17 +78,17 @@ describe("SampleCourses", () => {
       "href",
       "/courses/mine",
     );
-    expect(screen.queryByRole("button", { name: /Add Python basics/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Add Java basics/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add to my courses: Python basics/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add to my courses: Java basics/ })).toBeInTheDocument();
   });
 
   it("shows the server's message and stays on the page when loading fails", async () => {
     stubFetch(404, { error: { code: "not_found", message: "Sample course not found" } });
     const user = userEvent.setup();
     render(<SampleCourses samples={[python]} loaded={{}} />);
-    await user.click(screen.getByRole("button", { name: /Add Python basics/ }));
+    await user.click(screen.getByRole("button", { name: /Add to my courses: Python basics/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Sample course not found");
     expect(push).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Add Python basics/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Add to my courses: Python basics/ })).toBeEnabled();
   });
 });

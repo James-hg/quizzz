@@ -28,3 +28,7 @@ jar
 
 # Local evaluation runs (raw model answers, for human review)
 /evals/runs/
+
+# end-to-end test output
+/test-results/
+/playwright-report/

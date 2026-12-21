@@ -59,5 +59,6 @@ export async function getLocalUser(): Promise<SessionUser> {
     name: row!.name,
     displayName: row!.displayName,
     timezone: row!.timezone,
+    reduceMotion: row!.reduceMotion,
   };
 }
