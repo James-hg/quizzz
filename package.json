@@ -6,9 +6,9 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "node scripts/copy-pyodide.mjs && next dev",
-    "build": "node scripts/copy-pyodide.mjs && next build",
-    "postinstall": "node scripts/copy-pyodide.mjs",
+    "dev": "node scripts/copy-pyodide.mjs && node scripts/copy-clang.mjs && next dev",
+    "build": "node scripts/copy-pyodide.mjs && node scripts/copy-clang.mjs && next build",
+    "postinstall": "node scripts/copy-pyodide.mjs && node scripts/copy-clang.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -35,6 +35,7 @@
   "dependencies": {
     "@supabase/storage-js": "2.121.0",
     "better-auth": "1.7.10",
+    "browsercc": "0.1.1",
     "drizzle-orm": "0.45.4",
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.3",

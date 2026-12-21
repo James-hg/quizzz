@@ -12,6 +12,8 @@ next-env.d.ts
 
 # Pyodide runtime, copied from node_modules by scripts/copy-pyodide.mjs
 /public/runner/pyodide/
+# C compiler, copied from node_modules by scripts/copy-clang.mjs
+/public/runner/clang/
 
 # Local data and reports
 /storage/
