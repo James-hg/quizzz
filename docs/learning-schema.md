@@ -56,6 +56,13 @@ one. Two places record that.
 - **`concept_evidence`**: per `(user, concept)`: `independent_correct`, `assisted_correct`,
   `new_problem_checks`, `last_at`. Independent and assisted outcomes are kept apart on purpose.
 
+## Worked solutions
+
+- **`worked_solutions`**: per question revision: `method_label`, `version`, `status`
+  (`unreviewed`, `human_reviewed`, `superseded`), `origin`. Several per question for other methods.
+- **`solution_steps`**: `ordinal`, `instruction`, `code`, `explanation`, `alternatives`,
+  `depends_on` (earlier ordinals), `source_segment_ids`.
+
 ## Who fills these
 
 | Table | Written by |

@@ -426,3 +426,25 @@ server-checked, `correct` answer counts: `independent_correct` when no help was 
 `assisted_correct` otherwise. Retries, practice, self-checked code and uncertain outcomes never
 count, and an idempotent replay does not count twice. `new_problem_checks` is still unused
 (variants, D3).
+
+## Worked solutions
+
+A worked solution is the ordered steps of one method for one question revision. Owner only
+(another user's question or solution answers `404`); it contains the answer, so responses are
+`no-store`. Code keeps its indentation.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/questions/:id/solutions` | `{ solutions }` with steps; `current: false` when the question changed after it was written |
+| `POST /api/questions/:id/solutions` | `{ methodLabel, steps: [{ instruction, code, explanation?, alternatives?, dependsOn?, sourceSegmentIds? }] }` (2 to 20 steps). `dependsOn` lists earlier step positions; left out means all of them |
+| `PUT /api/solutions/:id` | Saves a new version on the current revision; the old one is kept as `superseded` |
+| `DELETE /api/solutions/:id` | Marks it `superseded` |
+
+Owner-written solutions pass the structural checks above and are stored `human_reviewed`. Only
+reviewed solutions of the current revision are used in activities. There is no AI drafting of
+solutions.
+
+**Step grading** (`src/server/grading/steps.ts`) compares code, ignoring blank lines, common
+indentation and spacing around punctuation. An answer is right when it matches any step that may
+come next in any solution consistent with what is already written: listed alternative wordings,
+independent steps in another order, and another method are all accepted.
