@@ -6,6 +6,7 @@ import { getSchedulerPolicy } from "@/server/db/repositories/scheduler";
 import {
   attempts,
   courses,
+  guidedActivities,
   helpEvents,
   questionRevisions,
   questionSets,
@@ -129,7 +130,21 @@ export async function applyScheduling(
     )
     .orderBy(desc(helpEvents.createdAt))
     .limit(1);
-  const exposures = [lastAttempt?.at, lastHelp?.at].filter((d): d is Date => Boolean(d));
+  // A worked example of this question showed its solution, so it counts as seeing it too.
+  const [lastExample] = await db
+    .select({ at: guidedActivities.updatedAt })
+    .from(guidedActivities)
+    .where(
+      and(
+        eq(guidedActivities.userId, attempt.userId),
+        eq(guidedActivities.questionId, attempt.questionId),
+      ),
+    )
+    .orderBy(desc(guidedActivities.updatedAt))
+    .limit(1);
+  const exposures = [lastAttempt?.at, lastHelp?.at, lastExample?.at].filter((d): d is Date =>
+    Boolean(d),
+  );
   const lastExposureAt = exposures.length
     ? new Date(Math.max(...exposures.map((d) => d.getTime())))
     : null;

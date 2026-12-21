@@ -448,3 +448,26 @@ solutions.
 indentation and spacing around punctuation. An answer is right when it matches any step that may
 come next in any solution consistent with what is already written: listed alternative wordings,
 independent steps in another order, and another method are all accepted.
+
+## Guided examples (worked and faded)
+
+Supported practice on a worked solution. Owner only (`404` otherwise). Blank steps are sent as
+their instruction only, never their code.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/guided` | `{ questionId }`, "walk me through a similar example". `201 { available: true, activity }`, or `200 { available: false, reason }` |
+| `GET /api/guided/:id` | The activity: `level` (blank steps from the end; 0 is a worked example), `steps[{ instruction, state, code, explanation }]`, `remaining`, `canFade` |
+| `POST /api/guided/:id/steps` | `{ answer, idempotencyKey }` → `{ matched, activity }` |
+| `POST /api/guided/:id/support` | `{ action }`: `reveal` the next step, `fade` one more (before answering), or `finish` a read example |
+| `POST /api/guided/:id/follow-up` | `201 { sessionId }`: a different related question as an ordinary scored session; `{ sessionId: null }` when there is none |
+
+- **Which example:** a question with a reviewed solution that shares a topic with the stuck one
+  (else the same question set), preferring a different question. A question still awaiting an
+  answer in a live session is never used, and a live practice exam turns examples off (`403`).
+- **Fading** (`src/server/guided/policy.ts`): the first level comes from the topic's independent
+  recalls (0 recalls: fully worked); success removes one step of support, two or more wrong step
+  answers restore one, a revealed step keeps the level.
+- **Evidence:** example and step answers are never attempts, so they count for nothing
+  independent. Seeing an example counts as having seen that question, so recalling it the same day
+  is not a delayed check. Questions used as examples are excluded rather than deleted.

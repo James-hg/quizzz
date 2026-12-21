@@ -204,6 +204,13 @@
       "when": 1797887245263,
       "tag": "0028_worked_solutions",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797887523101,
+      "tag": "0029_guided_activities",
+      "breakpoints": true
     }
   ]
 }
