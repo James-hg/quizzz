@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { assistanceRank, type AssistanceLevel } from "@/lib/schemas";
 import type { Database } from "@/server/db";
 import { getSchedulerPolicy } from "@/server/db/repositories/scheduler";
@@ -8,6 +8,8 @@ import {
   courses,
   guidedActivities,
   helpEvents,
+  lessonPredictions,
+  topicLessons,
   questionRevisions,
   questionSets,
   questions,
@@ -142,8 +144,21 @@ export async function applyScheduling(
     )
     .orderBy(desc(guidedActivities.updatedAt))
     .limit(1);
-  const exposures = [lastAttempt?.at, lastHelp?.at, lastExample?.at].filter((d): d is Date =>
-    Boolean(d),
+  const [lastLesson] = await db
+    .select({ at: lessonPredictions.resolvedAt })
+    .from(lessonPredictions)
+    .innerJoin(topicLessons, eq(lessonPredictions.lessonId, topicLessons.id))
+    .where(
+      and(
+        eq(topicLessons.userId, attempt.userId),
+        eq(lessonPredictions.questionId, attempt.questionId),
+        isNotNull(lessonPredictions.resolvedAt),
+      ),
+    )
+    .orderBy(desc(lessonPredictions.resolvedAt))
+    .limit(1);
+  const exposures = [lastAttempt?.at, lastHelp?.at, lastExample?.at, lastLesson?.at].filter(
+    (d): d is Date => Boolean(d),
   );
   const lastExposureAt = exposures.length
     ? new Date(Math.max(...exposures.map((d) => d.getTime())))

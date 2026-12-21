@@ -6,6 +6,7 @@ import { assertOwnsTopic } from "@/server/concepts/service";
 import type { Database } from "@/server/db";
 import { studySessions } from "@/server/db/schema";
 import { conflict } from "@/server/http/errors";
+import { markChecked, recentlyShown } from "@/server/lessons/service";
 import { planSession, type Plan } from "@/server/planner";
 import { planMixed, type Limitation } from "@/server/planner/mixed";
 import { courseCounts, loadPlanningData, loadTopicData } from "@/server/planner/queries";
@@ -66,6 +67,10 @@ async function planFor(
   if (input.mode === "learn") {
     const topics = await loadTopicData(db, userId, input.courseId, candidates);
     candidates = topics.candidates.filter((c) => c.topicIds?.includes(input.topicId));
+    // Answering something whose answer was just shown says little, so it waits if others exist.
+    const shown = await recentlyShown(db, userId, new Date(now.getTime() - 86_400_000));
+    const fresh = candidates.filter((c) => !shown.has(c.questionId));
+    if (fresh.length) candidates = fresh;
   }
   const plan = planSession({
     candidates,
@@ -106,6 +111,9 @@ export async function startOrResumeCourseSession(
   await assertOwnsCourse(db, userId, input.courseId);
   const focus = input.mode === "learn" ? input.topicId : null;
   if (focus) await assertOwnsTopic(db, userId, input.courseId, focus);
+
+  // Practising the topic is the later check a lesson on it asked for.
+  if (focus) await markChecked(db, userId, focus, now);
 
   const existing = await findLiveCourseSession(db, userId, input.courseId, input.mode);
   if (existing && existing.focusConceptId === focus) {
