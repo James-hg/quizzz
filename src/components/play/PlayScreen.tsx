@@ -706,24 +706,25 @@ export function PlayScreen({ initial, setTitle }: Props) {
               )}
             </div>
           </form>
-          {helpAllowed &&
-          (phase === "answering" ||
-            (state.feedback?.disclosure !== "none" && state.feedback?.outcome === "incorrect")) ? (
-            <WalkThroughButton
-              key={`walk-${question.questionId}`}
-              questionId={question.questionId}
-              note={phase === "answering" ? "Counts as help with this question." : undefined}
-            />
-          ) : null}
           {helpAllowed ? (
-            <HelpPanel
-              key={`${session.id}-${question.questionId}-${question.pass ?? 1}`}
-              sessionId={session.id}
-              questionId={question.questionId}
-              pass={question.pass ?? 1}
-              canAsk={phase === "answering"}
-              aiStatus={aiStatus}
-            />
+            <div className="stack">
+              <HelpPanel
+                key={`${session.id}-${question.questionId}-${question.pass ?? 1}`}
+                sessionId={session.id}
+                questionId={question.questionId}
+                pass={question.pass ?? 1}
+                canAsk={phase === "answering"}
+                aiStatus={aiStatus}
+              />
+              {phase === "answering" ||
+              (state.feedback?.disclosure !== "none" && state.feedback?.outcome === "incorrect") ? (
+                <WalkThroughButton
+                  key={`walk-${question.questionId}`}
+                  questionId={question.questionId}
+                  note={phase === "answering" ? "Counts as help with this question." : undefined}
+                />
+              ) : null}
+            </div>
           ) : null}
         </div>
       )}

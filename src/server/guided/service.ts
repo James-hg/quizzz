@@ -21,6 +21,7 @@ import {
 } from "@/server/db/schema";
 import { gradeStep, matchCompleted, type Path } from "@/server/grading/steps";
 import { conflict, forbidden, notFound } from "@/server/http/errors";
+import { recentlyShown } from "@/server/lessons/service";
 import { usableSolutions } from "@/server/solutions/service";
 import { nextLevel, startLevel } from "./policy";
 
@@ -496,12 +497,15 @@ export async function followUpQuestion(db: Database, userId: string, activityId:
   const pending = await pendingQuestions(db, userId, activity.courseId);
   const example = pool.find((q) => q.id === activity.questionId);
   if (!example) return null;
+  // "On your own" means a question whose answer was not just shown.
+  const shown = await recentlyShown(db, userId, new Date(Date.now() - 86_400_000));
   const candidates = pool.filter(
     (q) =>
       related(q, example) &&
       q.id !== activity.questionId &&
       q.id !== activity.sourceQuestionId &&
       !pending.has(q.id) &&
+      !shown.has(q.id) &&
       q.type !== "write_code",
   );
   if (candidates.length === 0) return null;

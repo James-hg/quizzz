@@ -190,7 +190,7 @@ describe("a full fade sequence", () => {
     const [quiz] = await db
       .select()
       .from(studySessions)
-      .where(and(eq(studySessions.userId, alice.id), eq(studySessions.state, "active")));
+      .where(and(eq(studySessions.userId, alice.id), eq(studySessions.mode, "quiz")));
     await db
       .update(studySessions)
       .set({ itemOrder: [q[2]!] })
