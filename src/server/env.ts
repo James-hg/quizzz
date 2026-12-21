@@ -7,6 +7,15 @@ const optionalString = z
   .transform((value) => (value === "" ? undefined : value))
   .optional();
 
+function isLoopbackUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export const envSchema = z.object({
   DATABASE_URL: z.string().min(1).pipe(z.url()),
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
@@ -14,6 +23,12 @@ export const envSchema = z.object({
   AI_PROVIDER: z.enum(["gemini", "disabled"]).default("disabled"),
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
+  // Where the model is called, for tests. Only an address on this machine is accepted, so the
+  // setting can never send the API key or a student's text anywhere else.
+  GEMINI_BASE_URL: optionalString.refine(
+    (value) => value === undefined || isLoopbackUrl(value),
+    "may only be an address on this machine (127.0.0.1 or localhost)",
+  ),
   STORAGE_DIR: z.string().min(1),
   // Local-only escape hatch: skip login and act as a built-in local user. Refused in production.
   AUTH_DISABLED: z.preprocess(

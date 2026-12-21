@@ -78,8 +78,12 @@ describe("SampleCourses", () => {
       "href",
       "/courses/mine",
     );
-    expect(screen.queryByRole("button", { name: /Add to my courses: Python basics/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Add to my courses: Java basics/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Add to my courses: Python basics/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Add to my courses: Java basics/ }),
+    ).toBeInTheDocument();
   });
 
   it("shows the server's message and stays on the page when loading fails", async () => {
