@@ -548,6 +548,12 @@ legend {
   gap: 0.5rem;
   align-items: center;
 }
+/* A list of cards: no bullets, and the cards keep their own padding. */
+.cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
 .list {
   list-style: none;
   padding: 0;

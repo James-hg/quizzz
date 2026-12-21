@@ -241,7 +241,7 @@ export function TopicLesson({ initial }: { initial: LessonView }) {
             Guess before you read. Getting these wrong is expected, and it helps what comes next
             stick. Nothing here is scored.
           </p>
-          <ol className="list stack">
+          <ol className="cards stack">
             {lesson.predictions.map((p, i) => (
               <PredictionCard
                 key={p.id}
@@ -273,7 +273,7 @@ export function TopicLesson({ initial }: { initial: LessonView }) {
           </section>
           <section className="stack-sm" aria-labelledby="check-heading">
             <h2 id="check-heading">Check your predictions</h2>
-            <ol className="list stack">
+            <ol className="cards stack">
               {lesson.predictions.map((p) => (
                 <li key={p.id} className="card stack-sm">
                   <QuestionText question={p.question} language={language} />
