@@ -25,7 +25,8 @@ http
       return json(response, 200, reply);
     }
     if (reply.status !== 200) {
-      return json(response, reply.status, { error: { status: "RESOURCE_EXHAUSTED" } });
+      const status = reply.status === 429 ? "RESOURCE_EXHAUSTED" : "UNAVAILABLE";
+      return json(response, reply.status, { error: { status } });
     }
     const wantsJson = body.includes('"responseMimeType":"application/json"');
     const text = wantsJson
