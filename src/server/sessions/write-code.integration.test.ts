@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POST as answerPost } from "@/app/api/sessions/[sessionId]/answers/route";
 import { POST as completePost } from "@/app/api/sessions/[sessionId]/complete/route";
@@ -11,7 +11,7 @@ import { createCourse } from "@/server/content/courses";
 import { createQuestionSet } from "@/server/content/question-sets";
 import { createQuestion } from "@/server/content/questions";
 import { getDb } from "@/server/db";
-import { attempts, reviewStates } from "@/server/db/schema";
+import { attempts, questionRevisions, reviewStates } from "@/server/db/schema";
 import { call } from "@/test/api";
 import { deleteUsers, signUpUser, type TestUser } from "@/test/users";
 
@@ -219,7 +219,6 @@ describe("saving write-code exercises", () => {
 
   it("records when and with which runner the solution last passed", async () => {
     const { question } = await codeSet();
-    const { questionRevisions } = await import("@/server/db/schema");
     const [rev] = await db
       .select()
       .from(questionRevisions)
@@ -240,6 +239,36 @@ describe("where write-code exercises are offered", () => {
       tests: [{ id: "t1", name: "prints 1", kind: "io", expected: "1" }],
       referenceCheck: undefined,
     });
+    const res = await start({ questionSetId: set.id });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("no_playable_questions");
+  });
+
+  const C_EXERCISE = {
+    language: "c",
+    solution: '#include <stdio.h>\nint main(void) { puts("1"); }',
+    starterCode: "",
+    tests: [{ id: "t1", name: "prints 1", kind: "io", expected: "1" }],
+    referenceCheck: { passedTestIds: ["t1"], runnerVersion: "test" },
+  };
+
+  it("offers a checked C exercise in a session", async () => {
+    const { set, question } = await codeSet(C_EXERCISE);
+    const res = await start({ questionSetId: set.id });
+    expect(res.status).toBe(201);
+    expect(res.body.session.items.map((i: { questionId: string }) => i.questionId)).toEqual([
+      question.id,
+    ]);
+  });
+
+  it("leaves out an exercise saved before its language could be run", async () => {
+    const { set, question } = await codeSet(C_EXERCISE);
+    await db
+      .update(questionRevisions)
+      .set({
+        exercise: sql`jsonb_set(${questionRevisions.exercise}, '{referenceChecked}', 'null')`,
+      })
+      .where(eq(questionRevisions.questionId, question.id));
     const res = await start({ questionSetId: set.id });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("no_playable_questions");

@@ -13,7 +13,7 @@ try {
   const unchecked = await uncheckedWriteCode(db);
   if (unchecked.length > 0) {
     console.error(
-      `${unchecked.length} write-code question(s) can be practised without a passing reference check:`,
+      `${unchecked.length} write-code question(s) have no passing reference check, so they are left out of practice until saved again in the editor:`,
     );
     for (const row of unchecked) console.error(`  ${row.questionId}`);
     process.exitCode = 1;

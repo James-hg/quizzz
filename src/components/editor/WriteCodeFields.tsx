@@ -14,8 +14,8 @@ type Props = {
 const LANGUAGES: [WriteCodeDraft["language"], string][] = [
   ["python", "Python"],
   ["javascript", "JavaScript"],
+  ["c", "C"],
   ["java", "Java (can't be run yet)"],
-  ["c", "C (can't be run yet)"],
   ["cpp", "C++ (can't be run yet)"],
 ];
 
@@ -23,6 +23,13 @@ const LANGUAGES: [WriteCodeDraft["language"], string][] = [
 export function WriteCodeFields({ value, onChange, error, failures = [] }: Props) {
   const uid = useId();
   const set = (patch: Partial<WriteCodeDraft>) => onChange({ ...value, ...patch });
+  const isC = value.language === "c";
+  // C is tested only by what the program prints: there is no calling one of its functions.
+  const setLanguage = (language: WriteCodeDraft["language"]) =>
+    set({
+      language,
+      ...(language === "c" ? { tests: value.tests.map((t) => ({ ...t, kind: "io" })) } : {}),
+    });
   const setTest = (index: number, patch: Partial<WriteCodeTestDraft>) =>
     set({ tests: value.tests.map((t, i) => (i === index ? { ...t, ...patch } : t)) });
 
@@ -34,7 +41,7 @@ export function WriteCodeFields({ value, onChange, error, failures = [] }: Props
         <select
           id={`${uid}-lang`}
           value={value.language}
-          onChange={(e) => set({ language: e.target.value as WriteCodeDraft["language"] })}
+          onChange={(e) => setLanguage(e.target.value as WriteCodeDraft["language"])}
         >
           {LANGUAGES.map(([id, label]) => (
             <option key={id} value={id}>
@@ -43,8 +50,11 @@ export function WriteCodeFields({ value, onChange, error, failures = [] }: Props
           ))}
         </select>
         <p className="hint">
-          Students run their code in their browser. Python and JavaScript only for now: other
-          languages can be saved but are not offered to students yet.
+          Students run their code in their browser. Java and C++ can be saved but are not offered to
+          students yet.
+          {isC
+            ? " C is tested by what the program prints, and a run stops on mistakes such as a null pointer, dividing by zero, going past an array or overflowing a signed integer."
+            : ""}
         </p>
       </div>
       <div className="field">
@@ -97,12 +107,16 @@ export function WriteCodeFields({ value, onChange, error, failures = [] }: Props
                 onChange={(e) => setTest(i, { kind: e.target.value as "io" | "call" })}
               >
                 <option value="io">Run the program with input, compare what it prints</option>
-                <option value="call">Call a function, compare what it returns</option>
+                {isC ? null : (
+                  <option value="call">Call a function, compare what it returns</option>
+                )}
               </select>
             </div>
             {test.kind === "io" ? (
               <div className="field">
-                <label htmlFor={`${uid}-stdin-${i}`}>Input (one line per input() call)</label>
+                <label htmlFor={`${uid}-stdin-${i}`}>
+                  {isC ? "Input" : "Input (one line per input() call)"}
+                </label>
                 <textarea
                   id={`${uid}-stdin-${i}`}
                   className="mono"
