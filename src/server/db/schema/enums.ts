@@ -23,6 +23,8 @@ export const revisionOrigin = pgEnum("revision_origin", [
   "ai_proposed",
   "ai_variant",
   "sample",
+  // Computed from an owner's question template: no model involved, still reviewed before use.
+  "template_variant",
 ]);
 export const evidenceStatus = pgEnum("evidence_status", [
   "unresolved",

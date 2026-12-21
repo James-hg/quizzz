@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { TemplateSpec } from "@/lib/variants/template";
 import { user } from "./auth";
 import { courses } from "./courses";
 import { assistanceLevel, evidenceStatus, helpAction, hintOrigin, reviewState } from "./enums";
@@ -316,6 +317,49 @@ export const stepAttempts = pgTable(
   (t) => [
     unique("step_attempts_user_key_uq").on(t.userId, t.idempotencyKey),
     index("step_attempts_activity_idx").on(t.activityId),
+  ],
+);
+
+/** An owner's template on one question: what may vary and how the answer is computed. */
+export const variantTemplates = pgTable(
+  "variant_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Content, not history: it goes with its question when a never-attempted one is deleted.
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    spec: jsonb("spec").$type<TemplateSpec>().notNull(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+    updatedAt: tz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [unique("variant_templates_question_uq").on(t.questionId)],
+);
+
+/** One instance made from a template: its parent, what changed, and that it was checked. */
+export const generatedVariants = pgTable(
+  "generated_variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    parentQuestionId: uuid("parent_question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    /** The new question. */
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    /** The values used, and their canonical text so none is made twice. */
+    params: jsonb("params").$type<Record<string, number | string>>().notNull(),
+    paramsKey: text("params_key").notNull(),
+    validationStatus: text("validation_status").$type<"validated">().notNull().default("validated"),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("generated_variants_values_uq").on(t.parentQuestionId, t.paramsKey),
+    unique("generated_variants_question_uq").on(t.questionId),
   ],
 );
 
