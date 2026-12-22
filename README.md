@@ -85,6 +85,7 @@ The `AI_*` limits are limits of this app, not of the AI provider. Set them withi
 | `/question-sets/:id/edit` | Question editor (every save creates a new revision, and a question can show one picture), AI panel, past sessions. Filter with `?filter=needs-review`, `no-answer` or `excluded`. The assistant box understands edit commands ("rename this set to ...", "add a question", "update question 2", "remove question 3", "shuffle the questions", "shuffle the choices", "create a set called ...") with or without AI; each shows a preview and waits for you to confirm. |
 | `/question-sets/:id/play/:sessionId` | Practice. Reloading resumes where you were. Pick the feedback style when you start: after each answer, only at the end (with a review afterwards), or retry wrong answers once (the correct answer stays hidden until the retry). |
 | `/sessions/:id` | A planned review or exam session over a whole course, with help beside the question (a drawer on narrow screens; none in exam practice) and a results report when it ends. Reloading resumes where you were. |
+| `/try` | A scratchpad to run Python, JavaScript or C. Code boxes across the app have line numbers, colours and automatic indenting; Tab indents (Esc then Tab leaves the box) and Ctrl+Enter runs. |
 | `/settings` | Display name, email, timezone, password. |
 
 With `AI_PROVIDER=disabled` the AI panel says so and everything else works. The play screen never receives answer keys before you submit an answer.
@@ -106,6 +107,7 @@ Component and state tests: `npx vitest run src/components`. The main flow (sign 
 | `npm run e2e` | Build, then browser tests (accessibility, phone widths, keyboard) against `TEST_DATABASE_URL`. Uses the installed Google Chrome; CI installs Chromium |
 | `npm run samples:validate` | Validate sample course fixtures (also runs in CI) |
 | `npm run samples:load -- <language> --email <email>` | Copy a sample course into an account |
+| `npm run errors` | List the crashes the app has recorded. See [docs/error-reports.md](docs/error-reports.md) |
 | `npm run worker` | Run background content jobs (large imports). Optional: see "Background jobs" |
 | `npm run check:bundle` | After `npm run build`, fail if a secret appears in browser-visible output: `.next/static` and the prerendered pages (`.html`, `.rsc`, `.body`, `.meta`) under `.next/server/app`. Also fails if there is nothing to scan |
 
@@ -122,7 +124,7 @@ A failing step is retried up to 3 times with backoff (5 s, then 20 s). A file th
 
 ## Sample courses
 
-Ready-made courses (one per language) a student can copy into their account. The content is written and checked by the project owner; see [fixtures/sample-courses/README.md](fixtures/sample-courses/README.md) for the format and how to add one. With none present, the app shows none.
+Ready-made courses (one per language) a student can copy into their account. The questions are AI-drafted and start as "needs review", so a student sees none in practice until they are approved; see [fixtures/sample-courses/README.md](fixtures/sample-courses/README.md) for the format and how to add one. With none present, the app shows none.
 
 ## Limitations
 

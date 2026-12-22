@@ -129,4 +129,6 @@ never switches to a paid model.
 - Uploads over 4.5 MB are not possible: uploads pass through the server. Sending files straight to
   storage is not built.
 - `npm run worker` is not used.
+- Crashes are recorded in the database. Look with `DATABASE_URL="..." npm run errors` after each
+  release (see `error-reports.md`).
 - Backups are your job: the Free plan is not a backup of student work.
