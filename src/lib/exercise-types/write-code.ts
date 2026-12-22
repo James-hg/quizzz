@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRunnable } from "@/lib/runner/types";
 import { baseContent, commonColumns, commonInput, defineExerciseType } from "./shared";
 
 /**
@@ -7,10 +8,8 @@ import { baseContent, commonColumns, commonInput, defineExerciseType } from "./s
  * the result is self-reported: stored as practice evidence, checked by "self", never scored.
  */
 
-/** Languages the in-browser runner can run today (WP-C6). Others wait for WP-D6. */
-export const RUNNABLE = ["python", "javascript"] as const;
-export const isRunnableLanguage = (language: unknown): boolean =>
-  (RUNNABLE as readonly string[]).includes(String(language));
+/** Languages the in-browser runner can run (see docs/code-runner.md). */
+export const isRunnableLanguage = (language: unknown): boolean => isRunnable(String(language));
 
 const LANGUAGES = ["python", "java", "c", "cpp", "javascript"] as const;
 const COMPARE = ["exact", "trimmed", "float"] as const;
@@ -72,6 +71,13 @@ export const writeCodeContent = z
     const ids = value.tests.map((t) => t.id);
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: "custom", path: ["tests"], message: "two tests share an id" });
+    }
+    if (value.language === "c" && value.tests.some((t) => t.kind === "call")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["tests"],
+        message: "C is tested by what the program prints: use input and output tests",
+      });
     }
     // A runnable exercise is only saved once its solution has passed every test in the runner,
     // so a student never meets an exercise whose own tests cannot be passed.

@@ -6,3 +6,5 @@ package-lock.json
 docker-compose.yml
 drizzle
 public/runner/pyodide
+public/runner/clang
+third_party

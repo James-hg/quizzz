@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CODE_LANGUAGES, highlightCode } from "@/lib/highlight";
 import { questionContentSchema, type QuestionResponse } from "@/lib/schemas";
 import { gradeResponse } from "@/server/grading";
+import { isRunnableLanguage } from "./write-code";
 import { exerciseType, QUESTION_TYPES, type QuestionType } from "./index";
 
 /**
@@ -94,8 +95,8 @@ function questionFor(
       };
     }
     case "write_code": {
-      // Every language can be saved; only Python and JavaScript are checked in the runner.
-      const runnable = language === "python" || language === "javascript";
+      // Every language can be saved; Python, JavaScript and C are checked in the runner.
+      const runnable = isRunnableLanguage(language);
       return {
         content: {
           ...base,

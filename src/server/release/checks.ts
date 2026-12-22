@@ -5,9 +5,9 @@ import type { Database } from "@/server/db";
 import { questionRevisions, questions } from "@/server/db/schema";
 
 /**
- * Write-code exercises that can be practised although their reference solution was never run
- * against the tests. Saving refuses these, so any row here is a release blocker. For one owner's
- * data or all of it, it reads only ids.
+ * Approved write-code exercises whose reference solution was never run against the tests. Saving
+ * refuses these, so they date from before their language could run; sessions leave them out until
+ * they are saved again. Any row is a release blocker. It reads only ids.
  */
 export async function uncheckedWriteCode(db: Database): Promise<{ questionId: string }[]> {
   return db

@@ -1,10 +1,16 @@
-/** Languages the in-browser runner can run today. Java, C and C++ wait for WP-D6. */
-export const RUNNABLE_LANGUAGES = ["python", "javascript"] as const;
+/** Languages the in-browser runner can run. Java and C++ are not offered (docs/code-runner.md). */
+export const RUNNABLE_LANGUAGES = ["python", "javascript", "c"] as const;
 export type RunnableLanguage = (typeof RUNNABLE_LANGUAGES)[number];
 
 export function isRunnable(language: string | null | undefined): language is RunnableLanguage {
   return (RUNNABLE_LANGUAGES as readonly string[]).includes(language ?? "");
 }
+
+/** What to say while a language's runtime is loading for the first time. */
+export const loadingMessage = (language: string) =>
+  language === "c"
+    ? "Loading the C compiler (first time only, about 30 MB)…"
+    : "Loading Python (first time only, a few seconds)…";
 
 /** How output or a return value is compared with what a test expects. */
 export type CompareMode = "exact" | "trimmed" | "float";
@@ -39,6 +45,7 @@ export type TestRun = {
 /** Messages a runner worker sends back. */
 export type WorkerReply =
   | { type: "ready" }
+  | { type: "compiled"; ok: boolean; output: string; program?: Uint8Array }
   | { type: "failed"; error: string }
   | {
       type: "done";

@@ -1,4 +1,5 @@
 import "server-only";
+import { RUNNABLE_LANGUAGES } from "@/lib/runner/types";
 import { usesOptions } from "@/lib/exercise-types";
 import { and, asc, eq, max, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -345,10 +346,11 @@ export async function shuffleOptions(
  * once for the server and the browser).
  */
 /**
- * Write-code exercises in a language the runner cannot run yet (Java, C, C++) have no way to be
- * practised, so they stay out of sessions until WP-D6 enables a runner for them.
+ * Write-code exercises stay out of sessions when they cannot be practised: the runner does not run
+ * the language (Java, C++), or the solution was never run against the tests (one saved before its
+ * language could be run).
  */
-export const runnableOrNotCode = sql`not (${questionRevisions.type} = 'write_code' and coalesce(${questionRevisions.exercise}->>'language', '') not in ('python', 'javascript'))`;
+export const runnableOrNotCode = sql`not (${questionRevisions.type} = 'write_code' and (coalesce(${questionRevisions.exercise}->>'language', '') not in ${RUNNABLE_LANGUAGES} or ${questionRevisions.exercise}->'referenceChecked'->>'at' is null))`;
 
 export async function listPlayableItems(db: Database, setId: string) {
   const rows = await db

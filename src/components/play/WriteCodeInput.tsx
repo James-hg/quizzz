@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { WriteCodeTest } from "@/lib/exercise-types/write-code";
-import { runExercise, type RunnerStatus, type TestVerdict } from "@/lib/runner";
+import { loadingMessage, runExercise, type RunnerStatus, type TestVerdict } from "@/lib/runner";
 
 type Props = {
   language: string;
@@ -116,7 +116,7 @@ export function WriteCodeInput({
         ) : null}
         <span role="status" aria-live="polite" className="small muted">
           {status === "loading"
-            ? "Loading Python (first time only, a few seconds)…"
+            ? loadingMessage(language)
             : status === "running"
               ? "Running…"
               : ran

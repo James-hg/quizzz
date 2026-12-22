@@ -11,7 +11,7 @@ export default async function TryCodePage() {
     <div className="stack page-narrow">
       <h1>Try code</h1>
       <p className="muted">
-        Run Python or JavaScript right here in your browser. Your code is not sent anywhere and
+        Run Python, JavaScript or C right here in your browser. Your code is not sent anywhere and
         nothing is graded. Code can&apos;t use the network, and it is stopped after 5 seconds.
       </p>
       <TryCode />

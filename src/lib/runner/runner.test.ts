@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRunner, PYODIDE_VERSION } from "./runner";
+import { CLANG_VERSION, createRunner, PYODIDE_VERSION } from "./runner";
 import type { WorkerLike, WorkerReply } from "./types";
 
 /** A worker that answers from a script, or never answers (a loop that does not end). */
@@ -43,6 +43,11 @@ describe("runner", () => {
   it("keeps the installed Pyodide version in step with the path it loads from", () => {
     const pkg = JSON.parse(readFileSync("node_modules/pyodide/package.json", "utf8"));
     expect(PYODIDE_VERSION).toBe(pkg.version);
+  });
+
+  it("keeps the installed C compiler version in step with the path it loads from", () => {
+    const pkg = JSON.parse(readFileSync("node_modules/browsercc/package.json", "utf8"));
+    expect(CLANG_VERSION).toBe(pkg.version);
   });
 
   it("reports languages it cannot run as unavailable, without starting a worker", async () => {
@@ -176,5 +181,92 @@ describe("runner", () => {
     });
     expect(result).toMatchObject({ status: "unavailable" });
     expect(result!.stderr).toContain("no wasm");
+  });
+});
+
+describe("runner: C", () => {
+  const io = (id: string) => ({ id, kind: "io" as const });
+  const compiled: WorkerReply = {
+    type: "compiled",
+    ok: true,
+    output: "",
+    program: new Uint8Array([0]),
+  };
+
+  /** A compiler that answers `compile` with `result`, and programs that answer with `program`. */
+  function setup(result: WorkerReply | null, program: () => WorkerReply | null = () => done("1")) {
+    const made: { kind: string; worker: FakeWorker }[] = [];
+    const runner = createRunner({
+      makeWorker: (kind) => {
+        const worker =
+          kind === "c-compile"
+            ? new FakeWorker((msg) =>
+                (msg as { type: string }).type === "init" ? { type: "ready" } : result,
+              )
+            : new FakeWorker(program, true);
+        made.push({ kind, worker });
+        return worker;
+      },
+    });
+    return { runner, made };
+  }
+
+  it("compiles once, runs each test in a fresh worker and keeps the compiler", async () => {
+    const { runner, made } = setup(compiled);
+    const first = await runner.run({ language: "c", code: "x", tests: [io("a"), io("b")] });
+    await runner.run({ language: "c", code: "x", tests: [io("a")] });
+    expect(first.map((r) => [r.status, r.stdout])).toEqual([
+      ["ok", "1"],
+      ["ok", "1"],
+    ]);
+    expect(made.map((m) => m.kind)).toEqual(["c-compile", "c-run", "c-run", "c-run"]);
+    expect(made[0]!.worker.terminated).toBe(false);
+    expect(made.slice(1).every((m) => m.worker.terminated)).toBe(true);
+  });
+
+  it("gives every test the compiler's message when the program does not compile", async () => {
+    const { runner, made } = setup({
+      type: "compiled",
+      ok: false,
+      output: "main.c:1:1: error: expected ';'\n",
+    });
+    const results = await runner.run({ language: "c", code: "x", tests: [io("a"), io("b")] });
+    expect(results.map((r) => r.status)).toEqual(["error", "error"]);
+    expect(results[1]!.stderr).toContain("expected ';'");
+    expect(made).toHaveLength(1);
+  });
+
+  it("puts the compiler's warnings before what the program wrote", async () => {
+    const { runner } = setup({ ...compiled, output: "main.c:2: warning: unused\n" });
+    const [result] = await runner.run({ language: "c", code: "x", tests: [io("a")] });
+    expect(result).toMatchObject({ status: "ok", stderr: "main.c:2: warning: unused\n" });
+  });
+
+  it("stops a program that runs past the time limit, without dropping the compiler", async () => {
+    const { runner, made } = setup(compiled, () => null);
+    const running = runner.run({ language: "c", code: "x", tests: [io("a")] });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const [result] = await running;
+    expect(result!.status).toBe("timeout");
+    expect(made[0]!.worker.terminated).toBe(false);
+    expect(made[1]!.worker.terminated).toBe(true);
+  });
+
+  it("loads the compiler again after it stops answering", async () => {
+    const { runner, made } = setup(null);
+    const running = runner.run({ language: "c", code: "x", tests: [io("a")] });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((await running)[0]!.status).toBe("timeout");
+    expect(made[0]!.worker.terminated).toBe(true);
+  });
+
+  it("does not offer to call a C function", async () => {
+    const { runner } = setup(compiled);
+    const [result] = await runner.run({
+      language: "c",
+      code: "x",
+      tests: [{ id: "a", kind: "call", functionName: "f", args: [] }],
+    });
+    expect(result!.status).toBe("error");
   });
 });

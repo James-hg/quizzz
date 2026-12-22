@@ -12,6 +12,12 @@ import {
 /** Must match the installed `pyodide` package (a unit test checks it). */
 export const PYODIDE_VERSION = "314.0.8";
 const PYODIDE_INDEX = `/runner/pyodide/${PYODIDE_VERSION}/`;
+/** Must match the installed `browsercc` package (a unit test checks it). */
+export const CLANG_VERSION = "0.1.1";
+const CLANG_BASE = `/runner/clang/${CLANG_VERSION}/`;
+/** The C compiler is a much larger first download than Python. */
+const C_LOAD_TIMEOUT_MS = 180_000;
+const COMPILE_TIMEOUT_MS = 30_000;
 /** Loading Python takes a few seconds on a first visit; give up after this. */
 const LOAD_TIMEOUT_MS = 60_000;
 
@@ -29,8 +35,10 @@ export type RunOptions = {
   onResult?: (result: TestRun) => void;
 };
 
+export type WorkerKind = "python" | "javascript" | "c-compile" | "c-run";
+
 export type RunnerDeps = {
-  makeWorker: (language: "python" | "javascript") => WorkerLike;
+  makeWorker: (kind: WorkerKind) => WorkerLike;
   now?: () => number;
 };
 
@@ -79,7 +87,8 @@ const TIMEOUT_MESSAGE = (ms: number) =>
 /**
  * Runs code in a Web Worker in the browser, never on the server. Python keeps one worker (loading
  * the interpreter is slow) and gives each test fresh globals. JavaScript gets a fresh worker per
- * test. A test that runs past the time limit has its worker stopped.
+ * test. C is compiled once per run by a worker that is kept (the compiler is large), and each test
+ * runs the result in a fresh worker. A test that runs past the time limit has its worker stopped.
  */
 export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps) {
   let python: WorkerLike | null = null;
@@ -111,6 +120,141 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
       return "Python took too long to start. Check your connection and try again.";
     });
     return pythonReady;
+  }
+
+  let compiler: WorkerLike | null = null;
+  let compilerReady: Promise<WorkerLike | string> | null = null;
+
+  function dropCompiler() {
+    compiler?.terminate();
+    compiler = null;
+    compilerReady = null;
+  }
+
+  /** The loaded C compiler worker, or an error message. */
+  function loadCompiler(signal?: AbortSignal): Promise<WorkerLike | string> {
+    if (compilerReady) return compilerReady;
+    const worker = makeWorker("c-compile");
+    compiler = worker;
+    compilerReady = exchange(
+      worker,
+      { type: "init", baseURL: CLANG_BASE },
+      C_LOAD_TIMEOUT_MS,
+      signal,
+    ).then((outcome) => {
+      if (outcome.type === "ready") return worker;
+      dropCompiler();
+      if (outcome.type === "stopped") return "stopped";
+      if (outcome.type === "failed" || outcome.type === "crashed") {
+        return `The C compiler could not start: ${outcome.error}`;
+      }
+      return "The C compiler took too long to load. Check your connection and try again.";
+    });
+    return compilerReady;
+  }
+
+  /** The compiled program and the compiler's warnings, or the result every test gets instead. */
+  async function compileC(
+    code: string,
+    limits: RunLimits,
+    signal?: AbortSignal,
+  ): Promise<
+    | { program: Uint8Array; warnings: string }
+    | { failed: { status: TestRun["status"]; stderr: string } }
+  > {
+    const worker = await loadCompiler(signal);
+    if (worker === "stopped") return { failed: { status: "stopped", stderr: "" } };
+    if (typeof worker === "string") {
+      return { failed: { status: "unavailable", stderr: `${worker}\n` } };
+    }
+    const outcome = await exchange(worker, { type: "compile", code }, COMPILE_TIMEOUT_MS, signal);
+    if (outcome.type === "compiled") {
+      const output = outcome.output.slice(0, limits.maxOutput);
+      return outcome.ok && outcome.program
+        ? { program: outcome.program, warnings: output }
+        : { failed: { status: "error", stderr: output } };
+    }
+    dropCompiler();
+    if (outcome.type === "stopped") return { failed: { status: "stopped", stderr: "" } };
+    if (outcome.type === "timeout") {
+      return {
+        failed: { status: "timeout", stderr: "Compiling took too long and was stopped.\n" },
+      };
+    }
+    const error = outcome.type === "crashed" || outcome.type === "failed" ? outcome.error : "";
+    return { failed: { status: "error", stderr: `The compiler failed: ${error}\n` } };
+  }
+
+  async function runCompiled(
+    program: Uint8Array,
+    warnings: string,
+    test: RunTest,
+    limits: RunLimits,
+    signal?: AbortSignal,
+  ): Promise<TestRun> {
+    if (test.kind !== "io") {
+      return blank(test.id, "error", "C is tested by what the program prints, not by one call.\n");
+    }
+    const worker = makeWorker("c-run");
+    try {
+      const started = await exchange(worker, null, LOAD_TIMEOUT_MS, signal);
+      if (started.type !== "ready") {
+        return started.type === "stopped"
+          ? blank(test.id, "stopped")
+          : blank(test.id, "unavailable", "The program could not be started.\n");
+      }
+      const startedAt = now();
+      const outcome = await exchange(
+        worker,
+        { type: "run", program, test, maxOutput: limits.maxOutput },
+        limits.timeMs,
+        signal,
+      );
+      const durationMs = now() - startedAt;
+      if (outcome.type === "done") {
+        const { status, stdout, stderr, truncated } = outcome;
+        return {
+          testId: test.id,
+          status,
+          stdout,
+          stderr: warnings + stderr,
+          truncated,
+          durationMs,
+        };
+      }
+      if (outcome.type === "timeout") {
+        return { ...blank(test.id, "timeout", TIMEOUT_MESSAGE(limits.timeMs)), durationMs };
+      }
+      if (outcome.type === "stopped") return { ...blank(test.id, "stopped"), durationMs };
+      const error = outcome.type === "crashed" || outcome.type === "failed" ? outcome.error : "";
+      return { ...blank(test.id, "error", `The runner failed: ${error}\n`), durationMs };
+    } finally {
+      worker.terminate();
+    }
+  }
+
+  async function runC(
+    { code, tests, signal, onStatus, onResult }: RunOptions,
+    limits: RunLimits,
+  ): Promise<TestRun[]> {
+    if (!compiler) onStatus?.("loading");
+    else onStatus?.("running");
+    const compiled = await compileC(code, limits, signal);
+    const results: TestRun[] = [];
+    for (const test of tests) {
+      let result: TestRun;
+      if ("failed" in compiled) {
+        result = blank(test.id, compiled.failed.status, compiled.failed.stderr);
+      } else if (signal?.aborted) {
+        result = blank(test.id, "stopped");
+      } else {
+        onStatus?.("running");
+        result = await runCompiled(compiled.program, compiled.warnings, test, limits, signal);
+      }
+      results.push(result);
+      onResult?.(result);
+    }
+    return results;
   }
 
   async function runOne(
@@ -169,7 +313,8 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
   }
 
   return {
-    async run({ language, code, tests, limits, signal, onStatus, onResult }: RunOptions) {
+    async run(options: RunOptions) {
+      const { language, code, tests, limits, signal, onStatus, onResult } = options;
       const all: RunLimits = { ...DEFAULT_LIMITS, ...limits };
       if (!isRunnable(language)) {
         return tests.map((t) => {
@@ -182,6 +327,7 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
           return result;
         });
       }
+      if (language === "c") return runC(options, all);
       if (language === "python" && !python) onStatus?.("loading");
       const results: TestRun[] = [];
       for (const test of tests) {
@@ -199,23 +345,30 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
       }
       return results;
     },
-    /** Stops the Python worker, e.g. when leaving the page. */
-    dispose: dropPython,
+    /** Stops the kept workers, e.g. when leaving the page. */
+    dispose() {
+      dropPython();
+      dropCompiler();
+    },
   };
 }
 
 let shared: ReturnType<typeof createRunner> | null = null;
 
+const WORKER_SCRIPTS: Record<WorkerKind, string> = {
+  python: "/runner/python-worker.js",
+  javascript: "/runner/js-worker.js",
+  "c-compile": "/runner/c-compile-worker.js",
+  "c-run": "/runner/c-run-worker.js",
+};
+
 /** The page-wide runner, using the workers served from /runner/. */
 export function browserRunner() {
   shared ??= createRunner({
-    makeWorker: (language) =>
-      new Worker(
-        /* turbopackIgnore: true */ language === "python"
-          ? "/runner/python-worker.js"
-          : "/runner/js-worker.js",
-        { type: "module" },
-      ) as unknown as WorkerLike,
+    makeWorker: (kind) =>
+      new Worker(/* turbopackIgnore: true */ WORKER_SCRIPTS[kind], {
+        type: "module",
+      }) as unknown as WorkerLike,
   });
   return shared;
 }

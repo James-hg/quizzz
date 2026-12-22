@@ -40,8 +40,9 @@ Limits of these:
   way, is not caught.
 - The grader is strict on purpose in places: on the drafts it rejects 3 answers a person might
   accept. That is not a gate failure.
-- Java, C and C++ write-code exercises cannot run, so they are never put in a session and need no
-  check yet.
+- Java and C++ write-code exercises cannot run, so they are never put in a session and need no
+  check. A C exercise saved before C could run has none; it is left out of sessions, and
+  `release:check` reports it until it is saved again.
 - CI's database has test data only. **Run `npm run release:check` against the hosted database
   before a release** (`DATABASE_URL=... npm run release:check`).
 
@@ -68,6 +69,7 @@ Plus 8 smoke cases in `src/test/fixtures/eval-smoke/`, which only test the harne
 | Model unavailable | `e2e/ai.spec.ts`: an error with "Try again", answers are still graded | pass (stand-in model) |
 | Desktop and phone journeys | `e2e/journeys.spec.ts` on desktop Chrome and a Pixel 7 profile; layout at 360, 414 and 1280 px | pass (emulated) |
 | Python and JavaScript run and time out | `e2e/exercises.spec.ts` | pass |
+| C compiles, runs, explains traps and times out | `e2e/c.spec.ts` | pass |
 | Sharing gives the tutor no student data | integration tests, plus a browser share and join | pass |
 
 **Not checked:** a real Gemini model, a real Supabase project or Vercel deployment, a real phone,
