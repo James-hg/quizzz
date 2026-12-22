@@ -158,6 +158,13 @@ describe("playReducer", () => {
       results: [{ testId: "t1", passed: true }],
     });
     // Editing the code makes the earlier results stale, so it cannot be submitted until re-run.
+    // Code kept from before a reload: the same code changes nothing, other code clears results.
+    const ran = state;
+    expect(playReducer(ran, { type: "restore_code", code: ran.write.code })).toBe(ran);
+    expect(playReducer(ran, { type: "restore_code", code: "x" }).write).toEqual({
+      code: "x",
+      results: null,
+    });
     state = playReducer(state, { type: "write_code", code: "def add(a, b):\n    return 0" });
     expect(state.write.results).toBeNull();
     expect(currentResponse(state)).toBeNull();

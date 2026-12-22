@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SolutionsEditor, type SolutionView } from "@/components/editor/SolutionsEditor";
 import { idParam, orNotFound, requirePageUser } from "@/server/auth/page";
+import { getCourse } from "@/server/content/courses";
+import { getQuestionSet } from "@/server/content/question-sets";
 import { getQuestion } from "@/server/content/questions";
 import { getDb } from "@/server/db";
 import { listSolutions } from "@/server/solutions/service";
@@ -18,6 +20,8 @@ export default async function SolutionsPage({
   const db = getDb();
   const questionId = await idParam(params, "questionId");
   const question = await orNotFound(getQuestion(db, user.id, questionId));
+  const set = await getQuestionSet(db, user.id, question.questionSetId);
+  const course = await getCourse(db, user.id, set.courseId);
   const solutions = await listSolutions(db, user.id, questionId);
   return (
     <div className="stack page-narrow">
@@ -33,6 +37,7 @@ export default async function SolutionsPage({
       </p>
       <SolutionsEditor
         questionId={questionId}
+        language={course.language}
         solutions={JSON.parse(JSON.stringify(solutions)) as SolutionView[]}
       />
     </div>

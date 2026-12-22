@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { CodeEditor } from "../code/CodeEditor";
 import { emptyTest, type WriteCodeDraft, type WriteCodeTestDraft } from "./write-code-draft";
 
 type Props = {
@@ -59,25 +60,24 @@ export function WriteCodeFields({ value, onChange, error, failures = [] }: Props
       </div>
       <div className="field">
         <label htmlFor={`${uid}-starter`}>Starter code (optional)</label>
-        <textarea
+        <CodeEditor
           id={`${uid}-starter`}
-          className="mono"
-          style={{ minHeight: "5rem" }}
-          spellCheck={false}
+          language={value.language}
+          rows={4}
           value={value.starterCode}
-          onChange={(e) => set({ starterCode: e.target.value })}
+
+          onChange={(starterCode) => set({ starterCode })}
         />
       </div>
       <div className="field">
         <label htmlFor={`${uid}-solution`}>Reference solution</label>
-        <textarea
+        <CodeEditor
           id={`${uid}-solution`}
-          className="mono"
-          style={{ minHeight: "6rem" }}
-          spellCheck={false}
+          language={value.language}
+          rows={6}
           value={value.solution}
-          aria-invalid={error ? true : undefined}
-          onChange={(e) => set({ solution: e.target.value })}
+          invalid={Boolean(error)}
+          onChange={(solution) => set({ solution })}
         />
         <p className="hint">
           Only you see this until a student has answered. When you save, it is run against every

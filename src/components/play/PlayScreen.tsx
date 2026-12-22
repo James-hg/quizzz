@@ -23,6 +23,7 @@ import { HelpPanel } from "./HelpPanel";
 import { ReportButton } from "./ReportButton";
 import { WalkThroughButton } from "../learn/WalkThroughButton";
 import { BugFixInput } from "./BugFixInput";
+import { clearDraft, draftKey, readDraft, saveDraft } from "./code-draft";
 import { WriteCodeInput } from "./WriteCodeInput";
 import { ParsonsInput } from "./ParsonsInput";
 import { orderedLines, ResultsReview } from "./review";
@@ -289,6 +290,18 @@ export function PlayScreen({ initial, setTitle }: Props) {
     shownRef.current = shown;
   }, [shown]);
 
+  // Code being written survives a reload, and a pause (which loads the question afresh).
+  const codeKey = question ? draftKey(session.id, question.questionId, question.pass ?? 1) : null;
+  useEffect(() => {
+    const kept = codeKey ? readDraft(codeKey) : null;
+    if (kept !== null) dispatch({ type: "restore_code", code: kept });
+  }, [codeKey, session]);
+
+  function editCode(type: "write_code" | "fix_code", code: string, original: string) {
+    if (codeKey) saveDraft(codeKey, code, original);
+    dispatch({ type, code });
+  }
+
   // Whether AI help can be used right now. Practice never depends on it, so a failure is silent.
   useEffect(() => {
     if (!helpAllowed) return;
@@ -323,6 +336,7 @@ export function PlayScreen({ initial, setTitle }: Props) {
           ...(state.method ? { methodChoice: state.method } : {}),
         },
       });
+      if (codeKey) clearDraft(codeKey);
       dispatch({ type: "submit_ok", result, progress, requeued });
     } catch (e) {
       dispatch({ type: "submit_fail", error: errorMessage(e) });
@@ -645,18 +659,23 @@ export function PlayScreen({ initial, setTitle }: Props) {
                     runnable={question.writeCode.runnable}
                     value={state.write}
                     disabled={phase !== "answering"}
-                    onCode={(code) => dispatch({ type: "write_code", code })}
+                    onCode={(code) =>
+                      editCode("write_code", code, question.writeCode?.starterCode ?? "")
+                    }
                     onResults={(results) => dispatch({ type: "write_results", results })}
                   />
                 ) : responseKindOf(question.type) === "code_fix" ? (
                   <BugFixInput
                     code={question.codeSnippet ?? ""}
+                    language={session.language}
                     askForLine={question.bugFix?.askForLine ?? true}
                     value={state.fix}
                     disabled={phase !== "answering"}
                     onPickLine={(line) => dispatch({ type: "fix_line", line })}
-                    onCode={(code) => dispatch({ type: "fix_code", code })}
-                    onReset={() => dispatch({ type: "fix_code", code: question.codeSnippet ?? "" })}
+                    onCode={(code) => editCode("fix_code", code, question.codeSnippet ?? "")}
+                    onReset={() =>
+                      editCode("fix_code", question.codeSnippet ?? "", question.codeSnippet ?? "")
+                    }
                   />
                 ) : responseKindOf(question.type) === "blanks" ? (
                   <div className="stack-sm">

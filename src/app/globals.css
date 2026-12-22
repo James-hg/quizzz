@@ -344,28 +344,28 @@ textarea {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.code .hljs-keyword,
-.code .hljs-literal,
-.code .hljs-meta {
+.hljs-keyword,
+.hljs-literal,
+.hljs-meta {
   color: var(--code-keyword);
 }
-.code .hljs-string,
-.code .hljs-char {
+.hljs-string,
+.hljs-char {
   color: var(--code-string);
 }
-.code .hljs-comment {
+.hljs-comment {
   color: var(--code-comment);
   font-style: italic;
 }
-.code .hljs-number {
+.hljs-number {
   color: var(--code-number);
 }
-.code .hljs-title,
-.code .hljs-function {
+.hljs-title,
+.hljs-function {
   color: var(--code-title);
 }
-.code .hljs-built_in,
-.code .hljs-type {
+.hljs-built_in,
+.hljs-type {
   color: var(--code-builtin);
 }
 [aria-invalid="true"] {
@@ -819,6 +819,103 @@ legend {
   white-space: pre;
   overflow-x: auto;
   tab-size: 4;
+}
+
+/* Code editor: a see-through text box over a coloured copy of its text. Both must be laid out
+   exactly alike, so everything that affects the text's size is set once, on the parent. */
+.code-editor {
+  max-height: min(32rem, 70vh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  tab-size: 4;
+}
+.code-editor:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.code-editor[data-invalid] {
+  border-color: var(--danger);
+}
+.code-editor[data-disabled] {
+  background: var(--surface-2);
+}
+.code-editor-inner {
+  /* As wide as the longest line, so the line numbers stay in view while scrolling sideways. */
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+}
+.code-editor-numbers {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 2.5rem;
+  padding: 0.5rem;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+.code-editor-body {
+  position: relative;
+  flex: 1 0 auto;
+}
+.code-editor-layer,
+.code-editor textarea {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.5rem 1rem 0.5rem 0.5rem;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  tab-size: inherit;
+  white-space: pre;
+}
+.code-editor-layer {
+  visibility: hidden;
+}
+.code-editor-layer code {
+  font: inherit;
+}
+.code-editor textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  outline: none;
+}
+.code-editor-live .code-editor-layer {
+  visibility: visible;
+}
+.code-editor-live textarea {
+  /* Only the fill is hidden: the caret and the text itself stay as they are. */
+  -webkit-text-fill-color: transparent;
+}
+/* iPhones zoom the page in when a smaller text box is focused. */
+@media (pointer: coarse) {
+  .code-editor {
+    font-size: 1rem;
+  }
+}
+/* High-contrast mode paints the text box itself, so the copy would double the text. */
+@media (forced-colors: active) {
+  .code-editor-live .code-editor-layer {
+    visibility: hidden;
+  }
+  .code-editor-live textarea {
+    -webkit-text-fill-color: currentcolor;
+  }
 }
 
 /* Code runner output */

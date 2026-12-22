@@ -333,6 +333,7 @@ export function QuestionEditor({
                   <div style={{ marginTop: "0.75rem" }}>
                     <QuestionForm
                       initial={draftFromQuestion(q)}
+                      language={language}
                       submitLabel="Save as new revision"
                       showApprove={q.origin !== "original"}
                       busy={busy}
@@ -458,6 +459,7 @@ export function QuestionEditor({
           <h2>New question</h2>
           <QuestionForm
             initial={emptyDraft()}
+            language={language}
             submitLabel="Add question"
             showApprove={false}
             busy={busyId === "new"}

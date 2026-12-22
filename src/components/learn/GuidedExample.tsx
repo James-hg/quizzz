@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/client/api";
 import type { GuidedView } from "@/server/guided/service";
 import { CodeBlock } from "../code/CodeBlock";
+import { CodeEditor } from "../code/CodeEditor";
 import { Alert } from "../ui/Alert";
 
 type Feedback = { matched: boolean } | null;
@@ -115,20 +116,19 @@ export function GuidedExample({
                   if (answer.trim()) void check();
                 }}
               >
-                <label className="field">
-                  <span>Your code for this step</span>
-                  <textarea
-                    className="mono"
+                <div className="field">
+                  <label htmlFor="step-code">Your code for this step</label>
+                  <CodeEditor
+                    id="step-code"
+                    language={language}
                     rows={3}
-                    spellCheck={false}
-                    autoCapitalize="off"
                     value={answer}
-                    onChange={(e) => {
-                      setAnswer(e.target.value);
+                    onChange={(value) => {
+                      setAnswer(value);
                       key.current = null;
                     }}
                   />
-                </label>
+                </div>
                 <div className="row">
                   <button
                     type="submit"

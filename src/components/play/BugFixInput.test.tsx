@@ -15,6 +15,7 @@ function Harness({ askForLine = true }: { askForLine?: boolean }) {
     <>
       <BugFixInput
         code={CODE}
+        language="python"
         askForLine={askForLine}
         value={value}
         disabled={false}
@@ -53,8 +54,10 @@ describe("BugFixInput", () => {
     const box = screen.getByLabelText("Your fixed code");
     expect(box).toHaveFocus();
     await user.clear(box);
-    await user.type(box, "x = 1{Enter}if x == 1:{Enter}    print(x)");
+    await user.type(box, "x = 1{Enter}if x == 1:{Enter}print(x)");
     expect(current().code).toBe("x = 1\nif x == 1:\n    print(x)");
+    // Tab indents here, so Esc comes first.
+    await user.keyboard("{Escape}");
     await user.tab();
     expect(box).not.toHaveFocus();
 
