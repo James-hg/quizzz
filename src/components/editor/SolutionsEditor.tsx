@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/client/api";
+import { CodeEditor } from "../code/CodeEditor";
 import { ConfirmButton } from "../ConfirmButton";
 import { Alert } from "../ui/Alert";
 
@@ -68,9 +69,12 @@ const toDraft = (s: SolutionView): Draft => ({
 
 export function SolutionsEditor({
   questionId,
+  language = null,
   solutions,
 }: {
   questionId: string;
+  /** The course language, for colours. */
+  language?: string | null;
   solutions: SolutionView[];
 }) {
   const router = useRouter();
@@ -192,13 +196,13 @@ export function SolutionsEditor({
               </div>
               <div className="field">
                 <label htmlFor={`code-${i}`}>Code</label>
-                <textarea
+                <CodeEditor
                   id={`code-${i}`}
-                  className="mono"
-                  spellCheck={false}
+                  language={language}
+                  rows={3}
                   value={step.code}
                   required
-                  onChange={(e) => setStep(i, { code: e.target.value })}
+                  onChange={(code) => setStep(i, { code })}
                 />
               </div>
               <div className="field">

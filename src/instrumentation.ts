@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /** Runs once when the server starts. */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -10,3 +12,16 @@ export async function register() {
     console.error("could not remove queued files", error);
   }
 }
+
+/**
+ * Errors Next.js catches itself, mostly while rendering a page. API routes answer with their own
+ * error shape and record theirs in `handleRoute`.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // The student closed the page or moved on.
+  if (error instanceof Error && (error.name === "AbortError" || error.message === "aborted"))
+    return;
+  const { recordServerError } = await import("@/server/app-errors/record");
+  await recordServerError(error, `${request.method} ${context.routePath}`);
+};

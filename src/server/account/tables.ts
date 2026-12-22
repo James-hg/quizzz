@@ -83,7 +83,8 @@ export const OWNED_TABLES: OwnedTable[] = [
 
 /**
  * Tables with no user content of their own: server-wide state, login throttling and one-time
- * verification values (removed by identifier on deletion), and the deletion queue.
+ * verification values (removed by identifier on deletion), the deletion queue, and crash
+ * reports, which hold no user id.
  */
 export const SHARED_TABLES = [
   "ai_provider_state",
@@ -91,4 +92,5 @@ export const SHARED_TABLES = [
   "rate_limit",
   "verification",
   "pending_file_deletions",
+  "app_errors",
 ];

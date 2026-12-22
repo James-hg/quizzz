@@ -28,6 +28,7 @@
     "content:backfill": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/backfill-content-checks.ts",
     "eval": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval.ts",
     "release:check": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/release-check.ts",
+    "errors": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/errors.ts",
     "worker": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/worker.ts",
     "samples:load": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/samples-load.ts",
     "e2e": "npm run build && playwright test"

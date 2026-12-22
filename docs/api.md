@@ -573,6 +573,12 @@ it. Deletion is one transaction. The stored files are listed in `pending_file_de
 and removed afterwards; if the server stops in between, it finishes at its next start. Copies that
 other people made of your shared sets are theirs and stay.
 
+## Error reports
+
+`POST /api/errors` with `{ name, message, stack?, path }`, sent by the app itself when a page
+crashes. `204`, also when the hourly limit is reached and nothing is saved. `401` when signed out. See
+[error-reports.md](error-reports.md).
+
 ## Accessibility preference
 
 `PATCH /api/me` also takes `reduceMotion` (boolean, default `false`): turns animations off for the

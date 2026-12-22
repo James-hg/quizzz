@@ -14,6 +14,7 @@ import {
 } from "./draft";
 import type { QuestionType } from "@/lib/client/types";
 import { ImageField } from "./ImageField";
+import { CodeEditor } from "../code/CodeEditor";
 import { WriteCodeFields } from "./WriteCodeFields";
 import { runExercise, runnerVersion } from "@/lib/runner";
 import { isRunnableLanguage, type WriteCodeTest } from "@/lib/exercise-types/write-code";
@@ -29,6 +30,8 @@ import {
 
 type Props = {
   initial: QuestionDraft;
+  /** The course language, for colours in the code boxes. */
+  language?: string | null;
   submitLabel: string;
   busy?: boolean;
   serverError?: string | null;
@@ -68,6 +71,7 @@ function errorLine(stderr: string): string | undefined {
 
 export function QuestionForm({
   initial,
+  language = null,
   submitLabel,
   busy,
   serverError,
@@ -230,12 +234,11 @@ export function QuestionForm({
 
       <div className="field">
         <label htmlFor={`${uid}-code`}>{isBugFix ? "Buggy code" : "Code (optional)"}</label>
-        <textarea
+        <CodeEditor
           id={`${uid}-code`}
-          className="mono"
+          language={language}
           value={draft.codeSnippet}
-          onChange={(e) => set({ codeSnippet: e.target.value })}
-          spellCheck={false}
+          onChange={(codeSnippet) => set({ codeSnippet })}
         />
       </div>
 
@@ -363,14 +366,13 @@ export function QuestionForm({
           <legend>Lines</legend>
           <div className="field">
             <label htmlFor={`${uid}-parsons-solution`}>Solution, in order</label>
-            <textarea
+            <CodeEditor
               id={`${uid}-parsons-solution`}
-              className="mono"
-              style={{ minHeight: "8rem" }}
-              spellCheck={false}
+              language={language}
+              rows={5}
               value={draft.parsons.solution}
-              aria-invalid={errors.parsons ? true : undefined}
-              onChange={(e) => set({ parsons: { ...draft.parsons, solution: e.target.value } })}
+              invalid={Boolean(errors.parsons)}
+              onChange={(solution) => set({ parsons: { ...draft.parsons, solution } })}
             />
             <p className="hint">
               One line of code per line. Indentation is kept and becomes the indent level. Students
@@ -435,17 +437,15 @@ export function QuestionForm({
               <label htmlFor={`${uid}-fix-${i}`}>
                 {i === 0 ? "Fixed code" : `Another accepted fix (${i + 1})`}
               </label>
-              <textarea
+              <CodeEditor
                 id={`${uid}-fix-${i}`}
-                className="mono"
-                style={{ minHeight: "6rem" }}
-                spellCheck={false}
+                language={language}
                 value={fix}
-                onChange={(e) =>
+                onChange={(code) =>
                   set({
                     bugFix: {
                       ...draft.bugFix,
-                      fixes: draft.bugFix.fixes.map((f, j) => (j === i ? e.target.value : f)),
+                      fixes: draft.bugFix.fixes.map((f, j) => (j === i ? code : f)),
                     },
                   })
                 }

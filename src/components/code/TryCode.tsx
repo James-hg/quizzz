@@ -8,6 +8,7 @@ import {
   type RunnerStatus,
   type TestRun,
 } from "@/lib/runner";
+import { CodeEditor } from "./CodeEditor";
 
 const LABEL: Record<RunnableLanguage, string> = {
   python: "Python",
@@ -78,16 +79,13 @@ export function TryCode({ initialLanguage = "python" }: { initialLanguage?: Runn
       </div>
       <div className="field">
         <label htmlFor={`${id}-code`}>Code</label>
-        <textarea
+        <CodeEditor
           id={`${id}-code`}
-          className="code-input"
+          language={language}
           rows={10}
           value={code}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          onChange={(e) => setCode(e.target.value)}
+          onChange={setCode}
+          onRun={busy ? undefined : run}
         />
       </div>
       <div className="field">

@@ -1,10 +1,12 @@
 "use client";
 
 import { useId } from "react";
+import { CodeEditor } from "../code/CodeEditor";
 
 type Props = {
   /** The buggy program as shown. */
   code: string;
+  language?: string | null;
   askForLine: boolean;
   value: { selectedLines: number[]; code: string };
   disabled: boolean;
@@ -15,11 +17,11 @@ type Props = {
 
 /**
  * Find and fix the bug: pick the wrong line(s) (toggle buttons, so it works with a keyboard and
- * a screen reader), then edit a copy of the program. Tab moves focus as usual instead of typing a
- * tab, so keyboard users are never trapped in the editor; indent with spaces.
+ * a screen reader), then edit a copy of the program.
  */
 export function BugFixInput({
   code,
+  language = null,
   askForLine,
   value,
   disabled,
@@ -68,21 +70,14 @@ export function BugFixInput({
       ) : null}
       <div className="field">
         <label htmlFor={fixId}>Your fixed code</label>
-        <textarea
+        <CodeEditor
           id={fixId}
-          className="code-input"
+          language={language}
+          rows={Math.max(lines.length + 1, 4)}
           value={value.code}
-          rows={Math.min(Math.max(lines.length + 1, 4), 20)}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
           disabled={disabled}
-          onChange={(e) => onCode(e.target.value)}
+          onChange={onCode}
         />
-        <p className="small muted">
-          Edit the code above. Tab moves to the next control; indent with spaces.
-        </p>
       </div>
       {changed && !disabled ? (
         <button type="button" className="btn" onClick={onReset}>

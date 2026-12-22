@@ -1,10 +1,23 @@
 "use client";
 
-export default function ErrorPage({ retry }: { error: Error; retry: () => void }) {
+import { useEffect } from "react";
+import { reportClientError } from "@/lib/client/report-error";
+
+export default function ErrorPage({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
+  useEffect(() => {
+    // One with a digest happened on the server, which has already recorded the real message.
+    if (!error?.digest) reportClientError(error);
+  }, [error]);
   return (
     <div className="card empty" role="alert">
       <h1>Something went wrong</h1>
-      <p>We could not load this page. Your work is saved.</p>
+      <p>We could not load this page. Your submitted answers are saved.</p>
       <button type="button" className="btn btn-primary" onClick={() => retry()}>
         Try again
       </button>

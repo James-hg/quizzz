@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { WriteCodeTest } from "@/lib/exercise-types/write-code";
 import { loadingMessage, runExercise, type RunnerStatus, type TestVerdict } from "@/lib/runner";
+import { CodeEditor } from "../code/CodeEditor";
 
 type Props = {
   language: string;
@@ -68,6 +69,7 @@ export function WriteCodeInput({
   }
 
   const busy = status !== "idle";
+  const canRun = !disabled && !busy && runnable && value.code.trim() !== "";
   const ran = value.results !== null;
   const passedCount = value.results?.filter((r) => r.passed).length ?? 0;
   return (
@@ -80,28 +82,19 @@ export function WriteCodeInput({
       ) : null}
       <div className="field">
         <label htmlFor={`${id}-code`}>Your {LANGUAGE_NAME[language] ?? language} code</label>
-        <textarea
+        <CodeEditor
           id={`${id}-code`}
-          className="code-input"
+          language={language}
+          rows={6}
           value={value.code}
-          rows={Math.min(Math.max(value.code.split("\n").length + 1, 6), 24)}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
           disabled={disabled}
-          onChange={(e) => onCode(e.target.value)}
+          onChange={onCode}
+          onRun={canRun ? run : undefined}
         />
-        <p className="small muted">Tab moves to the next control; indent with spaces.</p>
       </div>
 
       <div className="row">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={run}
-          disabled={disabled || busy || !runnable || value.code.trim() === ""}
-        >
+        <button type="button" className="btn btn-primary" onClick={run} disabled={!canRun}>
           Run tests
         </button>
         {busy ? (

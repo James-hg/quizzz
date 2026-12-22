@@ -48,6 +48,8 @@ export type PlayAction =
   | { type: "write_results"; results: { testId: string; passed: boolean }[] }
   | { type: "fix_line"; line: number }
   | { type: "fix_code"; code: string }
+  /** Code kept in this browser from before a reload or a pause. */
+  | { type: "restore_code"; code: string }
   | { type: "submit_start"; key: string }
   | {
       type: "submit_ok";
@@ -194,6 +196,17 @@ export function playReducer(state: PlayState, action: PlayAction): PlayState {
       return state.phase === "answering"
         ? { ...state, fix: { ...state.fix, code: action.code }, error: null }
         : state;
+    case "restore_code": {
+      if (state.phase !== "answering" || !state.session.current) return state;
+      const kind = responseKindOf(state.session.current.type);
+      if (kind === "code_run" && state.write.code !== action.code) {
+        return { ...state, write: { code: action.code, results: null } };
+      }
+      if (kind === "code_fix" && state.fix.code !== action.code) {
+        return { ...state, fix: { ...state.fix, code: action.code } };
+      }
+      return state;
+    }
     case "submit_start":
       if (state.phase !== "answering") return state;
       return {

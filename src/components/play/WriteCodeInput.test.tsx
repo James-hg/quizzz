@@ -75,7 +75,7 @@ describe("WriteCodeInput", () => {
 
     const box = screen.getByLabelText("Your Python code");
     await user.clear(box);
-    await user.type(box, "def add(a, b):{Enter}    return a + b");
+    await user.type(box, "def add(a, b):{Enter}return a + b");
     const run = screen.getByRole("button", { name: "Run tests" });
     run.focus();
     await user.keyboard("{Enter}");
