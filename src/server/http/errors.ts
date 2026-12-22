@@ -64,7 +64,18 @@ export function handleRoute<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (response.status === 500) {
+        const request: unknown = args[0];
+        const route =
+          request instanceof Request
+            ? `${request.method} ${new URL(request.url).pathname}`
+            : undefined;
+        // Loaded only when needed: it brings in the database.
+        const { recordServerError } = await import("@/server/app-errors/record");
+        await recordServerError(error, route);
+      }
+      return response;
     }
   };
 }

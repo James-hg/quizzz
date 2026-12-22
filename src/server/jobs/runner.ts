@@ -1,4 +1,5 @@
 import "server-only";
+import { recordServerError } from "@/server/app-errors/record";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/server/db";
 import { contentJobs } from "@/server/db/schema";
@@ -182,7 +183,10 @@ async function recordFailure(
   const failures = job.attempts + 1;
   const permanent = error instanceof PermanentJobError;
   const final = permanent || failures >= job.maxAttempts;
-  if (!permanent) console.error(`content job ${job.id} step failed`, error);
+  if (!permanent) {
+    console.error(`content job ${job.id} step failed`, error);
+    await recordServerError(error, `job ${job.type}`);
+  }
   const message = permanent ? error.message : final ? GENERIC_FINAL_ERROR : GENERIC_ERROR;
   return db.transaction(async (tx) => {
     const database = tx as unknown as Database;

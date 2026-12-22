@@ -260,6 +260,24 @@ describe("runner: C", () => {
     expect(made[0]!.worker.terminated).toBe(true);
   });
 
+  it("tells the app when the compiler cannot load, but not when the student stops it", async () => {
+    const onLoadFailure = vi.fn();
+    const failing = createRunner({
+      makeWorker: () => new FakeWorker(() => ({ type: "failed", error: "no memory" })),
+      onLoadFailure,
+    });
+    await failing.run({ language: "c", code: "x", tests: [io("a")] });
+    expect(onLoadFailure).toHaveBeenCalledWith("The C compiler could not start: no memory");
+
+    onLoadFailure.mockClear();
+    const stop = new AbortController();
+    const slow = createRunner({ makeWorker: () => new FakeWorker(() => null), onLoadFailure });
+    const run = slow.run({ language: "c", code: "x", tests: [io("a")], signal: stop.signal });
+    stop.abort();
+    expect((await run)[0]!.status).toBe("stopped");
+    expect(onLoadFailure).not.toHaveBeenCalled();
+  });
+
   it("does not offer to call a C function", async () => {
     const { runner } = setup(compiled);
     const [result] = await runner.run({

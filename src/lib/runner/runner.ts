@@ -1,3 +1,4 @@
+import { reportClientError } from "@/lib/client/report-error";
 import { tidyTraceback } from "./compare";
 import {
   DEFAULT_LIMITS,
@@ -39,6 +40,8 @@ export type WorkerKind = "python" | "javascript" | "c-compile" | "c-run";
 
 export type RunnerDeps = {
   makeWorker: (kind: WorkerKind) => WorkerLike;
+  /** Python or the C compiler could not be loaded: a fault in the app, not in the program. */
+  onLoadFailure?: (message: string) => void;
   now?: () => number;
 };
 
@@ -90,7 +93,11 @@ const TIMEOUT_MESSAGE = (ms: number) =>
  * test. C is compiled once per run by a worker that is kept (the compiler is large), and each test
  * runs the result in a fresh worker. A test that runs past the time limit has its worker stopped.
  */
-export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps) {
+export function createRunner({
+  makeWorker,
+  now = () => Date.now(),
+  onLoadFailure = () => {},
+}: RunnerDeps) {
   let python: WorkerLike | null = null;
   let pythonReady: Promise<WorkerLike | string> | null = null;
 
@@ -115,8 +122,10 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
       dropPython();
       if (outcome.type === "stopped") return "stopped";
       if (outcome.type === "failed" || outcome.type === "crashed") {
+        onLoadFailure(`Python could not start: ${outcome.error}`);
         return `Python could not start: ${outcome.error}`;
       }
+      onLoadFailure("Python took too long to load");
       return "Python took too long to start. Check your connection and try again.";
     });
     return pythonReady;
@@ -146,8 +155,10 @@ export function createRunner({ makeWorker, now = () => Date.now() }: RunnerDeps)
       dropCompiler();
       if (outcome.type === "stopped") return "stopped";
       if (outcome.type === "failed" || outcome.type === "crashed") {
+        onLoadFailure(`The C compiler could not start: ${outcome.error}`);
         return `The C compiler could not start: ${outcome.error}`;
       }
+      onLoadFailure("The C compiler took too long to load");
       return "The C compiler took too long to load. Check your connection and try again.";
     });
     return compilerReady;
@@ -369,6 +380,7 @@ export function browserRunner() {
       new Worker(/* turbopackIgnore: true */ WORKER_SCRIPTS[kind], {
         type: "module",
       }) as unknown as WorkerLike,
+    onLoadFailure: (message) => reportClientError(new Error(message)),
   });
   return shared;
 }
