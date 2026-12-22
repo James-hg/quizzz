@@ -7,5 +7,6 @@ export default async function clearServerWideState() {
   await sql`delete from ai_rate_windows`;
   await sql`delete from ai_provider_state`;
   await sql`delete from rate_limit`;
+  await sql`delete from app_errors`;
   await sql.end();
 }
