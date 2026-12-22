@@ -7,7 +7,8 @@ const sent = new Set<string>();
 
 /** Not faults in the app: noise from the browser, extensions, and the student's own programs. */
 const IGNORED_MESSAGE = /ResizeObserver loop|^Script error\.?$/;
-const IGNORED_SOURCE = /\/runner\/|\b(chrome|moz|safari-web)-extension:/;
+const IGNORED_SOURCE =
+  /\/runner\/(?:[\w-]+-worker\.js|pyodide\/|clang\/)|\b(chrome|moz|safari-web)-extension:/;
 /** Expected, and already shown to the student where they happen. */
 const IGNORED_NAME = new Set(["AbortError", "ApiClientError"]);
 

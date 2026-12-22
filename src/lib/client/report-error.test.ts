@@ -37,6 +37,12 @@ describe("reportClientError", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("does not mistake a folder called runner for the code runner", () => {
+    const stack = "Error: boom\n    at f (/home/runner/work/app/src/page.tsx:1:2)";
+    report(Object.assign(new Error("boom"), { stack }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("stops after ten different errors on one page", () => {
     for (let i = 0; i < 20; i++) report(new Error(`e${i}`));
     expect(fetchMock).toHaveBeenCalledTimes(10);
