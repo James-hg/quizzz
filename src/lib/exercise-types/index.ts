@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { QuestionResponse } from "@/lib/schemas/response";
 import { fillBlank } from "./fill-blank";
 import { bugFix } from "./bug-fix";
@@ -65,6 +66,25 @@ export const usesOptions = (type: QuestionType) => EXERCISE_TYPES[type].usesOpti
 
 /** Whether the AI rewrite assistant supports a type. */
 export const supportsAiRewrite = (type: QuestionType) => EXERCISE_TYPES[type].aiRewrite;
+
+/**
+ * The content fields an editor may set for a type, read from its schema, so a field added to a
+ * type can be edited without listing it anywhere else.
+ */
+export function contentFields(type: QuestionType): string[] {
+  const schema = EXERCISE_TYPES[type].contentSchema;
+  if (!(schema instanceof z.ZodObject)) throw new Error(`${type}: content must be an object`);
+  return Object.keys(schema.shape).filter((field) => field !== "type");
+}
+
+/** The editor content that results from an edit of the current content (not yet validated). */
+export function mergeEdit(
+  type: QuestionType,
+  current: Record<string, unknown>,
+  edit: Record<string, unknown>,
+): Record<string, unknown> {
+  return exerciseType(type).mergeEdit?.(current, edit) ?? { ...current, ...edit };
+}
 
 /** The response shape play collects for a type. */
 export const responseKindOf = (type: QuestionType) => EXERCISE_TYPES[type].responseKind;

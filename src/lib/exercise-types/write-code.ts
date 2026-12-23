@@ -103,6 +103,27 @@ export const writeCodeExercise = z.object({
 });
 export type WriteCodeExercise = z.infer<typeof writeCodeExercise>;
 
+/** JSON with object keys sorted, so a value read back from `jsonb` compares equal. */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
+}
+
+/** What a reference check vouches for, normalised the way a save would store it. */
+function checkedCode(content: Record<string, unknown>): string {
+  const parsed = z
+    .object({
+      language: writeCodeContent.shape.language,
+      solution: writeCodeContent.shape.solution,
+      tests: writeCodeContent.shape.tests,
+    })
+    .safeParse(content);
+  return stableJson(parsed.success ? parsed.data : content);
+}
+
 export const writeCode = defineExerciseType({
   type: "write_code",
   label: "Write code",
@@ -153,6 +174,19 @@ export const writeCode = defineExerciseType({
           }
         : {}),
     };
+  },
+  // An earlier check stands only while the solution, the tests and the language are the same ones
+  // it ran. After a change it is dropped, including when the client sends that old check back, so
+  // the new code has to bring its own.
+  mergeEdit: (current, edit) => {
+    const next = { ...current, ...edit };
+    if (checkedCode(next) === checkedCode(current)) return next;
+    const sent = edit.referenceCheck as { checkedAt?: unknown } | undefined;
+    const old = current.referenceCheck as { checkedAt?: unknown } | undefined;
+    if (!sent || (sent.checkedAt !== undefined && sent.checkedAt === old?.checkedAt)) {
+      delete next.referenceCheck;
+    }
+    return next;
   },
   responseProblem: (revision, response) => {
     if (response.kind !== "code_run") return "This question takes code you have run.";
