@@ -16,6 +16,9 @@ mode or the review scheduler. Java and C++ are not runnable (see the end of this
   runs, so **changes to imported modules and builtins carry over** (`import math; math.pi = 3` is still 3
   in the next run) until the page is reloaded, or a run is stopped or hits the time limit. Restarting
   Python for every test would add its start-up time to each one.
+  `exit()`, `quit()` and `sys.exit()` end the program: with no code or code 0 it is a normal end,
+  otherwise the exit code or message is shown as an error. A function-call test fails if the program
+  exits before the function returns.
 - **JavaScript** (`public/runner/js-worker.js`): a new worker per test. `input()` / `prompt()` /
   `readline()` read the test's stdin, one line per call. `console.log` is captured.
 - **C** (`public/runner/c-compile-worker.js` and `c-run-worker.js`): see "C" below. C has `io` tests only.
