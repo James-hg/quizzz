@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { classifyQuestion } from "@/lib/playability";
 import { assertOwnsCourse, assertOwnsQuestionSet } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
@@ -17,6 +17,7 @@ import {
 } from "@/server/db/schema";
 import { conflict, notFound } from "@/server/http/errors";
 import type { StorageAdapter } from "@/server/storage/types";
+import { questionOrder } from "@/server/content/positions";
 import { cleanText } from "@/server/text";
 
 /**
@@ -73,7 +74,7 @@ async function playableQuestions(db: Database, setId: string) {
     .from(questions)
     .innerJoin(questionRevisions, eq(questions.currentRevisionId, questionRevisions.id))
     .where(eq(questions.questionSetId, setId))
-    .orderBy(asc(questions.position), asc(questions.createdAt));
+    .orderBy(...questionOrder);
   const playable = rows.filter(
     (r) =>
       classifyQuestion({

@@ -31,6 +31,7 @@ import {
 } from "@/server/jobs/runner";
 import { locationOf } from "@/server/retrieval/segments";
 import type { Anchor } from "@/lib/schemas";
+import { nextPosition } from "@/server/content/positions";
 
 /**
  * Practice questions drafted from a student's own material, as a content job: one bounded group of
@@ -309,11 +310,7 @@ async function runGroup(
   await db.transaction(async (tx) => {
     const database = tx as unknown as Database;
     await ctx.lockLease(database);
-    const [last] = await database
-      .select({ n: sql<number>`coalesce(max(${questions.position}), -1)` })
-      .from(questions)
-      .where(eq(questions.questionSetId, setRow.set.id));
-    let position = (last?.n ?? -1) + 1;
+    let position = await nextPosition(database, setRow.set.id);
     for (const item of ready) {
       const [question] = await database
         .insert(questions)
