@@ -4,7 +4,6 @@ import { suggestedConceptsSchema } from "@/lib/schemas";
 import { DATA_NOT_INSTRUCTIONS, delimitData, truncate } from "@/server/ai/prompt";
 import { AiConsentRequired, AiInvalidOutput, AiUnavailable } from "@/server/ai/errors";
 import { requireAiForUser, withAiOperation } from "@/server/ai/guard";
-import { normalizeText } from "@/server/content-checks/checks";
 import type { Database } from "@/server/db";
 import {
   conceptContrasts,
@@ -23,7 +22,7 @@ import {
   type StepOutcome,
 } from "@/server/jobs/runner";
 import { assertOwnsCourse } from "@/server/auth/ownership";
-import { MAX_CONCEPTS_PER_COURSE, questionsForTagging } from "./service";
+import { MAX_CONCEPTS_PER_COURSE, lockTopics, questionsForTagging, topicKey } from "./service";
 
 /**
  * Suggests topics, method tags, contrasts and question tags for one course, as a content job with
@@ -146,14 +145,15 @@ async function run(ctx: Parameters<JobHandler["step"]>[0]): Promise<StepOutcome>
     const database = tx as unknown as Database;
     await ctx.lockLease(database);
     const byName = new Map<string, string>();
-    const current = await database.select().from(concepts).where(eq(concepts.courseId, course.id));
-    for (const c of current) byName.set(normalizeText(c.name), c.id);
+    // Held while adding, as a topic made by hand meanwhile must count.
+    const current = await lockTopics(database, course.id);
+    for (const c of current) byName.set(topicKey(c.name), c.id);
     let room = MAX_CONCEPTS_PER_COURSE - current.length;
     let newConcepts = 0;
     let links = 0;
 
     for (const s of suggested.concepts) {
-      let id = byName.get(normalizeText(s.name));
+      let id = byName.get(topicKey(s.name));
       if (!id) {
         if (room <= 0) continue;
         const [row] = await database
@@ -171,7 +171,7 @@ async function run(ctx: Parameters<JobHandler["step"]>[0]): Promise<StepOutcome>
           .returning();
         if (!row) continue;
         id = row.id;
-        byName.set(normalizeText(s.name), id);
+        byName.set(topicKey(s.name), id);
         room--;
         newConcepts++;
       }
@@ -189,8 +189,8 @@ async function run(ctx: Parameters<JobHandler["step"]>[0]): Promise<StepOutcome>
 
     let contrasts = 0;
     for (const c of suggested.contrasts) {
-      const a = byName.get(normalizeText(c.a));
-      const b = byName.get(normalizeText(c.b));
+      const a = byName.get(topicKey(c.a));
+      const b = byName.get(topicKey(c.b));
       if (!a || !b || a === b) continue;
       const [x, y] = a < b ? [a, b] : [b, a];
       const [row] = await database

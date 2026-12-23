@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { contentToRevision, type QuestionContent } from "@/lib/schemas";
 import {
   generateInstance,
@@ -20,6 +20,7 @@ import {
   variantTemplates,
 } from "@/server/db/schema";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
+import { nextPosition } from "@/server/content/positions";
 
 export const MAX_VARIANTS_PER_REQUEST = 10;
 
@@ -152,11 +153,7 @@ export async function generateVariants(
       .select()
       .from(questionConcepts)
       .where(eq(questionConcepts.questionId, questionId));
-    const [last] = await database
-      .select({ n: sql<number>`coalesce(max(${questions.position}), -1)` })
-      .from(questions)
-      .where(eq(questions.questionSetId, question.questionSetId));
-    let position = (last?.n ?? -1) + 1;
+    let position = await nextPosition(database, question.questionSetId);
     let created = 0;
     let withheld: string | null = null;
 

@@ -29,6 +29,7 @@ import {
   loadOwnedRevision,
   runContentChecks,
 } from "./service";
+import { questionOrder } from "@/server/content/positions";
 
 /** Revisions that need the owner's decision: generated or sample content not yet approved. */
 const REVIEWABLE: readonly EvidenceState[] = ["generated_unreviewed", "needs_review"];
@@ -388,7 +389,7 @@ export async function getReviewQueue(db: Database, userId: string, courseId: str
         inArray(questionRevisions.evidenceStatus, [...REVIEWABLE]),
       ),
     )
-    .orderBy(asc(questionSets.title), asc(questions.position))
+    .orderBy(asc(questionSets.title), ...questionOrder)
     .limit(MAX_QUEUE);
 
   const items = [];

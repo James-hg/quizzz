@@ -1,13 +1,20 @@
 import "server-only";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { PAGE_PATH_HEADER, safeNextPath } from "@/lib/next-path";
 import { ApiError } from "@/server/http/errors";
 import { getOptionalUser, type SessionUser } from "./session";
 
-/** For Server Component pages: the signed-in user, or a redirect to sign-in. */
-/** The signed-in user, or a redirect to sign in (coming back to `next`, a path in the app). */
+/**
+ * For Server Component pages: the signed-in user, or a redirect to sign-in that comes back to
+ * `next`. Without it, that is the page being asked for (see `src/proxy.ts`).
+ */
 export async function requirePageUser(next?: string): Promise<SessionUser> {
   const user = await getOptionalUser();
-  if (!user) redirect(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+  if (!user) {
+    const back = safeNextPath(next ?? (await headers()).get(PAGE_PATH_HEADER));
+    redirect(back ? `/sign-in?next=${encodeURIComponent(back)}` : "/sign-in");
+  }
   return user;
 }
 

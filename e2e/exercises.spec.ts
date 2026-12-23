@@ -272,3 +272,104 @@ test("a write-code exercise can end with exit(), but a function has to return", 
     "The program ended before double() returned",
   );
 });
+
+test("JavaScript prints values as Node does, and keeps what comes later", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signUp(page);
+  await page.goto("/try");
+  const js = (code: string) => runProgram(page, "javascript", code);
+
+  const quick = await js(
+    "console.log(NaN, -Infinity, [undefined], new Map([[1, 2]]), new Set([1]), new Error('boom'))",
+  );
+  expect(await printed(page)).toBe(
+    "NaN -Infinity [ undefined ] Map(1) { 1 => 2 } Set(1) { 1 } Error: boom\n",
+  );
+  // Nothing was pending, so the run did not wait.
+  expect(Number((await quick.textContent())!.match(/ran in (\d+) ms/)![1])).toBeLessThan(2000);
+  await js("const a = { name: 'a' }\na.self = a\nconsole.log(a)");
+  expect(await printed(page)).toBe("<ref *1> { name: 'a', self: [Circular *1] }\n");
+
+  for (const [code, output] of [
+    ["setTimeout(() => console.log('later'), 100)", "later\n"],
+    ["async function f() { await null; console.log('soon'); }\nf()", "soon\n"],
+    [
+      "let n = 0\nconst id = setInterval(() => { console.log(++n); if (n === 3) clearInterval(id) }, 20)",
+      "1\n2\n3\n",
+    ],
+    [
+      "const wait = (ms) => new Promise((done) => setTimeout(done, ms))\n" +
+        "wait(50).then(() => wait(50)).then(() => console.log('chained'))\nconsole.log('first')",
+      "first\nchained\n",
+    ],
+    [
+      "const t = setTimeout(() => console.log('never'), 60000)\nclearTimeout(t)",
+      "(nothing printed)",
+    ],
+  ] as const) {
+    await expect(await js(code), code).toContainText("ran in");
+    expect(await printed(page), code).toBe(output);
+    await expect(page.getByLabel("Errors")).toHaveCount(0);
+  }
+
+  for (const [code, error] of [
+    ["setTimeout(() => { throw new Error('in a timer') }, 10)", "Error: in a timer"],
+    ["Promise.reject(new Error('rejected'))", "Error: rejected"],
+    ["async function f() { await null; missing() }\nf()", "ReferenceError"],
+    ["queueMicrotask(() => { throw new Error('in a microtask') })", "Error: in a microtask"],
+    ["setTimeout(() => fetch('/api/health'), 10)", "Network access is not available"],
+  ] as const) {
+    await expect(await js(`console.log('start')\n${code}`), code).toContainText("with an error");
+    expect(await printed(page), code).toBe("start\n");
+    await expect(page.getByLabel("Errors")).toContainText(error);
+  }
+
+  // A timer that never ends is stopped by the time limit, and what it printed is kept.
+  await expect(
+    await js("console.log('start')\nsetInterval(() => console.log('tick'), 1000)"),
+  ).toContainText("stopped by the time limit");
+  expect(await printed(page)).toMatch(/^start\n(tick\n){3,5}$/);
+  await expect(page.getByLabel("Errors")).toContainText("Stopped after 5 s");
+
+  // Catching the output limit does not keep a timer going.
+  await expect(
+    await js("setInterval(() => { try { console.log('x'.repeat(8000)) } catch {} }, 5)"),
+  ).toContainText("output limit reached");
+});
+
+test("write-code tests in JavaScript wait for promises and compare values as before", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const code = [
+    "setInterval(() => {}, 1000)",
+    "function add(a, b) { return new Promise((done) => setTimeout(() => done(a + b), 20)) }",
+    "function pair(a) { return [a, { twice: a * 2 }] }",
+    "",
+  ].join("\n");
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Write add(a, b) and pair(a).",
+      language: "javascript",
+      solution: code,
+      starterCode: "// your code\n",
+      tests: [
+        { id: "t1", name: "adds", kind: "call", functionName: "add", args: [1, 2], expected: 3 },
+        {
+          id: "t2",
+          name: "pairs",
+          kind: "call",
+          functionName: "pair",
+          args: [2],
+          expected: [2, { twice: 4 }],
+        },
+      ],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your JavaScript code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  // The interval never ends; the values are there, so the tests still pass.
+  await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+});

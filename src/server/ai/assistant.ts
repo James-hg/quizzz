@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   generatedQuestionsSchema,
   questionContentSchema,
@@ -14,6 +14,7 @@ import { courses, questionRevisions, questions } from "@/server/db/schema";
 import { AiInvalidOutput } from "./errors";
 import type { AiProvider } from "./provider";
 import { DATA_NOT_INSTRUCTIONS, delimitData, truncate } from "./prompt";
+import { questionOrder } from "@/server/content/positions";
 
 const OPTION_IDS = ["a", "b", "c", "d"] as const;
 
@@ -36,7 +37,7 @@ export async function loadSetContext(
     .from(questions)
     .innerJoin(questionRevisions, eq(questions.currentRevisionId, questionRevisions.id))
     .where(eq(questions.questionSetId, setId))
-    .orderBy(asc(questions.position))
+    .orderBy(...questionOrder)
     .limit(30);
   return {
     title: set.title,

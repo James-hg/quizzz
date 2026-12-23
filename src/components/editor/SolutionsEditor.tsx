@@ -6,6 +6,7 @@ import { apiFetch, errorMessage } from "@/lib/client/api";
 import { CodeEditor } from "../code/CodeEditor";
 import { ConfirmButton } from "../ConfirmButton";
 import { Alert } from "../ui/Alert";
+import { useUnsavedWarning } from "./useUnsavedWarning";
 
 export type SolutionView = {
   id: string;
@@ -79,8 +80,15 @@ export function SolutionsEditor({
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [opened, setOpened] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useUnsavedWarning(draft !== null && JSON.stringify(draft) !== opened);
+
+  function open(next: Draft) {
+    setDraft(next);
+    setOpened(JSON.stringify(next));
+  }
 
   async function act(run: () => Promise<unknown>) {
     setBusy(true);
@@ -133,7 +141,7 @@ export function SolutionsEditor({
           <div className="row row-between">
             <h2>{s.methodLabel}</h2>
             <span className="row">
-              <button type="button" className="btn btn-small" onClick={() => setDraft(toDraft(s))}>
+              <button type="button" className="btn btn-small" onClick={() => open(toDraft(s))}>
                 Edit
               </button>
               <ConfirmButton
@@ -269,7 +277,7 @@ export function SolutionsEditor({
         </form>
       ) : (
         <div>
-          <button type="button" className="btn" onClick={() => setDraft(emptyDraft())}>
+          <button type="button" className="btn" onClick={() => open(emptyDraft())}>
             Add a solution
           </button>
         </div>
