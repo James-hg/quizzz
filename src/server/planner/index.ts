@@ -261,19 +261,19 @@ function hash(text: string): number {
 }
 
 /**
- * Which questions a practice exam asks. Those that were in fewer earlier exams come first, then
- * those asked longest ago. Among equals the slots are shared across question sets in proportion to
- * how many each has waiting, each set getting one first where there is room.
+ * Which questions a practice exam asks: those never in an exam first, then those asked longest
+ * ago. Among equals the slots are shared across question sets in proportion to how many each has
+ * waiting, each set getting one first where there is room.
  */
 function chooseExamItems(
   sorted: readonly Candidate[],
   capacity: number,
-  rank: (c: Candidate) => [times: number, lastExam: number],
+  lastAsked: (c: Candidate) => number,
 ): Candidate[] {
   const tiers: Candidate[][] = [];
-  let previous = "";
+  let previous: number | undefined;
   for (const c of sorted) {
-    const key = rank(c).join(":");
+    const key = lastAsked(c);
     if (key !== previous) tiers.push([]);
     previous = key;
     tiers.at(-1)!.push(c);
@@ -336,30 +336,20 @@ function planExam(
 ): Plan {
   const counts = { due: 0, new: 0, extra: 0, dueAvailable: 0, newAvailable: 0 };
   const past = input.pastExams ?? [];
-  const times = new Map<string, number>();
   const lastExam = new Map<string, number>();
   past.forEach((ids, exam) => {
-    for (const id of ids) {
-      times.set(id, (times.get(id) ?? 0) + 1);
-      lastExam.set(id, exam);
-    }
+    for (const id of ids) lastExam.set(id, exam);
   });
-  const rank = (c: Candidate): [number, number] => [
-    times.get(c.questionId) ?? 0,
-    lastExam.get(c.questionId) ?? -1,
-  ];
+  /** The latest earlier exam that asked the question; never asked sorts before all of them. */
+  const lastAsked = (c: Candidate) => lastExam.get(c.questionId) ?? -1;
   const { seed } = input;
   const mixed = (a: Candidate, b: Candidate) =>
     seed === undefined
       ? bySet(a, b)
       : hash(`${seed}:${a.questionId}`) - hash(`${seed}:${b.questionId}`) || bySet(a, b);
 
-  const sorted = [...candidates].sort((a, b) => {
-    const [ta, la] = rank(a);
-    const [tb, lb] = rank(b);
-    return ta - tb || la - lb || mixed(a, b);
-  });
-  let items = interleaveSets(chooseExamItems(sorted, capacity, rank).sort(mixed));
+  const sorted = [...candidates].sort((a, b) => lastAsked(a) - lastAsked(b) || mixed(a, b));
+  let items = interleaveSets(chooseExamItems(sorted, capacity, lastAsked).sort(mixed));
   // A shuffle can repeat itself, especially with few questions: never the same order twice running.
   const last = past.at(-1);
   if (items.length > 1 && last?.join() === items.map((c) => c.questionId).join()) {

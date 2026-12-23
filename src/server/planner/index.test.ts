@@ -349,6 +349,24 @@ describe("exam rotation", () => {
     ]);
   });
 
+  it("asks what has waited longest, however often it was in an exam before", () => {
+    const p = planSession({
+      candidates: bank(4),
+      mode: "exam",
+      budgetMinutes: 5,
+      estimatedSecondsPerItem: 150,
+      // The first two were in three exams, the others in one, more recently.
+      pastExams: [
+        ["s0-0", "s0-1"],
+        ["s0-0", "s0-1"],
+        ["s0-0", "s0-1"],
+        ["s0-2", "s0-3"],
+      ],
+      seed: "x",
+    });
+    expect(p.items.map((i) => i.questionId).sort()).toEqual(["s0-0", "s0-1"]);
+  });
+
   it("rotates through sets when there are more sets than places", () => {
     const taken = exams(bank(...Array.from({ length: 15 }, () => 2)), 3);
     expect(setsOf(taken[0]!).size).toBe(10);
