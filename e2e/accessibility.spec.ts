@@ -210,6 +210,27 @@ test("a whole practice run with only the keyboard, on a phone screen", async ({ 
   await expectNoSidewaysScroll(page, "results");
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`an excluded question looks set apart and stays readable, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await signUp(page);
+    const { setId, ids } = await seedSet(page);
+    await post(page, `/api/questions/${ids[0]}/exclude`, {});
+    await page.goto(`/question-sets/${setId}/edit`);
+    const card = (number: number) => page.getByRole("article", { name: `Question ${number}` });
+    await expect(card(1).getByText("Excluded", { exact: true })).toBeVisible();
+    await expectNoSeriousViolations(page, `excluded question, ${colorScheme}`);
+    // Set apart by its border and background, not by fading what is written on it.
+    await expect(card(1)).toHaveCSS("opacity", "1");
+    await expect(card(1)).toHaveCSS("border-top-style", "dashed");
+    const background = (number: number) =>
+      card(number).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await background(1)).not.toBe(await background(2));
+  });
+}
+
 test("reduce motion is remembered", async ({ page }) => {
   await signUp(page);
   await page.goto("/settings");
