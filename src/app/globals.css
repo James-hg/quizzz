@@ -547,8 +547,9 @@ legend {
   background: var(--warn-bg);
   border-color: var(--warn);
 }
+/* Set apart without fading: see-through text fails the contrast rules. */
 .question-card.is-excluded {
-  opacity: 0.75;
+  background: var(--surface-2);
   border-style: dashed;
 }
 .option-edit {
