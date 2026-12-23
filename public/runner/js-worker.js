@@ -5,6 +5,10 @@
 "use strict";
 
 const post = self.postMessage.bind(self);
+// The real timers, kept before the program's own are counted.
+const later = self.setTimeout.bind(self);
+const repeat = self.setInterval.bind(self);
+const cancel = self.clearTimeout.bind(self);
 
 /** Network and storage APIs, replaced on the global and its prototypes so they cannot be restored. */
 function lockDown() {
@@ -315,7 +319,7 @@ function columns(output, ctx, array) {
 }
 
 self.onmessage = async (event) => {
-  const { code, test, maxOutput } = event.data;
+  const { code, test, maxOutput, timeMs } = event.data;
   let stdout = "";
   let stderr = "";
   let truncated = false;
@@ -346,8 +350,65 @@ self.onmessage = async (event) => {
   const queue = lines === "" ? [] : lines.split("\n");
   const input = () => (queue.length > 0 ? queue.shift() : null);
 
-  let status = "ok";
   let returnValue;
+  let finished = false;
+  const finish = (status) => {
+    if (finished) return;
+    finished = true;
+    post({ type: "done", status, stdout, stderr, returnValue, truncated });
+  };
+  const fail = (error) => {
+    if (finished) return;
+    const message =
+      error instanceof Error ? `${error.name}: ${error.message}` : `Error: ${show(error)}`;
+    if (!truncated) stderr += `${message}\n`;
+    else if (!stderr.endsWith("\n")) stderr += "\n";
+    finish("error");
+  };
+
+  // The run lasts until every timer has fired or been cleared, as a program does under Node.
+  const waiting = new Set();
+  const counted =
+    (schedule, once) =>
+    (callback, ms, ...args) => {
+      if (typeof callback !== "function") throw new TypeError("The callback must be a function.");
+      const id = schedule(() => {
+        if (once) waiting.delete(id);
+        try {
+          callback(...args);
+        } catch (error) {
+          fail(error);
+        }
+        // A program that catches the error from console.log would carry on until the time limit.
+        if (truncated) finish("error");
+      }, ms);
+      waiting.add(id);
+      return id;
+    };
+  self.setTimeout = counted(later, true);
+  self.setInterval = counted(repeat, false);
+  self.clearTimeout = self.clearInterval = (id) => {
+    waiting.delete(id);
+    cancel(id);
+  };
+  // Errors thrown once the program's first run through is over.
+  self.addEventListener("error", (e) => {
+    e.preventDefault();
+    fail(e.error ?? e.message);
+  });
+  self.addEventListener("unhandledrejection", (e) => {
+    e.preventDefault();
+    fail(e.reason);
+  });
+  // Promises, then the browser's own report of a rejected one, both come before this resolves.
+  const settled = () => new Promise((resolve) => later(() => later(resolve, 0), 0));
+  // Answer just before the page gives up, so that what was printed is kept. A loop that never ends
+  // does not let this run; the page then stops the worker.
+  later(
+    () => finish(returnValue === undefined ? "timeout" : "ok"),
+    timeMs - Math.min(250, timeMs / 5),
+  );
+
   try {
     const name = test.kind === "call" ? test.functionName : null;
     if (name !== null && !/^[A-Za-z_$][\w$]*$/.test(name)) {
@@ -366,14 +427,12 @@ self.onmessage = async (event) => {
       returnValue = value === undefined ? "undefined" : JSON.stringify(value);
       if (returnValue === undefined) returnValue = show(value);
     }
+    do await settled();
+    while (waiting.size > 0 && !finished);
+    finish(truncated ? "error" : "ok");
   } catch (error) {
-    status = "error";
-    const message =
-      error instanceof Error ? `${error.name}: ${error.message}` : `Error: ${show(error)}`;
-    if (!truncated) stderr += `${message}\n`;
-    else if (!stderr.endsWith("\n")) stderr += "\n";
+    fail(error);
   }
-  post({ type: "done", status, stdout, stderr, returnValue, truncated });
 };
 
 lockDown();
