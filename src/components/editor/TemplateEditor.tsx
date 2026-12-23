@@ -7,6 +7,7 @@ import type { TemplateSpec } from "@/lib/variants/template";
 import { ConfirmButton } from "../ConfirmButton";
 import { Alert } from "../ui/Alert";
 import { parseParameters, toTemplateDraft, type TemplateDraft } from "./template-draft";
+import { useUnsavedWarning } from "./useUnsavedWarning";
 
 type Saved = { example: { prompt: string; answer: string; distractors: string[] } };
 
@@ -24,11 +25,14 @@ export function TemplateEditor({
   const router = useRouter();
   const [draft, setDraft] = useState<TemplateDraft>(() => toTemplateDraft(template, prompt));
   const [saved, setSaved] = useState(Boolean(template));
+  // What the server has, or what an empty form starts with.
+  const [stored, setStored] = useState(() => JSON.stringify(draft));
   const [example, setExample] = useState<Saved["example"] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(3);
+  useUnsavedWarning(JSON.stringify(draft) !== stored);
 
   const edit = (patch: Partial<TemplateDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -70,6 +74,7 @@ export function TemplateEditor({
       });
       setExample(result.example);
       setSaved(true);
+      setStored(JSON.stringify(draft));
       setMessage("Template saved.");
     });
 
@@ -87,7 +92,9 @@ export function TemplateEditor({
   const remove = () =>
     run(async () => {
       await apiFetch(`/api/questions/${questionId}/template`, { method: "DELETE" });
-      setDraft(toTemplateDraft(null, prompt));
+      const empty = toTemplateDraft(null, prompt);
+      setDraft(empty);
+      setStored(JSON.stringify(empty));
       setSaved(false);
       setExample(null);
       setMessage("Template removed. Variants already made are kept.");
