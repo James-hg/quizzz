@@ -30,9 +30,23 @@ out of questions.
 
 ## Exam sessions
 
-A practice exam spreads questions round-robin across the course's question sets. It uses
-`revealMode: "end"`: no correctness is shown until the session ends. Help is turned off: the
-guard `assertHelpAllowed` (`src/server/sessions/guards.ts`) returns `403 help_disabled_in_exam`
+A practice exam asks what the student's earlier exams of the course asked least:
+
+1. Questions that were in fewer exams come first, then those asked longest ago. Every exam
+   counts, finished or not. With 40 questions and 10 per exam, four exams in a row ask all 40.
+2. Among equally ranked questions, the places are shared across question sets in proportion to how
+   many each has waiting, each set getting one first where there is room. So a small set is in
+   each exam without being used up early. With more sets than places, sets take turns.
+3. Which of two equals is chosen, and the order of the exam, come from a seed that is new for each
+   exam. Questions are then interleaved across sets, and two exams in a row never have the same
+   order, even when every question fits in one.
+
+A question added later has been in fewer exams than the rest, so it is asked in the next exams
+until it has caught up. Write-code questions are never in an exam. The questions are fixed when
+the exam starts, so opening a running exam again shows the same ones.
+
+An exam uses `revealMode: "end"`: no correctness is shown until the session ends. Help is
+turned off: the guard `assertHelpAllowed` (`src/server/sessions/guards.ts`) returns `403 help_disabled_in_exam`
 and must be called by the help route. Finishing early reveals results, like any ended session.
 Exams do not change the review schedule differently from other sessions: the scheduler only
 reacts to scored first tries.
