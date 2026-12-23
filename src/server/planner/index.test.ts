@@ -280,3 +280,94 @@ describe("exam mode", () => {
     );
   });
 });
+
+describe("exam rotation", () => {
+  const bank = (...sizes: number[]) =>
+    sizes.flatMap((size, set) =>
+      Array.from({ length: size }, (_, i) =>
+        fresh(i, {
+          questionId: `s${set}-${i}`,
+          revisionId: `rev-s${set}-${i}`,
+          questionSetId: `s${set}`,
+          questionSetTitle: `Set ${set}`,
+          position: i,
+        }),
+      ),
+    );
+
+  /** Takes exams one after another, each knowing what the earlier ones asked. */
+  function exams(candidates: Candidate[], count: number, seed = "seed") {
+    const past: string[][] = [];
+    for (let n = 0; n < count; n++) {
+      const p = planSession({
+        candidates,
+        mode: "exam",
+        budgetMinutes: 20,
+        estimatedSecondsPerItem: 120,
+        pastExams: past,
+        seed: `${seed}-${n}`,
+      });
+      past.push(p.items.map((i) => i.questionId));
+    }
+    return past;
+  }
+  const setsOf = (ids: string[]) => new Set(ids.map((id) => id.split("-")[0]));
+
+  it.each([[[40]], [[20, 20]], [[30, 10]], [[25, 10, 5]]])(
+    "covers 40 questions in four exams of 10, in every run of four (sets of %j)",
+    (sizes) => {
+      const taken = exams(bank(...sizes), 12);
+      for (const exam of taken) expect(new Set(exam).size).toBe(10);
+      for (let start = 0; start + 4 <= taken.length; start++) {
+        expect(new Set(taken.slice(start, start + 4).flat()).size, `from exam ${start}`).toBe(40);
+      }
+    },
+  );
+
+  it("keeps every exam spread across sets of different sizes", () => {
+    for (const exam of exams(bank(30, 10), 12)) expect(setsOf(exam).size).toBe(2);
+    for (const exam of exams(bank(25, 10, 5), 12)) expect(setsOf(exam).size).toBe(3);
+  });
+
+  it("asks a question that was never in an exam before one that was, then the oldest", () => {
+    const candidates = bank(6);
+    const p = planSession({
+      candidates,
+      mode: "exam",
+      budgetMinutes: 10,
+      estimatedSecondsPerItem: 120,
+      pastExams: [["s0-0", "s0-1"], ["s0-2", "s0-3"], ["s0-4"]],
+      seed: "x",
+    });
+    // Five fit: the unasked one, then those of the first and second exams.
+    expect(p.items.map((i) => i.questionId).sort()).toEqual([
+      "s0-0",
+      "s0-1",
+      "s0-2",
+      "s0-3",
+      "s0-5",
+    ]);
+  });
+
+  it("rotates through sets when there are more sets than places", () => {
+    const taken = exams(bank(...Array.from({ length: 15 }, () => 2)), 3);
+    expect(setsOf(taken[0]!).size).toBe(10);
+    expect(setsOf(taken.slice(0, 2).flat()).size).toBe(15);
+  });
+
+  it.each([2, 3, 7])("never repeats the previous order when all %i questions fit", (size) => {
+    for (const seed of ["a", "b", "c", "d", "e"]) {
+      const taken = exams(bank(size), 8, seed);
+      for (let n = 1; n < taken.length; n++) {
+        expect(taken[n]).not.toEqual(taken[n - 1]);
+        expect([...taken[n]!].sort()).toEqual([...taken[0]!].sort());
+      }
+    }
+  });
+
+  it("is repeatable for the same history and seed, and varies with the seed", () => {
+    const candidates = bank(20, 20);
+    expect(exams(candidates, 3, "a")).toEqual(exams([...candidates].reverse(), 3, "a"));
+    expect(exams(candidates, 1, "a")).not.toEqual(exams(candidates, 1, "b"));
+  });
+});

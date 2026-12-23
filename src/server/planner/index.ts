@@ -63,6 +63,10 @@ export type PlanInput = {
   budgetMinutes: BudgetMinutes;
   estimatedSecondsPerItem: number;
   params?: PlannerParams;
+  /** Exam mode: the question ids of each earlier practice exam of the course, oldest first. */
+  pastExams?: readonly (readonly string[])[];
+  /** Exam mode: varies which of two equally ranked questions comes first. Position order if absent. */
+  seed?: string;
 };
 
 export type Plan = {
@@ -247,6 +251,82 @@ export function planSession(input: PlanInput): Plan {
   return plan;
 }
 
+/** FNV-1a: a stable, well-spread number for a seed and an id. */
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  // Mix the high bits down, so ids that differ only at the end do not sort together.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/**
+ * Which questions a practice exam asks. Those that were in fewer earlier exams come first, then
+ * those asked longest ago. Among equals the slots are shared across question sets in proportion to
+ * how many each has waiting, each set getting one first where there is room.
+ */
+function chooseExamItems(
+  sorted: readonly Candidate[],
+  capacity: number,
+  rank: (c: Candidate) => [times: number, lastExam: number],
+): Candidate[] {
+  const tiers: Candidate[][] = [];
+  let previous = "";
+  for (const c of sorted) {
+    const key = rank(c).join(":");
+    if (key !== previous) tiers.push([]);
+    previous = key;
+    tiers.at(-1)!.push(c);
+  }
+
+  const picked: Candidate[] = [];
+  const takenFromSet = new Map<string, number>();
+  for (const tier of tiers) {
+    const sets = new Map<string, { queue: Candidate[]; size: number; taken: number }>();
+    for (const c of tier) {
+      const set = sets.get(c.questionSetId) ?? { queue: [], size: 0, taken: 0 };
+      set.queue.push(c);
+      set.size++;
+      sets.set(c.questionSetId, set);
+    }
+    while (picked.length < capacity) {
+      let next: [string, { queue: Candidate[]; size: number; taken: number }] | undefined;
+      for (const entry of sets) {
+        const [id, set] = entry;
+        if (set.queue.length === 0) continue;
+        const behind = next
+          ? set.taken / set.size - next[1].taken / next[1].size ||
+            (takenFromSet.get(id) ?? 0) - (takenFromSet.get(next[0]) ?? 0) ||
+            next[1].size - set.size
+          : -1;
+        if (behind < 0) next = entry;
+      }
+      if (!next) break;
+      const [id, set] = next;
+      picked.push(set.queue.shift()!);
+      set.taken++;
+      takenFromSet.set(id, (takenFromSet.get(id) ?? 0) + 1);
+    }
+  }
+  return picked;
+}
+
+/** One question from each set in turn, so neighbouring questions usually come from different sets. */
+function interleaveSets(candidates: readonly Candidate[]): Candidate[] {
+  const queues = new Map<string, Candidate[]>();
+  for (const c of candidates) {
+    queues.set(c.questionSetId, [...(queues.get(c.questionSetId) ?? []), c]);
+  }
+  const result: Candidate[] = [];
+  for (let round = 0; result.length < candidates.length; round++) {
+    for (const queue of queues.values()) {
+      const next = queue[round];
+      if (next) result.push(next);
+    }
+  }
+  return result;
+}
+
 /** Practice exam: a spread across the course's question sets, with no scheduling logic. */
 function planExam(
   candidates: Candidate[],
@@ -255,24 +335,37 @@ function planExam(
   secondsPerItem: number,
 ): Plan {
   const counts = { due: 0, new: 0, extra: 0, dueAvailable: 0, newAvailable: 0 };
-  const groups = new Map<string, Candidate[]>();
-  for (const c of [...candidates].sort(bySet)) {
-    groups.set(c.questionSetId, [...(groups.get(c.questionSetId) ?? []), c]);
-  }
-  // Take one from each question set in turn so the exam covers the course.
-  const queues = [...groups.values()];
-  const items: Candidate[] = [];
-  for (let round = 0; items.length < capacity; round++) {
-    let added = false;
-    for (const queue of queues) {
-      const next = queue[round];
-      if (next && items.length < capacity) {
-        items.push(next);
-        added = true;
-      }
+  const past = input.pastExams ?? [];
+  const times = new Map<string, number>();
+  const lastExam = new Map<string, number>();
+  past.forEach((ids, exam) => {
+    for (const id of ids) {
+      times.set(id, (times.get(id) ?? 0) + 1);
+      lastExam.set(id, exam);
     }
-    if (!added) break;
+  });
+  const rank = (c: Candidate): [number, number] => [
+    times.get(c.questionId) ?? 0,
+    lastExam.get(c.questionId) ?? -1,
+  ];
+  const { seed } = input;
+  const mixed = (a: Candidate, b: Candidate) =>
+    seed === undefined
+      ? bySet(a, b)
+      : hash(`${seed}:${a.questionId}`) - hash(`${seed}:${b.questionId}`) || bySet(a, b);
+
+  const sorted = [...candidates].sort((a, b) => {
+    const [ta, la] = rank(a);
+    const [tb, lb] = rank(b);
+    return ta - tb || la - lb || mixed(a, b);
+  });
+  let items = interleaveSets(chooseExamItems(sorted, capacity, rank).sort(mixed));
+  // A shuffle can repeat itself, especially with few questions: never the same order twice running.
+  const last = past.at(-1);
+  if (items.length > 1 && last?.join() === items.map((c) => c.questionId).join()) {
+    items = [...items.slice(1), items[0]!];
   }
+  const sets = new Set(candidates.map((c) => c.questionSetId)).size;
   if (candidates.length === 0) {
     return finish(
       [],
@@ -284,7 +377,7 @@ function planExam(
     );
   }
   const reasons = [
-    `Practice exam: ${plural(items.length, "question", "questions")} from ${plural(groups.size, "question set", "question sets")}, spread across the course. No hints, and results only at the end. It is practice, not an official assessment.`,
+    `Practice exam: ${plural(items.length, "question", "questions")} from ${plural(sets, "question set", "question sets")}, spread across the course. No hints, and results only at the end. It is practice, not an official assessment.`,
   ];
   const plan = finish(items, candidates.length, capacity, secondsPerItem, reasons, counts);
   if (plan.limitedBy === "budget") {
