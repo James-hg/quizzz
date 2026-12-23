@@ -525,8 +525,11 @@ Owner only (`404` otherwise). A live practice exam turns lessons off (`403`).
 | `POST /api/lessons/:id/complete` | Needs every prediction that was not skipped to be resolved. Schedules the later check (2 days) |
 
 - **Questions:** 2 or 3 playable questions of the topic (choice, short answer, output, blanks)
-  that have a **linked passage**, which is the material shown. With fewer than 2 the lesson is
-  unavailable. Questions waiting in a live session are never used.
+  that have a **linked passage**, which is the material shown. A question gets one when an import
+  is published or AI drafts it from imported material (then it must be approved); questions
+  written by hand have none, and nothing links a passage to them. With fewer than 2 the lesson is
+  unavailable, and `reason` says how to get there. Questions waiting in a live session are never
+  used.
 - **Later check:** due topics show on the home page. Starting focused practice on the topic marks
   the check done.
 - Focused practice leaves out questions whose answer was shown in a lesson or example in the last

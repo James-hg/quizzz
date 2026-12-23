@@ -122,7 +122,7 @@ describe("learn a topic", () => {
     const res = await start(bareTopicId);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ available: false });
-    expect(res.body.reason).toMatch(/linked to a passage/);
+    expect(res.body.reason).toMatch(/came from your own files/);
   });
 
   it("runs predictions, material and resolution without touching any scored data", async () => {
