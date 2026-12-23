@@ -27,6 +27,7 @@ import {
   type ImageChange,
   type ImageValue,
 } from "./image";
+import { useUnsavedWarning } from "./useUnsavedWarning";
 
 type Props = {
   initial: QuestionDraft;
@@ -85,6 +86,8 @@ export function QuestionForm({
 }: Props) {
   const uid = useId();
   const [draft, setDraft] = useState(initial);
+  // The parent passes a new object on every render; compare with the one the form opened with.
+  const [opened] = useState(() => JSON.stringify(initial));
   const [errors, setErrors] = useState<DraftErrors>({});
   const [image, setImage] = useState<ImageValue>(() => initialImageValue(initialImage));
   const [showImageErrors, setShowImageErrors] = useState(false);
@@ -92,6 +95,12 @@ export function QuestionForm({
   const [checking, setChecking] = useState(false);
   const [failures, setFailures] = useState<{ name: string; detail: string }[]>([]);
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Saving or cancelling closes the form, which ends the warning.
+  useUnsavedWarning(
+    JSON.stringify(draft) !== opened ||
+      imageChangeOf(initialImage, image).type !== "keep" ||
+      keyConflictReason.trim() !== "",
+  );
   const isMcq = draft.type === "mcq_single" || draft.type === "mcq_multi";
   // Case only matters for typed answers, not for choosing options or ordering lines.
   const caseApplies =
