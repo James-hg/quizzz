@@ -1,9 +1,11 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { getDb, type Database } from "@/server/db";
 import { account, rateLimit, session, user, verification } from "@/server/db/schema";
 import { getEnv } from "@/server/env";
+import { cleanDeep } from "@/server/text";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth-rules";
 
 export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH };
@@ -42,6 +44,15 @@ export function createAuth(db: Database, options: AuthOptions) {
         timezone: { type: "string", required: false, input: false, defaultValue: "UTC" },
         reduceMotion: { type: "boolean", required: false, input: false, defaultValue: false },
       },
+    },
+    hooks: {
+      // These routes do not go through `readJson`, so their input is cleaned here.
+      before: createAuthMiddleware(async (ctx) => ({
+        context: {
+          ...(ctx.body ? { body: cleanDeep(ctx.body) } : {}),
+          ...(ctx.query ? { query: cleanDeep(ctx.query) } : {}),
+        },
+      })),
     },
     advanced: {
       database: { generateId: "uuid" },

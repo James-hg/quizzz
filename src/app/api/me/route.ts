@@ -29,13 +29,7 @@ export const GET = handleRoute(async (request: Request) => {
 
 export const PATCH = handleRoute(async (request: Request) => {
   const current = await requireUser(request);
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    throw badRequest("Request body must be JSON");
-  }
-  const input = updateProfileSchema.parse(json);
+  const input = await readJson(request, updateProfileSchema);
   const db = getDb();
 
   if (input.email) {
