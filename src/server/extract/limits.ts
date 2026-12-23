@@ -1,5 +1,5 @@
 import { fileTypeFromBuffer } from "file-type";
-import { Corrupt, TooLarge, UnsupportedFormat } from "./errors";
+import { Corrupt, NotUtf8, TooLarge, UnsupportedFormat } from "./errors";
 import type { ExtractLimits, UploadedFile } from "./types";
 
 export const DEFAULT_LIMITS: ExtractLimits = {
@@ -43,21 +43,33 @@ export function extensionOf(filename: string): string {
   return dot === -1 ? "" : filename.slice(dot + 1).toLowerCase();
 }
 
-function looksLikeText(buffer: Buffer): boolean {
-  const sample = buffer.subarray(0, 8192);
-  if (sample.includes(0)) return false;
-  try {
-    new TextDecoder("utf-8", { fatal: true }).decode(sample);
-    return true;
-  } catch {
-    // A multi-byte character may be cut at the sample boundary; retry without the last bytes.
-    try {
-      new TextDecoder("utf-8", { fatal: true }).decode(sample.subarray(0, sample.length - 3));
-      return true;
-    } catch {
-      return false;
-    }
+/** UTF-16 announces itself with a byte order mark. Anything else is read as UTF-8. */
+export function textEncodingOf(buffer: Buffer): "utf-8" | "utf-16le" | "utf-16be" {
+  const [first, second, third, fourth] = buffer;
+  // FF FE 00 00 is the UTF-32 mark, which is not read.
+  if (first === 0xff && second === 0xfe && !(third === 0 && fourth === 0)) return "utf-16le";
+  if (first === 0xfe && second === 0xff) return "utf-16be";
+  return "utf-8";
+}
+
+/**
+ * Text has no magic bytes, so this refuses what is recognisably something else, then requires the
+ * whole file to decode. A marked UTF-16 file is judged after decoding: its bytes hold zeros, and
+ * its mark can pass for the start of an audio file.
+ */
+async function assertText(buffer: Buffer): Promise<void> {
+  const encoding = textEncodingOf(buffer);
+  if (encoding === "utf-8") {
+    const binary = buffer.subarray(0, 8192).includes(0) || (await fileTypeFromBuffer(buffer));
+    if (binary) throw new UnsupportedFormat();
   }
+  let text;
+  try {
+    text = new TextDecoder(encoding, { fatal: true }).decode(buffer);
+  } catch {
+    throw new NotUtf8();
+  }
+  if (encoding !== "utf-8" && text.includes("\0")) throw new UnsupportedFormat();
 }
 
 /**
@@ -76,13 +88,12 @@ export async function validateUpload(
   const family = EXTENSION_FAMILY[extension];
   if (!family) throw new UnsupportedFormat();
 
-  const detected = await fileTypeFromBuffer(buffer);
-
   if (family === "text") {
-    // Text has no magic bytes: reject anything recognisably binary or non-UTF-8.
-    if (detected || !looksLikeText(buffer)) throw new UnsupportedFormat();
+    await assertText(buffer);
     return { ...file, detectedMime: "text/plain" };
   }
+
+  const detected = await fileTypeFromBuffer(buffer);
 
   if (family === "pdf") {
     if (detected?.mime !== "application/pdf") {

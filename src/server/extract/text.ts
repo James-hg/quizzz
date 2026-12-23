@@ -1,7 +1,7 @@
 import "server-only";
 import type { Block, ExtractResult, TextRun, Warning } from "@/lib/schemas";
 import { Corrupt } from "./errors";
-import { extensionOf } from "./limits";
+import { extensionOf, textEncodingOf } from "./limits";
 import type { Extractor, UploadedFile } from "./types";
 
 /**
@@ -15,7 +15,8 @@ import type { Extractor, UploadedFile } from "./types";
 export const MAX_TEXT_BLOCKS = 20_000;
 
 export function decodeText(buffer: Buffer): string[] {
-  const text = new TextDecoder("utf-8").decode(buffer).replace(/^\uFEFF/, "");
+  // The decoder drops the byte order mark.
+  const text = new TextDecoder(textEncodingOf(buffer)).decode(buffer);
   return text.replace(/\r\n?/g, "\n").split("\n");
 }
 
