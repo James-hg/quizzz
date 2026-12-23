@@ -1,7 +1,7 @@
 import { ApiError } from "@/server/http/errors";
 
 export type ExtractErrorCode =
-  "unsupported_format" | "too_large" | "zip_bomb" | "timeout" | "corrupt";
+  "unsupported_format" | "not_utf8" | "too_large" | "zip_bomb" | "timeout" | "corrupt";
 
 /** Base for upload/extraction failures. `message` is safe to show to the user. */
 export class ExtractError extends ApiError {
@@ -19,6 +19,18 @@ export class UnsupportedFormat extends ExtractError {
   constructor(message = "This file type is not supported.") {
     super("unsupported_format", 415, message);
     this.name = "UnsupportedFormat";
+  }
+}
+
+/** A text file in another encoding. It is not guessed at: the student is asked to re-save it. */
+export class NotUtf8 extends ExtractError {
+  constructor() {
+    super(
+      "not_utf8",
+      415,
+      "This file is not saved as UTF-8 text. Save it again with UTF-8 encoding, then upload it.",
+    );
+    this.name = "NotUtf8";
   }
 }
 

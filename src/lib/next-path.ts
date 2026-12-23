@@ -1,3 +1,6 @@
+/** The request header `src/proxy.ts` sets to the page being asked for. */
+export const PAGE_PATH_HEADER = "x-quizzz-path";
+
 /**
  * Where to go after signing in. Only a path inside this app is accepted, so a crafted link
  * cannot send someone to another site ("//evil.example", "/\\evil.example", "https://…").

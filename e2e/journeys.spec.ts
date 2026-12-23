@@ -6,6 +6,7 @@ import {
   choiceQuestion,
   createCourse,
   createSet,
+  PASSWORD,
   post,
   seedSet,
   shortQuestion,
@@ -294,4 +295,76 @@ test("sample questions wait for review, and can be approved together", async ({ 
     .check();
   await page.getByRole("button", { name: /Approve selected \([1-9]\d*\)/ }).click();
   await expect(page.getByRole("heading", { name: before })).toBeHidden();
+});
+
+/** Fills the sign-in form that is showing and sends it. */
+async function signIn(page: Page, email: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+const signOut = async (page: Page) => {
+  await page.context().clearCookies();
+};
+
+test("signing in again returns you to the page you were on", async ({ page }) => {
+  const { email } = await signUp(page);
+  const courseId = await createCourse(page);
+  const { setId } = await seedSet(page);
+  const here = () => {
+    const url = new URL(page.url());
+    return url.pathname + url.search;
+  };
+
+  // A deep page, reloaded after the session ended elsewhere.
+  await page.goto(`/question-sets/${setId}/edit`);
+  await page.getByRole("button", { name: "Practice this set" }).click();
+  await expect(page.getByRole("button", { name: "Submit answer" })).toBeVisible();
+  const session = here();
+  await signOut(page);
+  await page.reload();
+  await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(session)}`);
+  await signIn(page, email);
+  await expect(page.getByRole("button", { name: "Submit answer" })).toBeVisible();
+  expect(here()).toBe(session);
+
+  // A query string comes back too, and so does a link followed inside the app.
+  for (const path of [`/courses/${courseId}?from=link`, "/try", "/"]) {
+    await signOut(page);
+    await page.goto(path);
+    await expect(page, path).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}`);
+    await signIn(page, email);
+    await expect(page, path).toHaveURL(path);
+  }
+  await signOut(page);
+  // The settings link is the account's own name.
+  await page.getByRole("link", { name: "E2E" }).click();
+  await expect(page).toHaveURL("/sign-in?next=%2Fsettings");
+
+  // Creating an account instead keeps the way back.
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await page.getByLabel("Name").fill("New");
+  await page.getByLabel("Email").fill(`${randomUUID()}@example.test`);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  expect(here()).toBe("/settings");
+});
+
+test("sign-in never sends you outside the app", async ({ page }) => {
+  const { email } = await signUp(page);
+  for (const hostile of ["https://evil.example/", "//evil.example", "/\\evil.example"]) {
+    await signOut(page);
+    await page.goto(`/sign-in?next=${encodeURIComponent(hostile)}`);
+    await signIn(page, email);
+    await expect(page, hostile).toHaveURL("/");
+  }
+  // The page's address is taken from the request itself, never from a header the client sends.
+  await signOut(page);
+  const response = await page.request.get("/settings", {
+    headers: { "x-quizzz-path": "/try" },
+    maxRedirects: 0,
+  });
+  expect(response.headers().location).toBe("/sign-in?next=%2Fsettings");
 });

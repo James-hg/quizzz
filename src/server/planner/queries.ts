@@ -28,6 +28,7 @@ import {
   type PlannerParams,
 } from "./index";
 import type { Contrast } from "./mixed";
+import { questionOrder } from "@/server/content/positions";
 
 export type PlanningData = {
   course: Awaited<ReturnType<typeof assertOwnsCourse>>;
@@ -136,7 +137,7 @@ export async function loadPlanningData(
         ne(questionRevisions.type, "write_code"),
       ),
     )
-    .orderBy(asc(questionSets.title), asc(questions.position));
+    .orderBy(asc(questionSets.title), ...questionOrder);
   const ids = playable.map((q) => q.questionId);
 
   const policy = await getSchedulerPolicy(db, policyVersion);

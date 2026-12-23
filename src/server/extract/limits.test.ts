@@ -72,6 +72,55 @@ describe("validateUpload", () => {
   });
 });
 
+describe("text encodings", () => {
+  const TEXT = "Recursion calls itself.\nCafé, naïve, 😀\n";
+  const le = () => Buffer.from(`\ufeff${TEXT}`, "utf16le");
+  const be = () => le().swap16();
+  const check = (bytes: Buffer, filename = "notes.txt") =>
+    validateUpload(bytes, { filename, mimeType: "" }, small);
+
+  it.each([
+    ["UTF-8", Buffer.from(TEXT)],
+    ["UTF-8 with a byte order mark", Buffer.from(`\ufeff${TEXT}`)],
+    ["UTF-16 LE with a byte order mark", le()],
+    ["UTF-16 BE with a byte order mark", be()],
+  ])("accepts %s", async (_name, bytes) => {
+    await expect(check(bytes)).resolves.toMatchObject({ detectedMime: "text/plain" });
+  });
+
+  it.each([
+    ["Latin-1", Buffer.from("Caf\u00e9 au lait\n", "latin1")],
+    [
+      "Latin-1 far into a long file",
+      Buffer.from(`${"a line\n".repeat(5000)}Caf\u00e9\n`, "latin1"),
+    ],
+    ["UTF-16 cut in the middle of a character", le().subarray(0, -1)],
+  ])("asks for UTF-8 for %s", async (_name, bytes) => {
+    await expect(check(bytes)).rejects.toMatchObject({
+      code: "not_utf8",
+      status: 415,
+      message: expect.stringContaining("UTF-8"),
+    });
+  });
+
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  it.each([
+    ["a renamed image", PNG],
+    ["UTF-16 without a byte order mark", Buffer.from(TEXT, "utf16le")],
+    ["binary bytes behind a UTF-16 mark", Buffer.from([0xff, 0xfe, 0x01, 0x02, 0, 0, 0x03, 0x04])],
+  ])("still refuses %s as an unsupported type", async (_name, bytes) => {
+    await expect(check(bytes)).rejects.toBeInstanceOf(UnsupportedFormat);
+  });
+
+  it("applies the size limit whatever the encoding", async () => {
+    const big = Buffer.concat([le(), Buffer.alloc(small.maxUploadBytes, "a\0")]);
+    await expect(check(big)).rejects.toBeInstanceOf(TooLarge);
+  });
+});
+
 describe("isUnsafeEntryName", () => {
   it.each(["../evil.xml", "word/../../evil", "/etc/passwd", "C:/x", "a\\b", ""])(
     "flags %j",

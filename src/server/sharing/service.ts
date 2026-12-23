@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { classifyQuestion } from "@/lib/playability";
 import { assertOwnsCourse, assertOwnsQuestionSet } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
@@ -17,6 +17,8 @@ import {
 } from "@/server/db/schema";
 import { conflict, notFound } from "@/server/http/errors";
 import type { StorageAdapter } from "@/server/storage/types";
+import { questionOrder } from "@/server/content/positions";
+import { cleanText } from "@/server/text";
 
 /**
  * Sharing a question set, tutor to students. The owner publishes a set and gets a join code;
@@ -39,7 +41,10 @@ export function newJoinCode(): string {
 }
 
 /** Codes are typed by people: case and stray spaces or dashes do not matter. */
-export const normalizeCode = (code: string) => code.toLowerCase().replace(/[\s-]+/g, "");
+export const normalizeCode = (code: string) =>
+  cleanText(code)
+    .toLowerCase()
+    .replace(/[\s-]+/g, "");
 
 export type ShareView = {
   code: string;
@@ -69,7 +74,7 @@ async function playableQuestions(db: Database, setId: string) {
     .from(questions)
     .innerJoin(questionRevisions, eq(questions.currentRevisionId, questionRevisions.id))
     .where(eq(questions.questionSetId, setId))
-    .orderBy(asc(questions.position), asc(questions.createdAt));
+    .orderBy(...questionOrder);
   const playable = rows.filter(
     (r) =>
       classifyQuestion({

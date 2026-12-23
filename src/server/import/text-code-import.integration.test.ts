@@ -144,6 +144,34 @@ describe("plain text", () => {
   });
 });
 
+describe("files that are not UTF-8", () => {
+  const QUIZ = "1. Which is a loop? (café 😀)\n   - **while**\n   - if\n";
+  const utf16 = () => Buffer.from(`\ufeff${QUIZ}`, "utf16le");
+
+  it.each([
+    ["UTF-16 LE", () => utf16()],
+    ["UTF-16 BE", () => utf16().swap16()],
+  ])("reads %s with a byte order mark", async (_name, bytes) => {
+    const { status, body } = await upload("quiz.md", new Uint8Array(bytes()));
+    expect(status, JSON.stringify(body)).toBe(201);
+    expect(body.import.items[0].payload).toMatchObject({
+      prompt: "Which is a loop? (café 😀)",
+      correctOptionIds: ["a"],
+    });
+  });
+
+  it.each(["notes.txt", "lab.py"])("asks for %s to be saved as UTF-8", async (name) => {
+    const { status, body } = await upload(
+      name,
+      new Uint8Array(Buffer.from("# caf\u00e9\n", "latin1")),
+    );
+    expect(status).toBe(415);
+    expect(body.error).toMatchObject({ code: "not_utf8" });
+    expect(body.error.message).toMatch(/Save it again with UTF-8/);
+    expect(body.error.message).not.toMatch(/Supported formats/);
+  });
+});
+
 describe("source files", () => {
   const marker = path.join(storageDir, `ran-${Math.random().toString(36).slice(2)}`);
   const FILES: Record<string, string> = {

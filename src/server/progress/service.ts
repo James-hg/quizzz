@@ -17,6 +17,7 @@ import {
 } from "@/server/db/schema";
 import { localDate } from "@/server/scheduler/dates";
 import { questionEvidence, summarize, type AttemptFact } from "./evidence";
+import { questionOrder } from "@/server/content/positions";
 
 const GENERATED = new Set(["ai_proposed", "ai_variant", "template_variant"]);
 
@@ -49,7 +50,7 @@ export async function courseProgress(db: Database, userId: string, courseId: str
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
       ),
     )
-    .orderBy(asc(questionSets.createdAt), asc(questions.position));
+    .orderBy(asc(questionSets.createdAt), ...questionOrder);
 
   const ids = active.map((q) => q.id);
   const answered = ids.length

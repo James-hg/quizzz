@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth-rules";
+import { NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth-rules";
 import { authClient } from "@/lib/client/auth-client";
 import { safeNextPath } from "@/lib/next-path";
 import { Alert } from "./ui/Alert";
@@ -33,7 +33,11 @@ export function AuthForm({
     setPending(true);
     try {
       const result = signUp
-        ? await authClient.signUp.email({ email, password, name: name || email })
+        ? await authClient.signUp.email({
+            email,
+            password,
+            name: name || email.slice(0, NAME_MAX_LENGTH),
+          })
         : await authClient.signIn.email({ email, password });
       if (result.error) {
         setError(result.error.message ?? "That did not work. Check your details and try again.");
@@ -52,7 +56,16 @@ export function AuthForm({
     <form className="card auth-card" onSubmit={onSubmit} noValidate>
       <h1>{signUp ? "Create your account" : "Sign in"}</h1>
       {error ? <Alert tone="error">{error}</Alert> : null}
-      {signUp ? <Field label="Name" name="name" autoComplete="name" required /> : null}
+      {signUp ? (
+        <Field
+          label="Name"
+          name="name"
+          autoComplete="name"
+          required
+          maxLength={NAME_MAX_LENGTH}
+          hint={`Up to ${NAME_MAX_LENGTH} characters.`}
+        />
+      ) : null}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field
         label="Password"

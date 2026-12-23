@@ -4,9 +4,13 @@ All routes are Next.js Route Handlers on the Node.js runtime. Everything except 
 
 The curl examples assume a cookie file from signing up (see **Auth**) and the dev server on `localhost:3000`.
 
+**Text.** A NUL character or half of a surrogate pair cannot be stored, and can arrive in text pasted from a PDF. Both are removed from every string and object key that is sent (also in file names, imported files and model output) before anything is validated; every other character is kept. Password fields are never changed.
+
 ## Auth
 
 Better Auth (email + password, database sessions, HTTP-only cookies) is mounted at `/api/auth/*`. No email verification is required locally. Passwords are never trimmed; only length (8-128) is validated.
+
+`name` and `displayName` are trimmed and must be 1 to 80 characters on `sign-up`, `update-user` and `PATCH /api/me` (`displayName: null` clears it on `update-user`). `image` is not supported and only `null` is accepted. The auth routes answer `400` with `code: "INVALID_PROFILE"`. An account whose name was saved before this limit keeps working.
 
 ```sh
 # sign up (cookie saved to /tmp/quizzz-jar), read the session, update the profile
@@ -48,7 +52,13 @@ curl -b jar -H 'Content-Type: application/json' -d '{"type":"mcq_single","prompt
 
 `PATCH /api/questions/:id` keeps the image when `image` is left out, replaces it (or just its description) with `{ "imageId", "alt" }`, and removes it with `"image": null`. Every edit, shuffle or review change carries the image forward, and older revisions keep showing what they showed. Owner views and the play view include `image: { id, url, alt } | null`. `GET /api/images/:imageId` is the only way to read an image: it needs a session that owns it (others get `404`, the same as a missing image), and responds with `nosniff`, a sandboxing CSP and `Cache-Control: private, no-cache`. `DELETE /api/images/:imageId` discards one of your own images that nothing uses (`409 image_in_use` otherwise); the editor calls it when a question fails to save after its picture was uploaded. A user can hold up to 50 uploaded-but-unattached images; at the limit, uploads you abandoned more than an hour ago are released automatically, and only if they are all recent is the upload refused (`409 too_many_staged_images`). A picture an import draft is waiting to publish is not counted and is never purged. Deleting a never-attempted question or set deletes the images only it showed; `purgeOrphanImages` (not scheduled yet) removes old unattached ones.
 
+**Question order.** Every path that adds questions to a set (writing one, publishing an import, generating, saving proposals or variants, accepting a rewrite as a new question) puts them after the last one, one request at a time per set. Sets saved before this could repeat a position: ties are listed by creation time, then id, and `PUT .../questions/order` renumbers the whole set.
+
 **Images in DOCX imports.** A picture next to a question (PNG, JPEG or WebP, within the size limit) is stored with the draft item as `payload.image`, with the description from Word if the author wrote one (cut to 300 characters if longer). A picture used by several questions is stored once and each question gets its own reference. The "image not imported" warning stays only for pictures that could not be kept (other formats, too large, linked) and for extra pictures beyond the first. An item whose image has no description cannot be accepted (`400 image_alt_required`); describe it with `PATCH .../items/:itemId` `{ "edit": { "image": { "imageId", "alt" } } }`, or drop it with `{ "edit": { "image": null } }` (a dropped image is deleted when nothing else needs it). Publishing links the image to the new question.
+
+**Editing a question.** `PATCH /api/questions/:id` (and `patch` in `POST /api/question-revisions/:id/edit`) takes any subset of the content fields of the question's type, the same ones used to create it, plus `type` (to change it; the other fields then belong to the new type), `approve` and `image`. Fields left out keep their current value, and the merged question is validated as a whole. A field that does not belong to the type, or an unknown one, is `400 validation_error` and nothing is saved. A write-code question's `referenceCheck` stays only while `solution`, `tests` and `language` are unchanged: after a change, send a new one from a new run (sending the previous one back does not count).
+
+**Exam dates.** `examDate` on a course is `YYYY-MM-DD` or `null`, and must be a day that exists: `2028-02-29` is accepted, `2027-02-29` is `400 validation_error`.
 
 Editing never rewrites history: `PATCH` appends revision N+1, and attempts keep pointing at the revision they answered. Courses, sets and questions with attempts cannot be deleted (`409 has_history`); exclude a question instead. These owner endpoints include answer keys; the play endpoints (A9) will not.
 
@@ -80,7 +90,8 @@ npx vitest run src/server/extract src/server/import
 - **Plain text** (`.txt`, `src/server/extract/text.ts`): paragraphs (split at blank lines) and `-`/`*`/`1.` list items, each anchored to its 1-based line range. Plain text cannot mark a right answer, so it is imported as material only, and the import says so (`no_question_detector`, pointing to Markdown).
 - **Markdown** (`.md`): headings, paragraphs, list items (nesting gives the list level), tables and code blocks (fenced, with the fence's language label, or indented four spaces). Each block is anchored to its line range and the headings above it, so a citation reads `lines 5–8, under "Lists"`. Inline `**bold**`, `*italic*` and `` `code` `` become plain text with styled runs; links keep their address in brackets; images become `[image: alt]`. **Raw HTML is never markup**: it stays literal text, and every passage is rendered as escaped text (`PassageText`), never as HTML or Markdown. Questions are detected with the same multiple-choice detector as Word: numbered questions with nested options, the right one in `**bold**`.
 - **Source files** (`.py .java .c .h .cpp .js`, `src/server/extract/code.ts`): **the code is never run, compiled or imported**, only split into `code` segments. Each top-level function or class becomes one piece, with the comments or decorators directly above it. Runs of top-level statements (imports, includes, constants) are grouped. A piece over 80 lines is split at the next level in (a class's methods), or else into 60-line chunks. Splitting follows indentation (Python) or braces outside strings and comments (the others). It is a reading aid, not a parser, and every line of code ends up in a piece. Code files are material only: they produce no questions.
-- Segment anchors may carry `line` and `endLine` (1-based) besides `page`, `slide`, `paragraphIndex` and `headingPath`. Segments have the kind `code` for code blocks (migration `0023`). A file is limited to 20,000 blocks (a warning says when more were left out). The upload size limit, UTF-8 check and timeout apply as for every format. A binary file under a text or code name is refused (`415`).
+- Segment anchors may carry `line` and `endLine` (1-based) besides `page`, `slide`, `paragraphIndex` and `headingPath`. Segments have the kind `code` for code blocks (migration `0023`). A file is limited to 20,000 blocks (a warning says when more were left out). The upload size limit, encoding check and timeout apply as for every format. A binary file under a text or code name is refused (`415`).
+- **Encoding.** Text and code files are read as UTF-8, or as UTF-16 when they start with a byte order mark. Other text (Latin-1, for example) is `415 not_utf8`, with a message to save it as UTF-8; the encoding is never guessed. UTF-32, and UTF-16 without a mark, look binary and are `415 unsupported_format`.
 
 ## PDF import
 
@@ -412,6 +423,8 @@ selection) until the owner accepts them. The owner can edit a suggestion first.
 | `GET` / `PUT /api/questions/:id/concepts` | Read the tags (suggestions included), or replace them with `{ concepts: [{ conceptId, role }] }`. Saved tags are accepted |
 | `POST /api/ai/suggest-concepts` | `{ courseId }` (needs AI on and consent). `202 { job }` for a `suggest_concepts` job (one model call, up to 40 question prompts sent as delimited data). `409 not_enough_questions` below three questions |
 
+**Topic names.** A course's topic names are unique without regard to capitals or spacing: creating or renaming to a taken one is `409 duplicate_topic`, also for two requests at once, and an AI suggestion with a taken name reuses that topic. A topic may change the capitals of its own name. Courses that already hold two such names keep both.
+
 **Sessions.** `POST /api/sessions` also takes `{ courseId, mode: "mixed", timeBudgetMinutes }` and
 `{ courseId, mode: "learn", topicId, timeBudgetMinutes }` (see [planner.md](planner.md)). Mixed
 practice that lacks variety answers `200 { limitation: "not_enough_variety", details: { contrasts,
@@ -512,8 +525,11 @@ Owner only (`404` otherwise). A live practice exam turns lessons off (`403`).
 | `POST /api/lessons/:id/complete` | Needs every prediction that was not skipped to be resolved. Schedules the later check (2 days) |
 
 - **Questions:** 2 or 3 playable questions of the topic (choice, short answer, output, blanks)
-  that have a **linked passage**, which is the material shown. With fewer than 2 the lesson is
-  unavailable. Questions waiting in a live session are never used.
+  that have a **linked passage**, which is the material shown. A question gets one when an import
+  is published or AI drafts it from imported material (then it must be approved); questions
+  written by hand have none, and nothing links a passage to them. With fewer than 2 the lesson is
+  unavailable, and `reason` says how to get there. Questions waiting in a live session are never
+  used.
 - **Later check:** due topics show on the home page. Starting focused practice on the topic marks
   the check done.
 - Focused practice leaves out questions whose answer was shown in a lesson or example in the last

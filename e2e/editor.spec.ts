@@ -116,3 +116,40 @@ test("a crash in the page is reported to this server", async ({ page }) => {
     path: "/try",
   });
 });
+
+test("leaving the question editor with unsaved text asks first", async ({ page }) => {
+  await signUp(page);
+  const courseId = await createCourse(page);
+  const { setId } = await createSet(page, courseId, []);
+  await page.goto(`/question-sets/${setId}/edit`);
+  const asked: string[] = [];
+  let agree = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void (agree ? dialog.accept() : dialog.dismiss());
+  });
+  const prompt = page.getByLabel("Question", { exact: true });
+  const elsewhere = page.getByRole("link", { name: "Try code" });
+  await page.getByRole("button", { name: "Add question" }).click();
+  await prompt.fill("Half a question");
+
+  await elsewhere.click();
+  expect(asked).toEqual(["confirm"]);
+  await page.evaluate(() => setTimeout(() => location.reload()));
+  await expect.poll(() => asked).toEqual(["confirm", "beforeunload"]);
+  await expect(prompt).toHaveValue("Half a question");
+
+  agree = true;
+  await elsewhere.click();
+  await expect(page).toHaveURL("/try");
+
+  // Cancelled, so there is nothing left to lose.
+  await page.goto(`/question-sets/${setId}/edit`);
+  await page.getByRole("button", { name: "Add question" }).click();
+  await prompt.fill("Never mind");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  asked.length = 0;
+  await elsewhere.click();
+  await expect(page).toHaveURL("/try");
+  expect(asked).toEqual([]);
+});

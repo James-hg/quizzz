@@ -1,7 +1,12 @@
 import "server-only";
 import { z } from "zod";
+import { cleanDeep } from "@/server/text";
 import { badRequest, notFound } from "./errors";
 
+/**
+ * The one way a JSON body is read: it takes out characters the database cannot store
+ * (`cleanDeep`), then validates.
+ */
 export async function readJson<S extends z.ZodType>(
   request: Request,
   schema: S,
@@ -12,7 +17,7 @@ export async function readJson<S extends z.ZodType>(
   } catch {
     throw badRequest("Request body must be JSON");
   }
-  return schema.parse(json);
+  return schema.parse(cleanDeep(json));
 }
 
 const uuid = z.uuid();

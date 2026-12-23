@@ -72,6 +72,14 @@ export type ExerciseType<T extends QuestionType = QuestionType, C = unknown> = {
   toRevision(content: C): RevisionColumns;
   /** Revision columns → editor content input (for merging a partial edit). */
   toContentInput(revision: RevisionColumns): Record<string, unknown>;
+  /**
+   * Lays an edit over the current editor content. Only needed where one field records something
+   * about others (that a solution passed its tests), which changing them makes untrue.
+   */
+  mergeEdit?(
+    current: Record<string, unknown>,
+    edit: Record<string, unknown>,
+  ): Record<string, unknown>;
   /** Why a response does not fit this question, or null when it does. Checked before grading. */
   responseProblem(revision: RevisionLike, response: QuestionResponse): string | null;
   /**

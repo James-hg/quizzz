@@ -14,12 +14,32 @@ import {
   questions,
 } from "@/server/db/schema";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
+import { normalizeText } from "@/server/content-checks/checks";
 
 /** A course has at most this many topics, so lists and suggestions stay readable. */
 export const MAX_CONCEPTS_PER_COURSE = 60;
 
 const isUnique = (error: unknown) =>
   (error as { cause?: { code?: string } }).cause?.code === "23505";
+
+/** Two names with the same key are the same topic: capitals and spacing do not count. */
+export const topicKey = (name: string) => normalizeText(name);
+
+/**
+ * The course's topics, holding their names until the transaction ends, so two requests cannot both
+ * find a name free. There is no database constraint for this: older courses may already have names
+ * that differ only in capitals, and those are left as they are.
+ */
+export async function lockTopics(tx: Database, courseId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`topics:${courseId}`}, 0))`);
+  return tx
+    .select({ id: concepts.id, name: concepts.name })
+    .from(concepts)
+    .where(eq(concepts.courseId, courseId));
+}
+
+const duplicateTopic = () =>
+  conflict("This course already has a topic with that name.", "duplicate_topic");
 
 async function ownedConcept(db: Database, userId: string, courseId: string, conceptId: string) {
   const [row] = await db
@@ -102,18 +122,17 @@ export async function createConcept(
   input: CreateConceptInput,
 ) {
   await assertOwnsCourse(db, userId, courseId);
-  const [total] = await db
-    .select({ n: count() })
-    .from(concepts)
-    .where(eq(concepts.courseId, courseId));
-  if ((total?.n ?? 0) >= MAX_CONCEPTS_PER_COURSE) {
-    throw conflict(
-      `A course can have at most ${MAX_CONCEPTS_PER_COURSE} topics.`,
-      "too_many_topics",
-    );
-  }
-  try {
-    const [row] = await db
+  return db.transaction(async (tx) => {
+    const database = tx as unknown as Database;
+    const existing = await lockTopics(database, courseId);
+    if (existing.length >= MAX_CONCEPTS_PER_COURSE) {
+      throw conflict(
+        `A course can have at most ${MAX_CONCEPTS_PER_COURSE} topics.`,
+        "too_many_topics",
+      );
+    }
+    if (existing.some((c) => topicKey(c.name) === topicKey(input.name))) throw duplicateTopic();
+    const [row] = await database
       .insert(concepts)
       .values({
         courseId,
@@ -124,11 +143,7 @@ export async function createConcept(
       })
       .returning();
     return row!;
-  } catch (error) {
-    if (isUnique(error))
-      throw conflict("This course already has a topic with that name.", "duplicate_topic");
-    throw error;
-  }
+  });
 }
 
 const dedupe = (tags: string[]) => [...new Set(tags.map((t) => t.trim()))].filter(Boolean);
@@ -145,6 +160,16 @@ export async function updateConcept(
     const database = tx as unknown as Database;
     await ownedConcept(database, userId, courseId, conceptId);
     const { approve, methodTags, ...rest } = input;
+    if (rest.name !== undefined) {
+      const topics = await lockTopics(database, courseId);
+      const key = topicKey(rest.name);
+      // A name that changes only in capitals is always allowed, also in a course that already
+      // has two such topics.
+      const renamed = topicKey(topics.find((c) => c.id === conceptId)!.name) !== key;
+      if (renamed && topics.some((c) => c.id !== conceptId && topicKey(c.name) === key)) {
+        throw duplicateTopic();
+      }
+    }
     try {
       const [row] = await database
         .update(concepts)
@@ -164,8 +189,8 @@ export async function updateConcept(
       }
       return row!;
     } catch (error) {
-      if (isUnique(error))
-        throw conflict("This course already has a topic with that name.", "duplicate_topic");
+      // The database still refuses an exact repeat.
+      if (isUnique(error)) throw duplicateTopic();
       throw error;
     }
   });

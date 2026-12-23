@@ -49,9 +49,11 @@ export type WorkerReply =
   | { type: "failed"; error: string }
   | {
       type: "done";
-      status: "ok" | "error";
+      status: "ok" | "error" | "timeout";
       stdout: string;
       stderr: string;
+      /** Why the program stopped, when the worker keeps that apart from what it wrote itself. */
+      error?: string;
       returnValue?: string;
       truncated: boolean;
     };

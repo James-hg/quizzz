@@ -119,3 +119,257 @@ test("written code is run here and recorded as self-checked", async ({ page }) =
   await page.getByRole("button", { name: "Submit answer" }).click();
   await expect(page.getByText(/practice and is not scored/)).toBeVisible();
 });
+
+/** What the output box holds, exactly: `toHaveText` would forgive missing and extra newlines. */
+const printed = (page: Page, label = "Program output") => page.getByLabel(label).textContent();
+
+test("Python output is shown exactly as printed, and only in its own run", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signUp(page);
+  await page.goto("/try");
+  const python = (code: string) => runProgram(page, "python", code);
+  const nothingLeftOver = async () => {
+    await python("print('next')");
+    expect(await printed(page)).toBe("next\n");
+  };
+
+  // No final newline: shown in this run, without one being added.
+  await python("print('left', end='')");
+  expect(await printed(page)).toBe("left");
+  await nothingLeftOver();
+  await python("import sys\nsys.stderr.write('careful')");
+  expect(await printed(page, "Warnings")).toBe("careful");
+  await nothingLeftOver();
+  await expect(page.getByLabel("Warnings")).toHaveCount(0);
+
+  // The order of printed text, and characters that take several bytes, survive.
+  await python("print('a', end='')\nprint('b')\nprint('é' * 9000, end='')");
+  expect(await printed(page)).toBe(`ab\n${"é".repeat(9000)}`);
+
+  // A crash in the middle of a line keeps what came before it, on stdout and stderr.
+  await python(
+    "import sys\nprint('half', end='')\nsys.stderr.write('note')\nraise ValueError('boom')",
+  );
+  expect(await printed(page)).toBe("half");
+  expect(await printed(page, "Errors")).toMatch(/^note\nTraceback [\s\S]*ValueError: boom\n$/);
+  await nothingLeftOver();
+
+  // The output limit still stops a program, whether it prints lines or one long one.
+  for (const code of ["while True:\n    print('x', end='')", "print('y' * 30000, end='')"]) {
+    await expect(await python(code)).toContainText("output limit reached");
+    await expect(page.getByLabel("Program output")).toContainText("output cut off at the limit");
+    const kept = (await printed(page))!.replace("\n… output cut off at the limit", "");
+    expect(kept.length).toBeLessThanOrEqual(20_000);
+    await nothingLeftOver();
+  }
+
+  await expect(await python("print('unfinished', end='')\nwhile True:\n    pass")).toContainText(
+    "time limit",
+  );
+  await nothingLeftOver();
+
+  // A program that swaps or closes the streams does not affect the next one.
+  await python("import io, sys\nsys.stdout = io.StringIO()\nprint('hidden')");
+  await nothingLeftOver();
+  await python("import sys\nsys.stdout.close()");
+  await nothingLeftOver();
+});
+
+test("input a Python program did not read is not given to the next run", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page);
+  await page.goto("/try");
+  const input = page.getByLabel("Input (one line per input() call)");
+
+  await input.fill("first\nunread");
+  await runProgram(page, "python", "print(input())");
+  expect(await printed(page)).toBe("first\n");
+  await input.fill("second");
+  await runProgram(page, "python", "print(input())");
+  expect(await printed(page)).toBe("second\n");
+  await runProgram(page, "python", "name = input('Name? ')\nprint(name)");
+  expect(await printed(page)).toBe("Name? second\n");
+});
+
+test("a write-code exercise that prints without a newline passes every test", async ({ page }) => {
+  test.setTimeout(90_000);
+  const code = "for i in range(3):\n    print('*', end='')\n";
+  const stars = (id: string) => ({ id, name: id, kind: "io", stdin: "", expected: "***" });
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Print three stars on one line.",
+      language: "python",
+      solution: code,
+      starterCode: "# print the stars\n",
+      tests: [stars("t1"), stars("t2")],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your Python code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+});
+
+test("exit(), quit() and sys.exit() end a Python program without a traceback", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page);
+  await page.goto("/try");
+  const python = (code: string) => runProgram(page, "python", code);
+
+  for (const exit of [
+    "exit()",
+    "quit()",
+    "import sys\nsys.exit()",
+    "import sys\nsys.exit(0)",
+    "raise SystemExit",
+  ]) {
+    await expect(await python(`print(1)\n${exit}\nprint(2)`)).toContainText("ran in");
+    expect(await printed(page), exit).toBe("1\n");
+    await expect(page.getByLabel("Errors")).toHaveCount(0);
+    await expect(page.getByLabel("Warnings")).toHaveCount(0);
+  }
+  // quit() closes sys.stdin; the next run can still read.
+  await python("print(input())");
+  expect(await printed(page)).toBe("Ada\n");
+
+  const failed = await python("print('a', end='')\nimport sys\nsys.exit(3)");
+  await expect(failed).toContainText("stopped with an error");
+  expect(await printed(page)).toBe("a");
+  expect(await printed(page, "Errors")).toBe("The program ended with exit code 3.\n");
+
+  await python("import sys\nsys.stderr.write('note')\nsys.exit('No file given')");
+  expect(await printed(page, "Errors")).toBe("note\nNo file given\n");
+
+  // An earlier exit is not reported for a later error.
+  await python("raise ValueError('boom')");
+  await expect(page.getByLabel("Errors")).toContainText("ValueError: boom");
+});
+
+test("a write-code exercise can end with exit(), but a function has to return", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const code = "def double(x):\n    exit()\n\nprint('done')\nexit()\n";
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Print done, then stop. Also write double(x).",
+      language: "python",
+      solution: "def double(x):\n    return 2 * x\n\nprint('done')\n",
+      starterCode: "# your code\n",
+      tests: [
+        { id: "t1", name: "prints", kind: "io", stdin: "", expected: "done" },
+        { id: "t2", name: "doubles", kind: "call", functionName: "double", args: [2], expected: 4 },
+      ],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your Python code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText("1 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel("Error", { exact: true })).toContainText(
+    "The program ended before double() returned",
+  );
+});
+
+test("JavaScript prints values as Node does, and keeps what comes later", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signUp(page);
+  await page.goto("/try");
+  const js = (code: string) => runProgram(page, "javascript", code);
+
+  const quick = await js(
+    "console.log(NaN, -Infinity, [undefined], new Map([[1, 2]]), new Set([1]), new Error('boom'))",
+  );
+  expect(await printed(page)).toBe(
+    "NaN -Infinity [ undefined ] Map(1) { 1 => 2 } Set(1) { 1 } Error: boom\n",
+  );
+  // Nothing was pending, so the run did not wait.
+  expect(Number((await quick.textContent())!.match(/ran in (\d+) ms/)![1])).toBeLessThan(2000);
+  await js("const a = { name: 'a' }\na.self = a\nconsole.log(a)");
+  expect(await printed(page)).toBe("<ref *1> { name: 'a', self: [Circular *1] }\n");
+
+  for (const [code, output] of [
+    ["setTimeout(() => console.log('later'), 100)", "later\n"],
+    ["async function f() { await null; console.log('soon'); }\nf()", "soon\n"],
+    [
+      "let n = 0\nconst id = setInterval(() => { console.log(++n); if (n === 3) clearInterval(id) }, 20)",
+      "1\n2\n3\n",
+    ],
+    [
+      "const wait = (ms) => new Promise((done) => setTimeout(done, ms))\n" +
+        "wait(50).then(() => wait(50)).then(() => console.log('chained'))\nconsole.log('first')",
+      "first\nchained\n",
+    ],
+    [
+      "const t = setTimeout(() => console.log('never'), 60000)\nclearTimeout(t)",
+      "(nothing printed)",
+    ],
+  ] as const) {
+    await expect(await js(code), code).toContainText("ran in");
+    expect(await printed(page), code).toBe(output);
+    await expect(page.getByLabel("Errors")).toHaveCount(0);
+  }
+
+  for (const [code, error] of [
+    ["setTimeout(() => { throw new Error('in a timer') }, 10)", "Error: in a timer"],
+    ["Promise.reject(new Error('rejected'))", "Error: rejected"],
+    ["async function f() { await null; missing() }\nf()", "ReferenceError"],
+    ["queueMicrotask(() => { throw new Error('in a microtask') })", "Error: in a microtask"],
+    ["setTimeout(() => fetch('/api/health'), 10)", "Network access is not available"],
+  ] as const) {
+    await expect(await js(`console.log('start')\n${code}`), code).toContainText("with an error");
+    expect(await printed(page), code).toBe("start\n");
+    await expect(page.getByLabel("Errors")).toContainText(error);
+  }
+
+  // A timer that never ends is stopped by the time limit, and what it printed is kept.
+  await expect(
+    await js("console.log('start')\nsetInterval(() => console.log('tick'), 1000)"),
+  ).toContainText("stopped by the time limit");
+  expect(await printed(page)).toMatch(/^start\n(tick\n){3,5}$/);
+  await expect(page.getByLabel("Errors")).toContainText("Stopped after 5 s");
+
+  // Catching the output limit does not keep a timer going.
+  await expect(
+    await js("setInterval(() => { try { console.log('x'.repeat(8000)) } catch {} }, 5)"),
+  ).toContainText("output limit reached");
+});
+
+test("write-code tests in JavaScript wait for promises and compare values as before", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const code = [
+    "setInterval(() => {}, 1000)",
+    "function add(a, b) { return new Promise((done) => setTimeout(() => done(a + b), 20)) }",
+    "function pair(a) { return [a, { twice: a * 2 }] }",
+    "",
+  ].join("\n");
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Write add(a, b) and pair(a).",
+      language: "javascript",
+      solution: code,
+      starterCode: "// your code\n",
+      tests: [
+        { id: "t1", name: "adds", kind: "call", functionName: "add", args: [1, 2], expected: 3 },
+        {
+          id: "t2",
+          name: "pairs",
+          kind: "call",
+          functionName: "pair",
+          args: [2],
+          expected: [2, { twice: 4 }],
+        },
+      ],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your JavaScript code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  // The interval never ends; the values are there, so the tests still pass.
+  await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+});

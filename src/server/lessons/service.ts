@@ -2,6 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray } from "drizzle-orm";
 import { PLAY_BLOCKING_EVIDENCE } from "@/lib/playability";
 import type { PredictionInput } from "@/lib/schemas";
+import { DisabledProvider } from "@/server/ai/disabled";
+import { getAiProvider } from "@/server/ai";
 import { assertOwnsCourse } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import { parseRevisionJson } from "@/server/db/repositories/questions";
@@ -147,7 +149,19 @@ async function pendingQuestions(db: Database, userId: string, courseId: string) 
   return pending;
 }
 
-const UNAVAILABLE = `This topic needs at least ${MIN_PREDICTIONS} practice questions that are linked to a passage in your material. Import notes for it, or link passages to its questions.`;
+/**
+ * Why a lesson cannot start, naming only what a student can do. A question gets a passage when an
+ * imported file is published or the AI drafts it from one; nothing links a hand-written question.
+ */
+function unavailableReason(): string {
+  const withAi =
+    "Or import your notes, draft questions from them with AI, approve them and give them this topic.";
+  return [
+    `This topic needs at least ${MIN_PREDICTIONS} practice questions that came from your own files, so there is a passage to show. Questions written by hand have none.`,
+    "Import a quiz (Word, Markdown, PDF or PowerPoint, with each right answer in bold), publish it and give its questions this topic on the Topics page.",
+    ...(getAiProvider() instanceof DisabledProvider ? [] : [withAi]),
+  ].join(" ");
+}
 
 export type LessonStart =
   { available: true; created: boolean; lesson: LessonView } | { available: false; reason: string };
@@ -179,7 +193,7 @@ export async function startLesson(
     0,
     MAX_PREDICTIONS,
   );
-  if (chosen.length < MIN_PREDICTIONS) return { available: false, reason: UNAVAILABLE };
+  if (chosen.length < MIN_PREDICTIONS) return { available: false, reason: unavailableReason() };
 
   const lessonId = await db.transaction(async (tx) => {
     const [lesson] = await tx

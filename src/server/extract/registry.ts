@@ -4,6 +4,7 @@ import { extractResultSchema } from "@/lib/schemas";
 import { Corrupt, ExtractError, UnsupportedFormat } from "./errors";
 import { validateUpload } from "./limits";
 import { withTimeout } from "./timeout";
+import { cleanDeep } from "@/server/text";
 import type { ExtractLimits, Extractor, SupportedFormat, UploadedFile } from "./types";
 
 const extractors: Extractor[] = [];
@@ -50,7 +51,8 @@ export async function runExtraction(
       limits.timeoutMs,
       signal,
     );
-    return extractResultSchema.parse(result);
+    // A document can hold characters the database cannot store.
+    return extractResultSchema.parse(cleanDeep(result));
   } catch (error) {
     if (error instanceof ExtractError) throw error;
     // Parser bugs and malformed content surface as a user-readable error, never a stack trace.
