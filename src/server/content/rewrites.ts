@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, max } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { evidenceFor } from "@/lib/evidence";
 import { checkProposal, rewriteModeSchema, provenanceFor, type RewriteMode } from "@/lib/rewrite";
@@ -23,6 +23,7 @@ import { contentReviewDecisions, questionRewrites, questions } from "@/server/db
 import { badRequest, conflict, notFound } from "@/server/http/errors";
 import { loadImagesForRevisions } from "@/server/images/service";
 import { getQuestion } from "./questions";
+import { lockQuestionOrder, nextPosition } from "./positions";
 
 export const saveRewriteSchema = z.object({
   mode: rewriteModeSchema,
@@ -232,6 +233,12 @@ export async function acceptRewrite(
       };
     }
 
+    // A new question takes a place in the set. The order is locked before the question's row.
+    if (input.as === "new_question") {
+      const { questionSetId } = await assertOwnsQuestion(database, userId, row.questionId);
+      await lockQuestionOrder(database, questionSetId);
+    }
+
     // Serialize with other accepts and edits of this question, so the base-revision check below
     // is still true when the new revision is added.
     await database
@@ -288,13 +295,12 @@ export async function acceptRewrite(
     } else {
       // A new question has no imported answer to agree with, but it gets the same required checks.
       await requiredChecksPass(database, userId, original.questionSetId, row.content, null);
-      const [last] = await database
-        .select({ p: max(questions.position) })
-        .from(questions)
-        .where(eq(questions.questionSetId, original.questionSetId));
       const [created] = await database
         .insert(questions)
-        .values({ questionSetId: original.questionSetId, position: (last?.p ?? -1) + 1 })
+        .values({
+          questionSetId: original.questionSetId,
+          position: await nextPosition(database, original.questionSetId),
+        })
         .returning();
       // The copy keeps the picture the proposal was made from, or it could not be answered.
       const baseImage = (await loadImagesForRevisions(database, [row.baseRevisionId])).get(

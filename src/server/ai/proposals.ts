@@ -1,5 +1,4 @@
 import "server-only";
-import { eq, max } from "drizzle-orm";
 import { contentToRevision, type QuestionContent } from "@/lib/schemas";
 import { assertOwnsQuestionSet } from "@/server/auth/ownership";
 import { toOwnerView } from "@/server/content/questions";
@@ -7,6 +6,7 @@ import type { Database } from "@/server/db";
 import { addRevision } from "@/server/db/repositories/questions";
 import { runContentChecks } from "@/server/content-checks/service";
 import { questions } from "@/server/db/schema";
+import { nextPosition } from "@/server/content/positions";
 
 /**
  * Stores AI proposals as excluded, unreviewed questions. They never appear in scored practice
@@ -21,11 +21,7 @@ export async function saveProposals(
   await assertOwnsQuestionSet(db, userId, setId);
   return db.transaction(async (tx) => {
     const database = tx as unknown as Database;
-    const [last] = await database
-      .select({ p: max(questions.position) })
-      .from(questions)
-      .where(eq(questions.questionSetId, setId));
-    let position = (last?.p ?? -1) + 1;
+    let position = await nextPosition(database, setId);
     const saved = [];
     for (const content of proposals) {
       const [question] = await database

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   contentToRevision,
   questionContentSchema,
@@ -19,6 +19,7 @@ import {
 } from "@/server/db/schema";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
 import { getOwnedImage } from "@/server/images/service";
+import { nextPosition } from "@/server/content/positions";
 
 type DraftQuestion = Extract<DraftItemPayload, { kind: "question" }>;
 
@@ -122,11 +123,7 @@ export async function publishImport(
       .where(eq(sourceSegments.sourceDocumentId, draft.sourceDocumentId));
     const segmentByOrdinal = new Map(segments.map((s) => [s.ordinal, s.id]));
 
-    const [last] = await database
-      .select({ p: max(questions.position) })
-      .from(questions)
-      .where(eq(questions.questionSetId, questionSetId));
-    let position = (last?.p ?? -1) + 1;
+    let position = await nextPosition(database, questionSetId);
     let unresolved = 0;
 
     for (const item of chosen) {
