@@ -52,6 +52,8 @@ export type WorkerReply =
       status: "ok" | "error";
       stdout: string;
       stderr: string;
+      /** Why the program stopped, when the worker keeps that apart from what it wrote itself. */
+      error?: string;
       returnValue?: string;
       truncated: boolean;
     };

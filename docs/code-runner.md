@@ -11,7 +11,11 @@ mode or the review scheduler. Java and C++ are not runnable (see the end of this
 - A test is either `io` (run the whole program with some `stdin`) or `call` (run the program, then call a
   function with JSON arguments and read its return value as JSON).
 - **Python** (`public/runner/python-worker.js`): one worker that loads Pyodide once; each test gets fresh
-  globals. `input()` reads the test's stdin.
+  globals and new `sys.stdin`, `sys.stdout` and `sys.stderr`. `input()` reads the test's stdin. Output is
+  kept byte for byte, with or without a final newline. The interpreter itself is not restarted between
+  runs, so **changes to imported modules and builtins carry over** (`import math; math.pi = 3` is still 3
+  in the next run) until the page is reloaded, or a run is stopped or hits the time limit. Restarting
+  Python for every test would add its start-up time to each one.
 - **JavaScript** (`public/runner/js-worker.js`): a new worker per test. `input()` / `prompt()` /
   `readline()` read the test's stdin, one line per call. `console.log` is captured.
 - **C** (`public/runner/c-compile-worker.js` and `c-run-worker.js`): see "C" below. C has `io` tests only.
