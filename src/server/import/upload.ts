@@ -1,6 +1,7 @@
 import "server-only";
 import { TooLarge } from "@/server/extract/errors";
 import { badRequest } from "@/server/http/errors";
+import { cleanText } from "@/server/text";
 
 // Multipart framing (boundaries, headers, other fields) on top of the file itself.
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
@@ -19,7 +20,8 @@ export type ReceivedUpload = {
 export function sanitizeFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "";
   const cleaned = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
-  return (cleaned || "upload").slice(0, 255);
+  // Cleaned after the cut, which can leave half of a surrogate pair behind.
+  return cleanText((cleaned || "upload").slice(0, 255));
 }
 
 /**

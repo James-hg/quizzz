@@ -43,6 +43,11 @@ describe("structuredWithRepair", () => {
     expect(generate).toHaveBeenCalledTimes(2);
   });
 
+  it("removes characters the database cannot store before validating the reply", async () => {
+    const generate = vi.fn().mockResolvedValue('{"title":"a\\u0000b\\ud800 😀"}');
+    await expect(structuredWithRepair(generate, "p", schema)).resolves.toEqual({ title: "ab 😀" });
+  });
+
   it("propagates provider errors without retrying", async () => {
     const generate = vi.fn().mockRejectedValue(new AiUnavailable());
     await expect(structuredWithRepair(generate, "p", schema)).rejects.toBeInstanceOf(AiUnavailable);
