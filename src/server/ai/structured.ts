@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanDeep } from "@/server/text";
 import { AiInvalidOutput } from "./errors";
 import { toMessages, type AiMessage } from "./provider";
 
@@ -27,7 +28,7 @@ function parseWith<T>(
   } catch {
     return { ok: false, error: "the reply was not valid JSON" };
   }
-  const result = schema.safeParse(json);
+  const result = schema.safeParse(cleanDeep(json));
   if (result.success) return { ok: true, value: result.data };
   const issue = result.error.issues[0];
   return {

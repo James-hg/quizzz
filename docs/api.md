@@ -4,6 +4,8 @@ All routes are Next.js Route Handlers on the Node.js runtime. Everything except 
 
 The curl examples assume a cookie file from signing up (see **Auth**) and the dev server on `localhost:3000`.
 
+**Text.** A NUL character or half of a surrogate pair cannot be stored, and can arrive in text pasted from a PDF. Both are removed from every string and object key that is sent (also in file names, imported files and model output) before anything is validated; every other character is kept. Password fields are never changed.
+
 ## Auth
 
 Better Auth (email + password, database sessions, HTTP-only cookies) is mounted at `/api/auth/*`. No email verification is required locally. Passwords are never trimmed; only length (8-128) is validated.

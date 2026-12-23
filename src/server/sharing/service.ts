@@ -18,6 +18,7 @@ import {
 import { conflict, notFound } from "@/server/http/errors";
 import type { StorageAdapter } from "@/server/storage/types";
 import { questionOrder } from "@/server/content/positions";
+import { cleanText } from "@/server/text";
 
 /**
  * Sharing a question set, tutor to students. The owner publishes a set and gets a join code;
@@ -40,7 +41,10 @@ export function newJoinCode(): string {
 }
 
 /** Codes are typed by people: case and stray spaces or dashes do not matter. */
-export const normalizeCode = (code: string) => code.toLowerCase().replace(/[\s-]+/g, "");
+export const normalizeCode = (code: string) =>
+  cleanText(code)
+    .toLowerCase()
+    .replace(/[\s-]+/g, "");
 
 export type ShareView = {
   code: string;

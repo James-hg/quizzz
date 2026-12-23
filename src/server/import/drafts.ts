@@ -24,6 +24,7 @@ import {
 import { ExtractError } from "@/server/extract/errors";
 import { validateUpload } from "@/server/extract/limits";
 import { findExtractor, runExtraction, supportedFormats } from "@/server/extract/registry";
+import { cleanDeep } from "@/server/text";
 import type { ExtractLimits } from "@/server/extract/types";
 import { ApiError, conflict, notFound } from "@/server/http/errors";
 import { createJob, jobView } from "@/server/jobs/runner";
@@ -206,7 +207,8 @@ export async function prepareDraft(
     });
   }
 
-  return { items: built.items, warnings, imageIds: images.imageIds };
+  // Quotes and descriptions cut to a length can be left with half of a surrogate pair.
+  return cleanDeep({ items: built.items, warnings, imageIds: images.imageIds });
 }
 
 export async function createImport(
