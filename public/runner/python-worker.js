@@ -54,8 +54,8 @@ except (TypeError, ValueError):
 __out
 `;
 
-// Text without a final newline waits in Python's buffer, and this interpreter is used again. So each
-// run gets new output streams, and they are emptied while the run that wrote to them is still on.
+// Text waits in Python's stream buffers, and this interpreter is used again. So each run gets new
+// streams: output is emptied while the run that wrote it is still on, and unread input is dropped.
 const STREAMS = `
 import gc, io, sys
 
@@ -65,6 +65,9 @@ def fresh():
     def file(fd):
         return io.FileIO(fd, "w", closefd=False)
 
+    sys.stdin = sys.__stdin__ = io.TextIOWrapper(
+        io.BufferedReader(io.FileIO(0, closefd=False)), encoding="utf-8"
+    )
     sys.stdout = sys.__stdout__ = io.TextIOWrapper(
         io.BufferedWriter(file(1)), encoding="utf-8", line_buffering=True
     )
