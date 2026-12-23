@@ -705,3 +705,68 @@ describe("results", () => {
     expect(r.questionSetsNeedingPractice).toEqual([]);
   });
 });
+
+describe("practice exams in a row", () => {
+  /** Takes an exam through the API, finishes it, and returns what it asked, in order. */
+  async function takeExam(courseId: string) {
+    const started = await startCourse(courseId, "exam", 20);
+    expect(started.status, started.text).toBe(201);
+    const { id, items } = started.body.session;
+    const asked = (items as { questionId: string }[]).map((i) => i.questionId);
+    // Opening it again while it runs shows the same questions.
+    const again = await startCourse(courseId, "exam", 20);
+    expect(again.status).toBe(200);
+    expect(again.body.session.items.map((i: { questionId: string }) => i.questionId)).toEqual(
+      asked,
+    );
+    expect((await complete(id)).status).toBe(200);
+    return asked;
+  }
+
+  it("cover all 40 questions of a course in four exams of 10, then start again", async () => {
+    const { course, sets, questions: qs } = await makeCourse([30, 10], "Rotation");
+    const code = await createQuestion(
+      db,
+      alice.id,
+      sets[0]!.id,
+      {
+        type: "write_code",
+        prompt: "Write one().",
+        language: "python",
+        solution: "def one():\n    return 1",
+        tests: [
+          { id: "t1", name: "one", kind: "call", functionName: "one", args: [], expected: 1 },
+        ],
+        referenceCheck: { passedTestIds: ["t1"], runnerVersion: "test" },
+      },
+      false,
+    );
+    const secondSet = new Set(qs.slice(30).map((q) => q.id));
+
+    const taken = [];
+    for (let n = 0; n < 5; n++) taken.push(await takeExam(course.id));
+
+    for (const exam of taken) {
+      expect(exam).toHaveLength(10);
+      expect(exam).not.toContain(code.id);
+      expect(exam.some((id) => secondSet.has(id))).toBe(true);
+      expect(exam.some((id) => !secondSet.has(id))).toBe(true);
+    }
+    expect(new Set(taken.slice(0, 4).flat())).toEqual(new Set(qs.map((q) => q.id)));
+    // The fifth goes back to what was asked longest ago.
+    expect(new Set(taken[4])).toEqual(new Set(taken[0]));
+  });
+
+  it("change the order when every question fits, and count only this course's exams", async () => {
+    const { course, questions: qs } = await makeCourse([3, 2], "Small");
+    const other = await makeCourse([3], "Other");
+    await takeExam(other.course.id);
+    const taken = [];
+    for (let n = 0; n < 4; n++) taken.push(await takeExam(course.id));
+    const all = qs.map((q) => q.id).sort();
+    for (const [n, exam] of taken.entries()) {
+      expect([...exam].sort()).toEqual(all);
+      if (n > 0) expect(exam).not.toEqual(taken[n - 1]);
+    }
+  });
+});
