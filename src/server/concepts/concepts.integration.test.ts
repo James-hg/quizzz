@@ -35,7 +35,7 @@ import type { QuestionContent } from "@/lib/schemas";
 import { createCourse } from "@/server/content/courses";
 import { createQuestionSet } from "@/server/content/question-sets";
 import { createQuestion } from "@/server/content/questions";
-import { getDb } from "@/server/db";
+import { getDb, type Database } from "@/server/db";
 import {
   aiCallLogs,
   attempts,
@@ -46,6 +46,7 @@ import {
 } from "@/server/db/schema";
 import { call } from "@/test/api";
 import { grantAiConsent, resetAiState } from "@/test/ai-state";
+import { lockTopics } from "./service";
 import { deleteUsers, signUpUser, type TestUser } from "@/test/users";
 
 const db = getDb();
@@ -154,6 +155,66 @@ describe("topics", () => {
     expect((await patch(id, { name: "Y" }, bob, bobCourse)).status).toBe(404);
     const [row] = await db.select().from(concepts).where(eq(concepts.id, id));
     expect(row!.name).toBe("Private");
+  });
+});
+
+describe("topic names that differ only in capitals", () => {
+  const newCourse = async () =>
+    (await createCourse(db, alice.id, { title: "N", subject: "N", language: null })).id;
+  const add = (name: string, course: string) => create({ name }, alice, course);
+  const namesIn = async (course: string) =>
+    (await list(alice, course)).body.concepts.map((c: { name: string }) => c.name).sort();
+  const expectDuplicate = (res: Awaited<ReturnType<typeof create>>) => {
+    expect(res.status, res.text).toBe(409);
+    expect(res.body.error.code).toBe("duplicate_topic");
+  };
+
+  it("refuses them on create and rename, but lets a topic change its own capitals", async () => {
+    const course = await newCourse();
+    const loops = (await add("Loops", course)).body.concept.id as string;
+    expectDuplicate(await add("LOOPS", course));
+    expectDuplicate(await add("  loops ", course));
+
+    const other = (await add("Arrays", course)).body.concept.id as string;
+    expectDuplicate(await patch(other, { name: "loops" }, alice, course));
+
+    const recased = await patch(loops, { name: "LOOPS" }, alice, course);
+    expect(recased.status, recased.text).toBe(200);
+    expect(await namesIn(course)).toEqual(["Arrays", "LOOPS"]);
+    // Another course is separate.
+    expect((await add("Loops", await newCourse())).status).toBe(201);
+  });
+
+  it("lets only one of several requests at the same time through", async () => {
+    const course = await newCourse();
+    const results = await Promise.all(
+      ["Graphs", "GRAPHS", "graphs", "GrApHs", "gRAPHS"].map((name) => add(name, course)),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(await namesIn(course)).toHaveLength(1);
+
+    const ids = [];
+    for (const name of ["One", "Two", "Three"]) ids.push((await add(name, course)).body.concept.id);
+    const renamed = await Promise.all(
+      ids.map((id, i) => patch(id, { name: ["Trees", "TREES", "trees"][i] }, alice, course)),
+    );
+    expect(renamed.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+  });
+
+  it("keeps working for a course that already has such duplicates", async () => {
+    const course = await newCourse();
+    const [first, second] = await db
+      .insert(concepts)
+      .values(["Sets", "SETS"].map((name) => ({ courseId: course, ownerId: alice.id, name })))
+      .returning();
+    // The editor sends the name with every save, changed or not.
+    const described = await patch(first!.id, { name: "Sets", description: "New" }, alice, course);
+    expect(described.status, described.text).toBe(200);
+    expect((await patch(second!.id, { name: "Sets " }, alice, course)).status).toBe(409);
+    expect((await patch(second!.id, { name: "sets" }, alice, course)).status).toBe(200);
+    expectDuplicate(await add("sEtS", course));
+    expect(await namesIn(course)).toEqual(["Sets", "sets"]);
+    expect((await patch(second!.id, { name: "Hash sets" }, alice, course)).status).toBe(200);
   });
 });
 
@@ -343,6 +404,61 @@ describe("suggestions", () => {
     }
     return last!.body.job as { status: string; error: string | null; stepLabel: string };
   }
+
+  async function courseWithQuestions() {
+    const course = (
+      await createCourse(db, alice.id, { title: "T", subject: "T", language: "python" })
+    ).id;
+    const set = (await createQuestionSet(db, alice.id, course, "T1")).id;
+    for (const p of ["First question?", "Second question?", "Third question?"]) {
+      await createQuestion(db, alice.id, set, mcq(p), true);
+    }
+    return course;
+  }
+  const suggestion = (name: string, question: string) => ({
+    name,
+    description: "",
+    methodTags: [],
+    questions: [question],
+  });
+
+  it("reuses a topic whose name differs only in capitals", async () => {
+    const course = await courseWithQuestions();
+    await create({ name: "Loops" }, alice, course);
+    useModel({
+      concepts: [suggestion("LOOPS", "Q1"), suggestion("Trees", "Q2"), suggestion("trees", "Q3")],
+      contrasts: [],
+    });
+    const started = await start(alice, course);
+    expect((await runToEnd(started.body.job.id)).status).toBe("succeeded");
+    const view = (await list(alice, course)).body.concepts;
+    expect(
+      view.map((c: { name: string; suggestedQuestionCount: number }) => [
+        c.name,
+        c.suggestedQuestionCount,
+      ]),
+    ).toEqual([
+      ["Loops", 1],
+      ["Trees", 2],
+    ]);
+  });
+
+  it("waits for a topic being added by hand before adding its own", async () => {
+    const course = await courseWithQuestions();
+    useModel({ concepts: [suggestion("STACKS", "Q1")], contrasts: [] });
+    const started = await start(alice, course);
+    let job!: ReturnType<typeof runToEnd>;
+    await db.transaction(async (tx) => {
+      await lockTopics(tx as unknown as Database, course);
+      job = runToEnd(started.body.job.id);
+      // Long enough for the job to get its reply and reach the topics.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx.insert(concepts).values({ courseId: course, ownerId: alice.id, name: "Stacks" });
+    });
+    expect((await job).status).toBe("succeeded");
+    const view = (await list(alice, course)).body.concepts;
+    expect(view.map((c: { name: string }) => c.name)).toEqual(["Stacks"]);
+  });
 
   it("saves suggestions unapproved, and they count for nothing until accepted", async () => {
     // Use a fresh course so the earlier tests' topics do not interfere.
