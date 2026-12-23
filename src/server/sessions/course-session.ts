@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { CourseSessionInput, SessionItemMeta } from "@/lib/schemas";
 import { assertOwnsCourse } from "@/server/auth/ownership";
@@ -9,7 +10,12 @@ import { conflict } from "@/server/http/errors";
 import { markChecked, recentlyShown } from "@/server/lessons/service";
 import { planSession, type Plan } from "@/server/planner";
 import { planMixed, type Limitation } from "@/server/planner/mixed";
-import { courseCounts, loadPlanningData, loadTopicData } from "@/server/planner/queries";
+import {
+  courseCounts,
+  loadPastExams,
+  loadPlanningData,
+  loadTopicData,
+} from "@/server/planner/queries";
 import { buildSessionView } from "./view";
 
 const isUniqueViolation = (error: unknown) =>
@@ -76,6 +82,9 @@ async function planFor(
     candidates,
     mode: input.mode === "exam" ? "exam" : "review",
     ...budget,
+    ...(input.mode === "exam"
+      ? { pastExams: await loadPastExams(db, userId, input.courseId), seed: randomUUID() }
+      : {}),
   });
   if (input.mode === "learn") {
     plan.reasons.unshift("Focused practice: every question is on the one topic you picked.");
