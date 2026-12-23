@@ -19,8 +19,8 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   const shared = await orNotFound(previewShare(db, user.id, code));
   const courses = shared.copy || shared.own ? [] : await listCourses(db, user.id);
 
-  // Outside the (app) group on purpose: its layout sends signed-out visitors to sign in without
-  // knowing this page's address. Here sign-in comes back to the join link.
+  // Outside the (app) group on purpose: its layout sends signed-out visitors to sign in before
+  // this page runs. Here sign-in comes back to the join link, with the code tidied up.
   return (
     <>
       <NavBar name={user.displayName ?? user.name} loginDisabled={isAuthDisabled()} />
