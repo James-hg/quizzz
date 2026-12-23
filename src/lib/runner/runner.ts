@@ -84,6 +84,12 @@ function blank(testId: string, status: TestRun["status"], stderr = ""): TestRun 
   return { testId, status, stdout: "", stderr, truncated: false, durationMs: 0 };
 }
 
+/** What the program wrote to stderr, then why it stopped, starting on its own line. */
+function withError(written: string, error: string): string {
+  const gap = written && !written.endsWith("\n") ? "\n" : "";
+  return `${written}${gap}${tidyTraceback(error)}`;
+}
+
 const TIMEOUT_MESSAGE = (ms: number) =>
   `Stopped after ${ms / 1000} s. Is there a loop that never ends, or is it waiting for input?\n`;
 
@@ -307,7 +313,8 @@ export function createRunner({
         testId: test.id,
         status: outcome.status,
         stdout: outcome.stdout,
-        stderr: language === "python" ? tidyTraceback(outcome.stderr) : outcome.stderr,
+        stderr:
+          outcome.error === undefined ? outcome.stderr : withError(outcome.stderr, outcome.error),
         ...(outcome.returnValue !== undefined ? { returnValue: outcome.returnValue } : {}),
         truncated: outcome.truncated,
         durationMs,

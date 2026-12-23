@@ -91,6 +91,39 @@ describe("runner", () => {
     expect(statuses[0]).toBe("loading");
   });
 
+  it("keeps what a program wrote to stderr ahead of the traceback that stopped it", async () => {
+    const traceback = [
+      "Traceback (most recent call last):",
+      '  File "/lib/python314.zip/_pyodide/_base.py", line 1, in eval_code',
+      '  File "main.py", line 2, in <module>',
+      "ValueError: boom",
+      "",
+    ].join("\n");
+    const runner = createRunner({
+      makeWorker: () =>
+        new FakeWorker((m) =>
+          (m as { type: string }).type === "init"
+            ? { type: "ready" }
+            : {
+                type: "done",
+                status: "error",
+                stdout: "",
+                stderr: "note",
+                error: traceback,
+                truncated: false,
+              },
+        ),
+    });
+    const [result] = await runner.run({
+      language: "python",
+      code: "",
+      tests: [{ id: "a", kind: "io" }],
+    });
+    expect(result!.stderr).toBe(
+      'note\nTraceback (most recent call last):\n  File "main.py", line 2, in <module>\nValueError: boom\n',
+    );
+  });
+
   it("stops a test that runs past the time limit and loads Python afresh next time", async () => {
     const workers: FakeWorker[] = [];
     const runner = createRunner({

@@ -6,6 +6,7 @@
 
 const post = self.postMessage.bind(self);
 let pyodide = null;
+let streams = null;
 
 function lockDown() {
   const blocked = function blocked() {
@@ -53,31 +54,74 @@ except (TypeError, ValueError):
 __out
 `;
 
+// Text without a final newline waits in Python's buffer, and this interpreter is used again. So each
+// run gets new output streams, and they are emptied while the run that wrote to them is still on.
+const STREAMS = `
+import gc, io, sys
+
+mine = []
+
+def fresh():
+    def file(fd):
+        return io.FileIO(fd, "w", closefd=False)
+
+    sys.stdout = sys.__stdout__ = io.TextIOWrapper(
+        io.BufferedWriter(file(1)), encoding="utf-8", line_buffering=True
+    )
+    # Not buffered: a traceback is formatted by writing to stderr, and would take along what the
+    # program had written there without a newline.
+    sys.stderr = sys.__stderr__ = io.TextIOWrapper(
+        file(2), encoding="utf-8", errors="backslashreplace", write_through=True
+    )
+    mine[:] = [sys.stdout, sys.stderr]
+
+def flush():
+    # Finalisers of the program's objects may still print.
+    gc.collect()
+    # The program may have replaced sys.stdout, for example with a wrapper of its own.
+    for stream in [sys.stdout, sys.stderr, *mine]:
+        # A second try empties the buffer when the first one hits the output limit.
+        for _ in range(2):
+            try:
+                stream.flush()
+                break
+            except BaseException:
+                pass
+`;
+
 async function load(indexURL) {
   const { loadPyodide } = await import(/* turbopackIgnore: true */ `${indexURL}pyodide.mjs`);
   pyodide = await loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
+  const namespace = pyodide.globals.get("dict")();
+  pyodide.runPython(STREAMS, { globals: namespace });
+  streams = { fresh: namespace.get("fresh"), flush: namespace.get("flush") };
   lockDown();
 }
 
 function run({ code, test, maxOutput }) {
-  let stdout = "";
-  let stderr = "";
+  const output = { out: "", err: "" };
   let truncated = false;
-  const write = (stream) => (text) => {
+  const add = (stream, text) => {
     if (truncated) return;
-    const chunk = `${text}\n`;
-    const room = maxOutput - stdout.length - stderr.length;
-    if (chunk.length > room) {
+    const room = maxOutput - output.out.length - output.err.length;
+    if (text.length > room) {
       truncated = true;
-      if (stream === "out") stdout += chunk.slice(0, Math.max(room, 0));
-      else stderr += chunk.slice(0, Math.max(room, 0));
+      output[stream] += text.slice(0, Math.max(room, 0));
       throw new Error("Output limit reached.");
     }
-    if (stream === "out") stdout += chunk;
-    else stderr += chunk;
+    output[stream] += text;
   };
-  pyodide.setStdout({ batched: write("out") });
-  pyodide.setStderr({ batched: write("err") });
+  // The bytes exactly as Python writes them. A character can be split between two writes.
+  const decoders = { out: new TextDecoder(), err: new TextDecoder() };
+  const writer = (stream) => ({
+    write: (bytes) => {
+      add(stream, decoders[stream].decode(bytes, { stream: true }));
+      return bytes.length;
+    },
+  });
+  pyodide.setStdout(writer("out"));
+  pyodide.setStderr(writer("err"));
+  streams.fresh();
   let given = false;
   pyodide.setStdin({
     stdin: () => {
@@ -90,6 +134,7 @@ function run({ code, test, maxOutput }) {
   const globals = pyodide.globals.get("dict")();
   let status = "ok";
   let returnValue;
+  let failure;
   try {
     pyodide.runPython(code, { globals, filename: "main.py" });
     if (test.kind === "call") {
@@ -106,12 +151,23 @@ function run({ code, test, maxOutput }) {
     status = "error";
     if (!truncated) {
       const text = error && error.message ? String(error.message) : String(error);
-      stderr += text.endsWith("\n") ? text : `${text}\n`;
+      failure = text.endsWith("\n") ? text : `${text}\n`;
     }
   } finally {
     globals.destroy();
   }
-  return { type: "done", status, stdout, stderr, returnValue, truncated };
+  streams.flush();
+  // What was still waiting in the buffers can be the part that goes over the limit.
+  if (truncated) status = "error";
+  return {
+    type: "done",
+    status,
+    stdout: output.out,
+    stderr: output.err,
+    error: failure,
+    returnValue,
+    truncated,
+  };
 }
 
 self.onmessage = async (event) => {
