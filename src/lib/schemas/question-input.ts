@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   QUESTION_TYPES,
   bugFixContent,
+  contentFields,
   writeCodeContent,
   exerciseType,
   fillBlankContent,
@@ -13,7 +14,6 @@ import {
   type RevisionColumns,
 } from "@/lib/exercise-types";
 import { questionImageInputSchema } from "@/lib/images";
-import { optionSchema } from "./options";
 
 /** Editor content for one question revision. */
 export const questionContentSchema = z.discriminatedUnion("type", [
@@ -51,25 +51,28 @@ export function revisionToContentInput(rev: RevisionColumns): Record<string, unk
   return exerciseType(rev.type).toContentInput({ ...rev, exercise: rev.exercise ?? null });
 }
 
-/** PATCH: any subset of content fields, merged over the current revision, then re-validated. */
+/**
+ * PATCH: any subset of content fields, merged over the current revision, then re-validated.
+ *
+ * Every field of every type is accepted here, taken from the types' own schemas, and anything else
+ * is refused. Values are checked on the merged question, and so is whether a field belongs to the
+ * question's type (only the server knows which type that is).
+ */
 export const patchQuestionSchema = z
-  .object({
-    type: z.enum(QUESTION_TYPES),
-    prompt: z.string(),
-    codeSnippet: z.string().nullable(),
-    explanation: z.string().nullable(),
-    options: z.array(optionSchema),
-    correctOptionIds: z.array(z.string()),
-    accepted: z.array(z.string()),
-    blanks: z.array(z.array(z.string())),
-    caseSensitive: z.boolean(),
-    nearMiss: z.boolean(),
-    exactWhitespace: z.boolean(),
-    approve: z.boolean(),
+  .strictObject({
+    ...Object.fromEntries(
+      QUESTION_TYPES.flatMap(contentFields).map((field) => [field, z.unknown().optional()]),
+    ),
+    type: z.enum(QUESTION_TYPES).optional(),
+    approve: z.boolean().optional(),
     /** An image object replaces the image, `null` removes it, leaving it out keeps it. */
-    image: questionImageInputSchema.nullable(),
+    image: questionImageInputSchema.nullable().optional(),
   })
-  .partial()
   .refine((body) => Object.keys(body).length > 0, "at least one field is required");
 
-export type PatchQuestionInput = z.infer<typeof patchQuestionSchema>;
+export type PatchQuestionInput = {
+  type?: (typeof QUESTION_TYPES)[number];
+  approve?: boolean;
+  image?: z.infer<typeof questionImageInputSchema> | null;
+  [field: string]: unknown;
+};

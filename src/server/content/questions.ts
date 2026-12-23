@@ -1,13 +1,12 @@
 import "server-only";
 import { RUNNABLE_LANGUAGES } from "@/lib/runner/types";
-import { usesOptions } from "@/lib/exercise-types";
+import { TYPE_LABELS, contentFields, mergeEdit, usesOptions } from "@/lib/exercise-types";
 import { and, asc, eq, max, notInArray, sql } from "drizzle-orm";
-import type { z } from "zod";
 import {
   contentToRevision,
-  patchQuestionSchema,
   questionContentSchema,
   revisionToContentInput,
+  type PatchQuestionInput,
   type QuestionContent,
   type RevisionColumns,
 } from "@/lib/schemas";
@@ -163,16 +162,25 @@ export async function updateQuestion(
   db: Database,
   userId: string,
   questionId: string,
-  patch: z.infer<typeof patchQuestionSchema>,
+  patch: PatchQuestionInput,
 ) {
   const question = await assertOwnsQuestion(db, userId, questionId);
   const current = await currentRevision(db, question);
   const { approve = false, image, ...fields } = patch;
+  const type = fields.type ?? current.type;
+  const foreign = Object.keys(fields).filter(
+    (field) => field !== "type" && !contentFields(type).includes(field),
+  );
+  if (foreign.length > 0) {
+    throw badRequest(
+      `${foreign.join(", ")}: not a field of a ${TYPE_LABELS[type]} question`,
+      "validation_error",
+    );
+  }
   if (image) await getOwnedImage(db, userId, image.imageId);
-  const merged = questionContentSchema.parse({
-    ...revisionToContentInput(current as unknown as RevisionColumns),
-    ...fields,
-  });
+  const merged = questionContentSchema.parse(
+    mergeEdit(type, revisionToContentInput(current as unknown as RevisionColumns), fields),
+  );
   const revision = await addRevision(
     db,
     questionId,
