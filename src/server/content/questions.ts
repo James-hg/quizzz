@@ -1,7 +1,7 @@
 import "server-only";
 import { RUNNABLE_LANGUAGES } from "@/lib/runner/types";
 import { TYPE_LABELS, contentFields, mergeEdit, usesOptions } from "@/lib/exercise-types";
-import { and, asc, eq, max, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import {
   contentToRevision,
   questionContentSchema,
@@ -32,6 +32,7 @@ import { hasHistoryError, questionHasHistory } from "./history";
 import { evidenceFor } from "@/lib/evidence";
 import type { QuestionImageInput, QuestionImageView } from "@/lib/images";
 import { NO_ANSWER_KIND, PLAY_BLOCKING_EVIDENCE } from "@/lib/playability";
+import { lockQuestionOrder, nextPosition, questionOrder } from "./positions";
 
 type QuestionRow = typeof questions.$inferSelect;
 type RevisionRow = typeof questionRevisions.$inferSelect;
@@ -86,13 +87,9 @@ export async function createQuestion(
   if (image) await getOwnedImage(db, userId, image.imageId);
   return db.transaction(async (tx) => {
     const database = tx as unknown as Database;
-    const [last] = await database
-      .select({ p: max(questions.position) })
-      .from(questions)
-      .where(eq(questions.questionSetId, setId));
     const [question] = await database
       .insert(questions)
-      .values({ questionSetId: setId, position: (last?.p ?? -1) + 1 })
+      .values({ questionSetId: setId, position: await nextPosition(database, setId) })
       .returning();
     const revision = await addRevision(
       database,
@@ -127,7 +124,7 @@ export async function listQuestions(db: Database, userId: string, setId: string)
     .from(questions)
     .innerJoin(questionRevisions, eq(questions.currentRevisionId, questionRevisions.id))
     .where(eq(questions.questionSetId, setId))
-    .orderBy(asc(questions.position));
+    .orderBy(...questionOrder);
   const images = await loadImagesForRevisions(
     db,
     rows.map((r) => r.revision.id),
@@ -284,16 +281,18 @@ export async function reorderQuestions(
   questionIds: string[],
 ) {
   await assertOwnsQuestionSet(db, userId, setId);
-  const existing = await db
-    .select({ id: questions.id })
-    .from(questions)
-    .where(eq(questions.questionSetId, setId));
-  const same =
-    existing.length === questionIds.length &&
-    new Set(questionIds).size === questionIds.length &&
-    existing.every((q) => questionIds.includes(q.id));
-  if (!same) throw badRequest("questionIds must list every question in the set exactly once");
   await db.transaction(async (tx) => {
+    // Locked before reading, so a question added meanwhile cannot end up sharing a position.
+    await lockQuestionOrder(tx as unknown as Database, setId);
+    const existing = await tx
+      .select({ id: questions.id })
+      .from(questions)
+      .where(eq(questions.questionSetId, setId));
+    const same =
+      existing.length === questionIds.length &&
+      new Set(questionIds).size === questionIds.length &&
+      existing.every((q) => questionIds.includes(q.id));
+    if (!same) throw badRequest("questionIds must list every question in the set exactly once");
     for (const [index, id] of questionIds.entries()) {
       await tx
         .update(questions)
@@ -375,7 +374,7 @@ export async function listPlayableItems(db: Database, setId: string) {
         runnableOrNotCode,
       ),
     )
-    .orderBy(asc(questions.position));
+    .orderBy(...questionOrder);
   return rows.map((r) => ({ questionId: r.questionId, revisionId: r.revisionId! }));
 }
 
