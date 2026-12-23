@@ -50,6 +50,8 @@ curl -b jar -H 'Content-Type: application/json' -d '{"type":"mcq_single","prompt
 
 **Images in DOCX imports.** A picture next to a question (PNG, JPEG or WebP, within the size limit) is stored with the draft item as `payload.image`, with the description from Word if the author wrote one (cut to 300 characters if longer). A picture used by several questions is stored once and each question gets its own reference. The "image not imported" warning stays only for pictures that could not be kept (other formats, too large, linked) and for extra pictures beyond the first. An item whose image has no description cannot be accepted (`400 image_alt_required`); describe it with `PATCH .../items/:itemId` `{ "edit": { "image": { "imageId", "alt" } } }`, or drop it with `{ "edit": { "image": null } }` (a dropped image is deleted when nothing else needs it). Publishing links the image to the new question.
 
+**Exam dates.** `examDate` on a course is `YYYY-MM-DD` or `null`, and must be a day that exists: `2028-02-29` is accepted, `2027-02-29` is `400 validation_error`.
+
 Editing never rewrites history: `PATCH` appends revision N+1, and attempts keep pointing at the revision they answered. Courses, sets and questions with attempts cannot be deleted (`409 has_history`); exclude a question instead. These owner endpoints include answer keys; the play endpoints (A9) will not.
 
 ```sh
