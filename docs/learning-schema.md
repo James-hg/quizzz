@@ -47,8 +47,11 @@ one. Two places record that.
 
 ## Concepts
 
-- **`concepts`**: a topic in a course: unique name per course, `description`, `method_tags`,
+- **`concepts`**: a topic in a course: `name`, `description`, `method_tags`,
   `origin` (`manual` or `ai_proposed`) and `approved`. An unapproved topic is an AI suggestion.
+  The database refuses an exact repeat of a name in a course. Names that differ only in capitals
+  or spacing are refused by the service, under a lock per course, because older courses may
+  already hold them.
 - **`concept_contrasts`**: two topics students mix up (`concept_a_id < concept_b_id`, stored
   once) with a required `distinguishing_clue`; also has `origin` and `approved`.
 - **`question_concepts`**: a question's topics, `role` primary or secondary, `origin`, `approved`.

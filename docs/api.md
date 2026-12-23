@@ -420,6 +420,8 @@ selection) until the owner accepts them. The owner can edit a suggestion first.
 | `GET` / `PUT /api/questions/:id/concepts` | Read the tags (suggestions included), or replace them with `{ concepts: [{ conceptId, role }] }`. Saved tags are accepted |
 | `POST /api/ai/suggest-concepts` | `{ courseId }` (needs AI on and consent). `202 { job }` for a `suggest_concepts` job (one model call, up to 40 question prompts sent as delimited data). `409 not_enough_questions` below three questions |
 
+**Topic names.** A course's topic names are unique without regard to capitals or spacing: creating or renaming to a taken one is `409 duplicate_topic`, also for two requests at once, and an AI suggestion with a taken name reuses that topic. A topic may change the capitals of its own name. Courses that already hold two such names keep both.
+
 **Sessions.** `POST /api/sessions` also takes `{ courseId, mode: "mixed", timeBudgetMinutes }` and
 `{ courseId, mode: "learn", topicId, timeBudgetMinutes }` (see [planner.md](planner.md)). Mixed
 practice that lacks variety answers `200 { limitation: "not_enough_variety", details: { contrasts,
