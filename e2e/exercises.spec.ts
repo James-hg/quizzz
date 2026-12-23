@@ -119,3 +119,94 @@ test("written code is run here and recorded as self-checked", async ({ page }) =
   await page.getByRole("button", { name: "Submit answer" }).click();
   await expect(page.getByText(/practice and is not scored/)).toBeVisible();
 });
+
+/** What the output box holds, exactly: `toHaveText` would forgive missing and extra newlines. */
+const printed = (page: Page, label = "Program output") => page.getByLabel(label).textContent();
+
+test("Python output is shown exactly as printed, and only in its own run", async ({ page }) => {
+  test.setTimeout(150_000);
+  await signUp(page);
+  await page.goto("/try");
+  const python = (code: string) => runProgram(page, "python", code);
+  const nothingLeftOver = async () => {
+    await python("print('next')");
+    expect(await printed(page)).toBe("next\n");
+  };
+
+  // No final newline: shown in this run, without one being added.
+  await python("print('left', end='')");
+  expect(await printed(page)).toBe("left");
+  await nothingLeftOver();
+  await python("import sys\nsys.stderr.write('careful')");
+  expect(await printed(page, "Warnings")).toBe("careful");
+  await nothingLeftOver();
+  await expect(page.getByLabel("Warnings")).toHaveCount(0);
+
+  // The order of printed text, and characters that take several bytes, survive.
+  await python("print('a', end='')\nprint('b')\nprint('é' * 9000, end='')");
+  expect(await printed(page)).toBe(`ab\n${"é".repeat(9000)}`);
+
+  // A crash in the middle of a line keeps what came before it, on stdout and stderr.
+  await python(
+    "import sys\nprint('half', end='')\nsys.stderr.write('note')\nraise ValueError('boom')",
+  );
+  expect(await printed(page)).toBe("half");
+  expect(await printed(page, "Errors")).toMatch(/^note\nTraceback [\s\S]*ValueError: boom\n$/);
+  await nothingLeftOver();
+
+  // The output limit still stops a program, whether it prints lines or one long one.
+  for (const code of ["while True:\n    print('x', end='')", "print('y' * 30000, end='')"]) {
+    await expect(await python(code)).toContainText("output limit reached");
+    await expect(page.getByLabel("Program output")).toContainText("output cut off at the limit");
+    const kept = (await printed(page))!.replace("\n… output cut off at the limit", "");
+    expect(kept.length).toBeLessThanOrEqual(20_000);
+    await nothingLeftOver();
+  }
+
+  await expect(await python("print('unfinished', end='')\nwhile True:\n    pass")).toContainText(
+    "time limit",
+  );
+  await nothingLeftOver();
+
+  // A program that swaps or closes the streams does not affect the next one.
+  await python("import io, sys\nsys.stdout = io.StringIO()\nprint('hidden')");
+  await nothingLeftOver();
+  await python("import sys\nsys.stdout.close()");
+  await nothingLeftOver();
+});
+
+test("input a Python program did not read is not given to the next run", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page);
+  await page.goto("/try");
+  const input = page.getByLabel("Input (one line per input() call)");
+
+  await input.fill("first\nunread");
+  await runProgram(page, "python", "print(input())");
+  expect(await printed(page)).toBe("first\n");
+  await input.fill("second");
+  await runProgram(page, "python", "print(input())");
+  expect(await printed(page)).toBe("second\n");
+  await runProgram(page, "python", "name = input('Name? ')\nprint(name)");
+  expect(await printed(page)).toBe("Name? second\n");
+});
+
+test("a write-code exercise that prints without a newline passes every test", async ({ page }) => {
+  test.setTimeout(90_000);
+  const code = "for i in range(3):\n    print('*', end='')\n";
+  const stars = (id: string) => ({ id, name: id, kind: "io", stdin: "", expected: "***" });
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Print three stars on one line.",
+      language: "python",
+      solution: code,
+      starterCode: "# print the stars\n",
+      tests: [stars("t1"), stars("t2")],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your Python code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+});
