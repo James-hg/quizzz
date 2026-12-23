@@ -52,6 +52,8 @@ curl -b jar -H 'Content-Type: application/json' -d '{"type":"mcq_single","prompt
 
 **Editing a question.** `PATCH /api/questions/:id` (and `patch` in `POST /api/question-revisions/:id/edit`) takes any subset of the content fields of the question's type, the same ones used to create it, plus `type` (to change it; the other fields then belong to the new type), `approve` and `image`. Fields left out keep their current value, and the merged question is validated as a whole. A field that does not belong to the type, or an unknown one, is `400 validation_error` and nothing is saved. A write-code question's `referenceCheck` stays only while `solution`, `tests` and `language` are unchanged: after a change, send a new one from a new run (sending the previous one back does not count).
 
+**Exam dates.** `examDate` on a course is `YYYY-MM-DD` or `null`, and must be a day that exists: `2028-02-29` is accepted, `2027-02-29` is `400 validation_error`.
+
 Editing never rewrites history: `PATCH` appends revision N+1, and attempts keep pointing at the revision they answered. Courses, sets and questions with attempts cannot be deleted (`409 has_history`); exclude a question instead. These owner endpoints include answer keys; the play endpoints (A9) will not.
 
 ```sh

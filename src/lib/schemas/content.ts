@@ -2,7 +2,10 @@ import { z } from "zod";
 
 export const courseLanguageSchema = z.enum(["python", "java", "c", "cpp", "javascript"]);
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD");
+/** A day that exists (leap years included). There is no year 0, which the database refuses. */
+const isoDate = z.iso
+  .date("must be a real date, as YYYY-MM-DD")
+  .refine((date) => !date.startsWith("0000"), "must be a real date, as YYYY-MM-DD");
 
 export const createCourseSchema = z.object({
   title: z.string().trim().min(1).max(120),
