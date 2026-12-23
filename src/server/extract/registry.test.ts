@@ -27,6 +27,25 @@ describe("extractor registry", () => {
     await expect(runExtraction(zipBytes, file, DEFAULT_LIMITS)).resolves.toEqual(empty);
   });
 
+  it("removes characters the database cannot store from what an extractor returns", async () => {
+    const anchor = { type: "line" as const, line: 1 };
+    registerExtractor(
+      fake({
+        extract: async () => ({
+          blocks: [{ id: "1", kind: "paragraph", text: "a\u0000b\ud800 😀", anchor }],
+          assets: [],
+          warnings: [{ code: "w", message: "m\u0000\udc00" }],
+          meta: { format: "fake", title: "t\u0000" },
+        }),
+      }),
+    );
+    await expect(runExtraction(zipBytes, file, DEFAULT_LIMITS)).resolves.toMatchObject({
+      blocks: [{ text: "ab 😀" }],
+      warnings: [{ message: "m" }],
+      meta: { title: "t" },
+    });
+  });
+
   it("rejects files no extractor handles", async () => {
     await expect(runExtraction(zipBytes, file, DEFAULT_LIMITS)).rejects.toBeInstanceOf(
       UnsupportedFormat,
