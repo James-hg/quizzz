@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { emptyCounts, PLAY_BLOCKING_EVIDENCE, type PlayabilityCounts } from "@/lib/playability";
 import { DEFAULT_POLICY_VERSION } from "@/lib/schemas";
 import { assertOwnsCourse } from "@/server/auth/ownership";
@@ -224,6 +224,31 @@ export async function loadPlanningData(
       owner?.timezone ?? "UTC",
     ),
   };
+}
+
+/**
+ * The questions of each earlier practice exam of a course, oldest first, however the exam ended.
+ * The next exam uses it to ask what has been asked least.
+ */
+export async function loadPastExams(
+  db: Database,
+  userId: string,
+  courseId: string,
+): Promise<string[][]> {
+  await assertOwnsCourse(db, userId, courseId);
+  const rows = await db
+    .select({ itemOrder: studySessions.itemOrder })
+    .from(studySessions)
+    .where(
+      and(
+        eq(studySessions.userId, userId),
+        eq(studySessions.courseId, courseId),
+        eq(studySessions.mode, "exam"),
+        isNull(studySessions.questionSetId),
+      ),
+    )
+    .orderBy(asc(studySessions.startedAt), asc(studySessions.id));
+  return rows.map((r) => r.itemOrder);
 }
 
 /** Per-reason counts across a whole course, for an honest "nothing to practise" answer. */
