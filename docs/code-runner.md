@@ -20,7 +20,11 @@ mode or the review scheduler. Java and C++ are not runnable (see the end of this
   otherwise the exit code or message is shown as an error. A function-call test fails if the program
   exits before the function returns.
 - **JavaScript** (`public/runner/js-worker.js`): a new worker per test. `input()` / `prompt()` /
-  `readline()` read the test's stdin, one line per call. `console.log` is captured.
+  `readline()` read the test's stdin, one line per call. `console.log` is captured and writes values as
+  Node does (`[ 1, 2 ]`, `Map(1) { 'a' => 1 }`, `NaN`), without stack traces for errors. A run lasts until
+  its promises have settled and no `setTimeout` or `setInterval` is pending. Errors thrown later are
+  errors. A program still waiting just before the time limit is stopped with what it printed; a loop that
+  never ends is stopped from outside, and its output is lost.
 - **C** (`public/runner/c-compile-worker.js` and `c-run-worker.js`): see "C" below. C has `io` tests only.
 - Compare results with `outputMatches` (`exact`, `trimmed`, `float`) and `returnMatches`.
 - The **Try code** page (`/try`) is a scratchpad that uses the same runner.
@@ -29,7 +33,7 @@ mode or the review scheduler. Java and C++ are not runnable (see the end of this
 
 | Limit | Value | Where |
 |---|---|---|
-| Time per test | 5 s (default), then the worker is terminated; compiling C has its own 30 s | `exchange()` in `runner.ts` |
+| Time per test | 5 s (default), then the run is stopped (see JavaScript above for waiting programs); compiling C has its own 30 s | `exchange()` in `runner.ts` |
 | Output per test | 20 000 characters, then the run stops with "Output limit reached" | the workers |
 | Stop button | aborts the run and terminates the worker | `AbortSignal` |
 | First load | 60 s to load Python and 180 s to load the C compiler before giving up | `LOAD_TIMEOUT_MS`, `C_LOAD_TIMEOUT_MS` |

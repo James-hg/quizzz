@@ -85,9 +85,9 @@ function blank(testId: string, status: TestRun["status"], stderr = ""): TestRun 
 }
 
 /** What the program wrote to stderr, then why it stopped, starting on its own line. */
-function withError(written: string, error: string): string {
+function withReason(written: string, reason: string): string {
   const gap = written && !written.endsWith("\n") ? "\n" : "";
-  return `${written}${gap}${tidyTraceback(error)}`;
+  return `${written}${gap}${reason}`;
 }
 
 const TIMEOUT_MESSAGE = (ms: number) =>
@@ -301,7 +301,7 @@ export function createRunner({
     const startedAt = now();
     const outcome = await exchange(
       worker,
-      { type: "run", code, test, maxOutput: limits.maxOutput },
+      { type: "run", code, test, maxOutput: limits.maxOutput, timeMs: limits.timeMs },
       limits.timeMs,
       signal,
     );
@@ -309,12 +309,17 @@ export function createRunner({
     if (language === "javascript") worker.terminate();
 
     if (outcome.type === "done") {
+      let { stderr } = outcome;
+      if (outcome.error !== undefined) stderr = withReason(stderr, tidyTraceback(outcome.error));
+      // The worker itself stopped a program that was still waiting, and kept what it had printed.
+      if (outcome.status === "timeout") {
+        stderr = withReason(stderr, TIMEOUT_MESSAGE(limits.timeMs));
+      }
       return {
         testId: test.id,
         status: outcome.status,
         stdout: outcome.stdout,
-        stderr:
-          outcome.error === undefined ? outcome.stderr : withError(outcome.stderr, outcome.error),
+        stderr,
         ...(outcome.returnValue !== undefined ? { returnValue: outcome.returnValue } : {}),
         truncated: outcome.truncated,
         durationMs,

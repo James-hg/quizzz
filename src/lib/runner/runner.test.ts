@@ -124,6 +124,29 @@ describe("runner", () => {
     );
   });
 
+  it("tells the worker the time limit, and keeps what it printed when it stops there", async () => {
+    const worker = new FakeWorker(
+      () => ({
+        type: "done",
+        status: "timeout",
+        stdout: "tick\n",
+        stderr: "",
+        truncated: false,
+      }),
+      true,
+    );
+    const runner = createRunner({ makeWorker: () => worker });
+    const [result] = await runner.run({
+      language: "javascript",
+      code: "setInterval(() => console.log('tick'), 1)",
+      tests: [{ id: "a", kind: "io" }],
+      limits: { timeMs: 2000 },
+    });
+    expect(worker.sent).toMatchObject([{ type: "run", timeMs: 2000 }]);
+    expect(result).toMatchObject({ status: "timeout", stdout: "tick\n" });
+    expect(result!.stderr).toContain("Stopped after 2 s");
+  });
+
   it("stops a test that runs past the time limit and loads Python afresh next time", async () => {
     const workers: FakeWorker[] = [];
     const runner = createRunner({
