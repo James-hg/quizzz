@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NAME_MAX_LENGTH } from "@/lib/auth-rules";
 
 export function isIanaTimezone(value: string): boolean {
   try {
@@ -9,11 +10,13 @@ export function isIanaTimezone(value: string): boolean {
   }
 }
 
+export const displayNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
+
 export const timezoneSchema = z.string().refine(isIanaTimezone, "must be an IANA timezone");
 
 export const updateProfileSchema = z
   .object({
-    displayName: z.string().trim().min(1).max(80).optional(),
+    displayName: displayNameSchema.optional(),
     email: z.email().max(254).optional(),
     timezone: timezoneSchema.optional(),
     reduceMotion: z.boolean().optional(),

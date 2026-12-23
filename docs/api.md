@@ -10,6 +10,8 @@ The curl examples assume a cookie file from signing up (see **Auth**) and the de
 
 Better Auth (email + password, database sessions, HTTP-only cookies) is mounted at `/api/auth/*`. No email verification is required locally. Passwords are never trimmed; only length (8-128) is validated.
 
+`name` and `displayName` are trimmed and must be 1 to 80 characters on `sign-up`, `update-user` and `PATCH /api/me` (`displayName: null` clears it on `update-user`). `image` is not supported and only `null` is accepted. The auth routes answer `400` with `code: "INVALID_PROFILE"`. An account whose name was saved before this limit keeps working.
+
 ```sh
 # sign up (cookie saved to /tmp/quizzz-jar), read the session, update the profile
 curl -c /tmp/quizzz-jar -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
