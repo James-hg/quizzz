@@ -296,8 +296,7 @@ describe("exam rotation", () => {
     );
 
   /** Takes exams one after another, each knowing what the earlier ones asked. */
-  function exams(candidates: Candidate[], count: number, seed = "seed") {
-    const past: string[][] = [];
+  function exams(candidates: Candidate[], count: number, seed = "seed", past: string[][] = []) {
     for (let n = 0; n < count; n++) {
       const p = planSession({
         candidates,
@@ -305,7 +304,7 @@ describe("exam rotation", () => {
         budgetMinutes: 20,
         estimatedSecondsPerItem: 120,
         pastExams: past,
-        seed: `${seed}-${n}`,
+        seed: `${seed}-${past.length}`,
       });
       past.push(p.items.map((i) => i.questionId));
     }
@@ -349,22 +348,95 @@ describe("exam rotation", () => {
     ]);
   });
 
-  it("asks what has waited longest, however often it was in an exam before", () => {
-    const p = planSession({
-      candidates: bank(4),
-      mode: "exam",
-      budgetMinutes: 5,
-      estimatedSecondsPerItem: 150,
-      // The first two were in three exams, the others in one, more recently.
-      pastExams: [
-        ["s0-0", "s0-1"],
-        ["s0-0", "s0-1"],
-        ["s0-0", "s0-1"],
-        ["s0-2", "s0-3"],
+  describe("when a set is added after several exams", () => {
+    /** Exams of a course with `before`, then as many again after it grew to `after`. */
+    function grown(before: number[], after: number[], seed: string) {
+      const past = [...exams(bank(...before), 8, seed)];
+      return { all: exams(bank(...after), 8, seed, past), from: 8 };
+    }
+
+    const imports = [
+      [
+        [10, 10],
+        [10, 10, 10],
       ],
-      seed: "x",
+      [
+        [10, 10, 10],
+        [10, 10, 10, 10],
+      ],
+      [
+        [10, 10],
+        [10, 10, 25],
+      ],
+      [
+        [10, 10],
+        [10, 10, 30],
+      ],
+      [
+        [10, 10],
+        [10, 10, 15, 15],
+      ],
+    ];
+
+    it.each([...imports, [[10], [10, 10]]])(
+      "never asks the same questions twice running (%j, then %j)",
+      (before, after) => {
+        for (const seed of ["a", "b", "c"]) {
+          const { all, from } = grown(before!, after!, seed);
+          for (let n = from; n < all.length; n++) {
+            expect([...all[n]!].sort(), `exam ${n + 1}`).not.toEqual([...all[n - 1]!].sort());
+          }
+        }
+      },
+    );
+
+    it.each([...imports, [[20], [20, 6]]])(
+      "still covers every question in a full round (%j, then %j)",
+      (before, after) => {
+        const total = after!.reduce((sum, size) => sum + size, 0);
+        const round = Math.ceil(total / 10);
+        const { all, from } = grown(before!, after!, "seed");
+        for (let start = from; start + round <= all.length; start++) {
+          expect(new Set(all.slice(start, start + round).flat()).size, `from ${start + 1}`).toBe(
+            total,
+          );
+        }
+      },
+    );
+
+    it("mixes older questions into the first exam that sees a set big enough to fill it", () => {
+      const { all, from } = grown([10, 10], [10, 10, 10], "seed");
+      expect(setsOf(all[from]!).size).toBe(3);
+      // The new set has its share of the places: a third of the questions, so four of ten.
+      expect(all[from]!.filter((id) => id.startsWith("s2-"))).toHaveLength(4);
     });
-    expect(p.items.map((i) => i.questionId).sort()).toEqual(["s0-0", "s0-1"]);
+
+    it("gives a large new set its share in every exam until all of it has been asked", () => {
+      const { all, from } = grown([10, 10], [10, 10, 30], "seed");
+      // Three fifths of the questions, so six of ten: 30 new ones take five exams.
+      for (const exam of all.slice(from, from + 5)) {
+        expect(exam.filter((id) => id.startsWith("s2-"))).toHaveLength(6);
+      }
+      expect(new Set(all.slice(from, from + 5).flat()).size).toBe(50);
+    });
+
+    it("asks what has waited longest, however often it was in an exam before", () => {
+      const p = planSession({
+        candidates: bank(4),
+        mode: "exam",
+        budgetMinutes: 5,
+        estimatedSecondsPerItem: 150,
+        // The first two were in three exams, the others in one, more recently.
+        pastExams: [
+          ["s0-0", "s0-1"],
+          ["s0-0", "s0-1"],
+          ["s0-0", "s0-1"],
+          ["s0-2", "s0-3"],
+        ],
+        seed: "x",
+      });
+      expect(p.items.map((i) => i.questionId).sort()).toEqual(["s0-0", "s0-1"]);
+    });
   });
 
   it("rotates through sets when there are more sets than places", () => {

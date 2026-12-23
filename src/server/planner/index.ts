@@ -311,6 +311,31 @@ function chooseExamItems(
   return picked;
 }
 
+/**
+ * A set added during the course (a quiz imported mid-term) would fill the next exams by itself.
+ * While its never-asked questions could still fill one, and enough others have not been asked since
+ * it arrived, it gets only its share of the places and the others take the rest, so everything is
+ * still asked before anything is asked again. Null when the ordinary order applies. `sorted` has
+ * the never-asked first.
+ */
+function newSetShare(
+  sorted: readonly Candidate[],
+  capacity: number,
+  past: readonly (readonly string[])[],
+  lastAsked: (c: Candidate) => number,
+): { neverAsked: number; places: number } | null {
+  const never = sorted.filter((c) => lastAsked(c) < 0);
+  const setId = never[0]?.questionSetId;
+  if (never.length < capacity || never.some((c) => c.questionSetId !== setId)) return null;
+
+  const inSet = new Set(sorted.filter((c) => c.questionSetId === setId).map((c) => c.questionId));
+  const firstSeen = past.findIndex((ids) => ids.some((id) => inSet.has(id)));
+  const arrived = firstSeen < 0 ? past.length : firstSeen;
+  const waiting = sorted.filter((c) => !inSet.has(c.questionId) && lastAsked(c) < arrived);
+  const places = Math.ceil((capacity * inSet.size) / sorted.length);
+  return waiting.length >= capacity - places ? { neverAsked: never.length, places } : null;
+}
+
 /** One question from each set in turn, so neighbouring questions usually come from different sets. */
 function interleaveSets(candidates: readonly Candidate[]): Candidate[] {
   const queues = new Map<string, Candidate[]>();
@@ -349,7 +374,14 @@ function planExam(
       : hash(`${seed}:${a.questionId}`) - hash(`${seed}:${b.questionId}`) || bySet(a, b);
 
   const sorted = [...candidates].sort((a, b) => lastAsked(a) - lastAsked(b) || mixed(a, b));
-  let items = interleaveSets(chooseExamItems(sorted, capacity, lastAsked).sort(mixed));
+  const added = newSetShare(sorted, capacity, past, lastAsked);
+  const chosen = added
+    ? [
+        ...chooseExamItems(sorted.slice(0, added.neverAsked), added.places, lastAsked),
+        ...chooseExamItems(sorted.slice(added.neverAsked), capacity - added.places, lastAsked),
+      ]
+    : chooseExamItems(sorted, capacity, lastAsked);
+  let items = interleaveSets(chosen.sort(mixed));
   // A shuffle can repeat itself, especially with few questions: never the same order twice running.
   const last = past.at(-1);
   if (items.length > 1 && last?.join() === items.map((c) => c.questionId).join()) {
