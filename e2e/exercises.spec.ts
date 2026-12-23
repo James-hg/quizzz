@@ -210,3 +210,65 @@ test("a write-code exercise that prints without a newline passes every test", as
   await page.getByRole("button", { name: "Run tests" }).click();
   await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
 });
+
+test("exit(), quit() and sys.exit() end a Python program without a traceback", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page);
+  await page.goto("/try");
+  const python = (code: string) => runProgram(page, "python", code);
+
+  for (const exit of [
+    "exit()",
+    "quit()",
+    "import sys\nsys.exit()",
+    "import sys\nsys.exit(0)",
+    "raise SystemExit",
+  ]) {
+    await expect(await python(`print(1)\n${exit}\nprint(2)`)).toContainText("ran in");
+    expect(await printed(page), exit).toBe("1\n");
+    await expect(page.getByLabel("Errors")).toHaveCount(0);
+    await expect(page.getByLabel("Warnings")).toHaveCount(0);
+  }
+  // quit() closes sys.stdin; the next run can still read.
+  await python("print(input())");
+  expect(await printed(page)).toBe("Ada\n");
+
+  const failed = await python("print('a', end='')\nimport sys\nsys.exit(3)");
+  await expect(failed).toContainText("stopped with an error");
+  expect(await printed(page)).toBe("a");
+  expect(await printed(page, "Errors")).toBe("The program ended with exit code 3.\n");
+
+  await python("import sys\nsys.stderr.write('note')\nsys.exit('No file given')");
+  expect(await printed(page, "Errors")).toBe("note\nNo file given\n");
+
+  // An earlier exit is not reported for a later error.
+  await python("raise ValueError('boom')");
+  await expect(page.getByLabel("Errors")).toContainText("ValueError: boom");
+});
+
+test("a write-code exercise can end with exit(), but a function has to return", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const code = "def double(x):\n    exit()\n\nprint('done')\nexit()\n";
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Print done, then stop. Also write double(x).",
+      language: "python",
+      solution: "def double(x):\n    return 2 * x\n\nprint('done')\n",
+      starterCode: "# your code\n",
+      tests: [
+        { id: "t1", name: "prints", kind: "io", stdin: "", expected: "done" },
+        { id: "t2", name: "doubles", kind: "call", functionName: "double", args: [2], expected: 4 },
+      ],
+      referenceCheck: { passedTestIds: ["t1", "t2"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your Python code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText("1 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel("Error", { exact: true })).toContainText(
+    "The program ended before double() returned",
+  );
+});
