@@ -7,6 +7,7 @@
 const post = self.postMessage.bind(self);
 let pyodide = null;
 let streams = null;
+let exited = null;
 
 function lockDown() {
   const blocked = function blocked() {
@@ -79,6 +80,8 @@ def fresh():
     mine[:] = [sys.stdout, sys.stderr]
 
 def flush():
+    # The last traceback keeps the program's objects alive, and belongs to this run only.
+    sys.last_exc = sys.last_value = sys.last_traceback = None
     # Finalisers of the program's objects may still print.
     gc.collect()
     # The program may have replaced sys.stdout, for example with a wrapper of its own.
@@ -92,13 +95,52 @@ def flush():
                 pass
 `;
 
+// exit(), quit() and sys.exit() raise SystemExit. That ends the program; it is not a crash.
+const EXIT = `
+import json, sys
+
+def exited():
+    error = getattr(sys, "last_exc", None)
+    if not isinstance(error, SystemExit):
+        return None
+    code = error.code
+    if code is None or (isinstance(code, int) and code == 0):
+        return json.dumps({"failed": False, "message": ""})
+    if isinstance(code, int):
+        code = f"The program ended with exit code {int(code)}."
+    return json.dumps({"failed": True, "message": str(code)})
+`;
+
 async function load(indexURL) {
   const { loadPyodide } = await import(/* turbopackIgnore: true */ `${indexURL}pyodide.mjs`);
   pyodide = await loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
   const namespace = pyodide.globals.get("dict")();
   pyodide.runPython(STREAMS, { globals: namespace });
+  pyodide.runPython(EXIT, { globals: namespace });
   streams = { fresh: namespace.get("fresh"), flush: namespace.get("flush") };
+  exited = namespace.get("exited");
   lockDown();
+}
+
+/** How a run that raised ended: a call to exit, or an error with its traceback. */
+function ending(error, test) {
+  let exit;
+  try {
+    exit = exited();
+  } catch {
+    // An exit value that cannot be shown as text: show the traceback instead.
+  }
+  if (!exit) {
+    const text = error && error.message ? String(error.message) : String(error);
+    return { status: "error", failure: text.endsWith("\n") ? text : `${text}\n` };
+  }
+  const { failed, message } = JSON.parse(exit);
+  const said = message ? `${message}\n` : "";
+  if (test.kind === "call") {
+    const why = `The program ended before ${test.functionName}() returned, so there is no value to check.\n`;
+    return { status: "error", failure: said + why };
+  }
+  return { status: failed ? "error" : "ok", failure: said || undefined };
 }
 
 function run({ code, test, maxOutput }) {
@@ -151,11 +193,8 @@ function run({ code, test, maxOutput }) {
       fn.destroy?.();
     }
   } catch (error) {
-    status = "error";
-    if (!truncated) {
-      const text = error && error.message ? String(error.message) : String(error);
-      failure = text.endsWith("\n") ? text : `${text}\n`;
-    }
+    if (truncated) status = "error";
+    else ({ status, failure } = ending(error, test));
   } finally {
     globals.destroy();
   }
