@@ -30,10 +30,11 @@ out of questions.
 
 ## Exam sessions
 
-A practice exam asks what the student's earlier exams of the course asked least:
+A practice exam asks what has waited longest since the student's earlier exams of the course:
 
-1. Questions that were in fewer exams come first, then those asked longest ago. Every exam
-   counts, finished or not. With 40 questions and 10 per exam, four exams in a row ask all 40.
+1. Questions never in an exam come first, then those asked longest ago. How often a question was
+   asked before does not matter. Every exam counts, finished or not. With 40 questions and 10 per
+   exam, four exams in a row ask all 40.
 2. Among equally ranked questions, the places are shared across question sets in proportion to how
    many each has waiting, each set getting one first where there is room. So a small set is in
    each exam without being used up early. With more sets than places, sets take turns.
@@ -41,9 +42,13 @@ A practice exam asks what the student's earlier exams of the course asked least:
    exam. Questions are then interleaved across sets, and two exams in a row never have the same
    order, even when every question fits in one.
 
-A question added later has been in fewer exams than the rest, so it is asked in the next exams
-until it has caught up. Write-code questions are never in an exam. The questions are fixed when
-the exam starts, so opening a running exam again shows the same ones.
+A new question is asked once and then waits its turn like any other. One exception to "never
+asked first": a set added during the course (a quiz imported mid-term) would be the whole of the
+next exams. While the only never-asked questions are its own and could still fill an exam, it gets
+its share of the places (its part of all the questions) and the rest go to those that have waited
+longest since before it arrived. Everything is still asked before anything is asked again. When
+several sets are added at once, they share the places among themselves first. Write-code questions are never in an exam. The questions are fixed when the exam starts, so
+opening a running exam again shows the same ones.
 
 An exam uses `revealMode: "end"`: no correctness is shown until the session ends. Help is
 turned off: the guard `assertHelpAllowed` (`src/server/sessions/guards.ts`) returns `403 help_disabled_in_exam`
