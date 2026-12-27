@@ -12,10 +12,15 @@ mode or the review scheduler. Java and C++ are not runnable (see the end of this
   function with JSON arguments and read its return value as JSON).
 - **Python** (`public/runner/python-worker.js`): one worker that loads Pyodide once; each test gets fresh
   globals and new `sys.stdin`, `sys.stdout` and `sys.stderr`. `input()` reads the test's stdin. Output is
-  kept byte for byte, with or without a final newline. The interpreter itself is not restarted between
-  runs, so **changes to imported modules and builtins carry over** (`import math; math.pi = 3` is still 3
-  in the next run) until the page is reloaded, or a run is stopped or hits the time limit. Restarting
-  Python for every test would add its start-up time to each one.
+  kept byte for byte, with or without a final newline.
+  A program is run as `__main__`, as with `python main.py`, so code under `if __name__ == "__main__":`
+  runs, in Try code and in `io` tests. For a `call` test the program is loaded as a module named `main`,
+  so guarded code does not run. Either module is in `sys.modules` for that run only, which is where
+  `dataclasses`, type hints and `pickle` look for the program's classes.
+  The interpreter itself is not restarted between runs, so **changes to imported modules and builtins
+  carry over** (`import math; math.pi = 3` is still 3 in the next run) until the page is reloaded, or a
+  run is stopped or hits the time limit. Restarting Python for every test would add its start-up time to
+  each one.
   `exit()`, `quit()` and `sys.exit()` end the program: with no code or code 0 it is a normal end,
   otherwise the exit code or message is shown as an error. A function-call test fails if the program
   exits before the function returns.
