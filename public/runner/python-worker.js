@@ -8,6 +8,7 @@ const post = self.postMessage.bind(self);
 let pyodide = null;
 let streams = null;
 let exited = null;
+let modules = null;
 
 function lockDown() {
   const blocked = function blocked() {
@@ -111,14 +112,42 @@ def exited():
     return json.dumps({"failed": True, "message": str(code)})
 `;
 
+// Each run gets a module of its own, in sys.modules while it runs: dataclasses, type hints and
+// pickle look a class's module up there. Run as a program it is `__main__`, as with `python
+// main.py`. Loaded to test one function it is `main`, so that guarded code stays out.
+const MODULE = `
+import sys
+from types import ModuleType
+
+saved = {}
+
+def enter(name):
+    program = ModuleType(name)
+    # A new __main__ either way, so that what one run puts there does not reach the next.
+    new = {"__main__": ModuleType("__main__"), name: program}
+    saved.update((key, sys.modules.get(key)) for key in new)
+    sys.modules.update(new)
+    return program.__dict__
+
+def leave():
+    for key, earlier in saved.items():
+        if earlier is None:
+            sys.modules.pop(key, None)
+        else:
+            sys.modules[key] = earlier
+    saved.clear()
+`;
+
 async function load(indexURL) {
   const { loadPyodide } = await import(/* turbopackIgnore: true */ `${indexURL}pyodide.mjs`);
   pyodide = await loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
   const namespace = pyodide.globals.get("dict")();
   pyodide.runPython(STREAMS, { globals: namespace });
   pyodide.runPython(EXIT, { globals: namespace });
+  pyodide.runPython(MODULE, { globals: namespace });
   streams = { fresh: namespace.get("fresh"), flush: namespace.get("flush") };
   exited = namespace.get("exited");
+  modules = { enter: namespace.get("enter"), leave: namespace.get("leave") };
   lockDown();
 }
 
@@ -176,12 +205,14 @@ function run({ code, test, maxOutput }) {
     },
   });
 
-  const globals = pyodide.globals.get("dict")();
+  const globals = modules.enter(test.kind === "call" ? "main" : "__main__");
   let status = "ok";
   let returnValue;
   let failure;
   try {
-    pyodide.runPython(code, { globals, filename: "main.py" });
+    const last = pyodide.runPython(code, { globals, filename: "main.py" });
+    // A value on the last line is not used, and holding on to it would keep its objects alive.
+    last?.destroy?.();
     if (test.kind === "call") {
       const fn = globals.get(test.functionName);
       if (!fn || typeof fn !== "function") {
@@ -196,7 +227,9 @@ function run({ code, test, maxOutput }) {
     if (truncated) status = "error";
     else ({ status, failure } = ending(error, test));
   } finally {
+    // Before the flush, which collects what the program leaves behind.
     globals.destroy();
+    modules.leave();
   }
   streams.flush();
   // What was still waiting in the buffers can be the part that goes over the limit.
