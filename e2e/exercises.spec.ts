@@ -11,6 +11,28 @@ async function runProgram(page: Page, language: "python" | "javascript", code: s
   return status;
 }
 
+/** Classes that `pickle`, `dataclasses` and `typing` can only handle in a registered module. */
+const CLASSES = `from __future__ import annotations
+
+import pickle
+import sys
+import typing
+from dataclasses import dataclass, fields
+from typing import ClassVar
+
+
+@dataclass
+class Node:
+    value: int
+    next: Node | None = None
+    count: ClassVar[int] = 0
+
+
+def check():
+    copy = pickle.loads(pickle.dumps(Node(1, Node(2))))
+    hints = typing.get_type_hints(Node)
+    return [copy.next.value, [f.name for f in fields(Node)], hints["next"] == typing.Optional[Node]]`;
+
 test("Python and JavaScript run in the browser: output, errors and the time limit", async ({
   page,
 }) => {
@@ -372,4 +394,135 @@ test("write-code tests in JavaScript wait for promises and compare values as bef
   await page.getByRole("button", { name: "Run tests" }).click();
   // The interval never ends; the values are there, so the tests still pass.
   await expect(page.getByText("2 of 2 tests passed")).toBeVisible({ timeout: 45_000 });
+});
+
+test("a Python program runs as __main__, in a module of its own that lasts one run", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await signUp(page);
+  await page.goto("/try");
+  const python = (code: string) => runProgram(page, "python", code);
+  const output = async (code: string) => {
+    await python(code);
+    return printed(page);
+  };
+  const guarded = (body: string) =>
+    `def main():\n${body}\n\nif __name__ == "__main__":\n    main()`;
+
+  expect(await output(guarded("    print('hello')"))).toBe("hello\n");
+  expect(await output("class A:\n    pass\n\nprint(__name__)\nprint(A)")).toBe(
+    "__main__\n<class '__main__.A'>\n",
+  );
+
+  // Libraries find the program's classes through sys.modules.
+  expect(await output(`${CLASSES}\n\nprint(check())`)).toBe(`[2, ['value', 'next'], True]\n`);
+
+  await python(guarded("    raise ValueError('boom')"));
+  await expect(page.getByLabel("Errors")).toContainText('File "main.py", line 5, in <module>');
+  await expect(page.getByLabel("Errors")).toContainText('File "main.py", line 2, in main');
+
+  // What a program leaves on __main__ is gone in the next one, however it ended.
+  const leave = "import __main__\nx = 1\nprint(__main__.x, hasattr(__main__, 'left'))";
+  for (const end of ["", "exit()", "raise ValueError", "print('x' * 30000)"]) {
+    const shown = await output(`${leave}\n__main__.left = True\n${end}`);
+    expect(shown, end).toMatch(/^1 False\n/);
+  }
+  expect(await output("import sys\nprint(hasattr(sys.modules['__main__'], 'x'))")).toBe("False\n");
+
+  // Finalisers still run within their own run, also for a value on the last line.
+  const loud = "class Loud:\n    def __del__(self):\n        print('gone')\n\n";
+  expect(await output(`${loud}kept = Loud()`)).toBe("gone\n");
+  expect(await output(`${loud}Loud()`)).toBe("gone\n");
+});
+
+test("guarded code runs when a program is run, not when one function is tested", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const code = `${CLASSES}
+
+def main():
+    import __main__
+    print("Hello", input())
+    print(check(), hasattr(__main__, "seen"), "main" in sys.modules)
+    __main__.seen = True
+
+
+def loaded_as():
+    return [__name__, "main" in sys.modules, ran]
+
+
+def left_over():
+    import __main__
+    found = hasattr(__main__, "seen")
+    __main__.seen = True
+    return found
+
+
+ran = False
+if __name__ == "__main__":
+    ran = True
+    main()
+`;
+  const runs = (id: string) => ({
+    id,
+    name: id,
+    kind: "io",
+    stdin: "Ada",
+    expected: "Hello Ada\n[2, ['value', 'next'], True] False False",
+  });
+  const call = (id: string, functionName: string, expected: unknown) => ({
+    id,
+    name: id,
+    kind: "call",
+    functionName,
+    args: [],
+    expected,
+  });
+  const tests = [
+    runs("t1"),
+    call("t2", "check", [2, ["value", "next"], true]),
+    call("t3", "loaded_as", ["main", true, false]),
+    call("t4", "left_over", false),
+    call("t5", "left_over", false),
+    runs("t6"),
+  ];
+  await practise(page, [
+    {
+      type: "write_code",
+      prompt: "Greet, and check the list.",
+      language: "python",
+      solution: code,
+      starterCode: "# your code\n",
+      tests,
+      referenceCheck: { passedTestIds: tests.map((t) => t.id), runnerVersion: "e2e" },
+    },
+  ]);
+  await page.getByLabel("Your Python code").fill(code);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.getByText("6 of 6 tests passed")).toBeVisible({ timeout: 45_000 });
+});
+
+test("a reference solution that uses the guard passes the check on save", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page);
+  const { setId } = await createSet(page, await createCourse(page), [
+    {
+      type: "write_code",
+      prompt: "Print hello.",
+      language: "python",
+      solution: "def main():\n    print('hello')\n\nif __name__ == '__main__':\n    main()\n",
+      starterCode: "",
+      tests: [{ id: "t1", name: "greets", kind: "io", stdin: "", expected: "hello" }],
+      referenceCheck: { passedTestIds: ["t1"], runnerVersion: "e2e" },
+    },
+  ]);
+  await page.goto(`/question-sets/${setId}/edit`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("form", { name: "Question form" });
+  await form.getByRole("button", { name: /save/i }).click();
+  const failed = page.getByRole("list", { name: "Tests the reference solution failed" });
+  await expect(form.or(failed).first()).toBeVisible();
+  await expect(form).toBeHidden({ timeout: 45_000 });
 });
