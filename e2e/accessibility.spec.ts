@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   api,
@@ -33,6 +34,7 @@ for (const width of [1280, 414, 360]) {
       "/",
       "/settings",
       "/try",
+      "/feedback",
       `/courses/${courseId}`,
       `/courses/${courseId}/progress`,
       `/courses/${courseId}/review`,
@@ -113,9 +115,17 @@ test("very long words wrap instead of widening the page", async ({ page }) => {
     mode: "quiz",
   });
 
+  await post(page, "/api/feedback", {
+    kind: "idea",
+    message: word(2000),
+    clientKey: randomUUID(),
+  });
+
   const paths = [
     "/",
     "/settings",
+    // A long path to include, as well as the long message.
+    `/feedback?from=/${word(200)}`,
     `/courses/${course.id}`,
     `/courses/${course.id}/progress`,
     `/courses/${course.id}/review`,
