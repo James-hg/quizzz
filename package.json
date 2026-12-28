@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@supabase/storage-js": "2.121.0",
-    "better-auth": "1.7.10",
+    "better-auth": "1.7.16",
     "browsercc": "0.1.1",
     "drizzle-orm": "0.45.4",
     "fast-xml-parser": "5.12.1",
