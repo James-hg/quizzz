@@ -110,10 +110,11 @@ describe("sending feedback", () => {
 });
 
 describe("the daily limit", () => {
-  const sender = () => ({ id: alice.id, timezone: "America/Vancouver" });
-  // 23:00 and 00:30 either side of midnight in Vancouver (UTC-8 in January).
-  const lateEvening = new Date("2027-01-11T07:00:00Z");
-  const nextMorning = new Date("2027-01-11T08:30:00Z");
+  // Tokyo never changes its clocks, so every version of the time zone data agrees on these.
+  const sender = () => ({ id: alice.id, timezone: "Asia/Tokyo" });
+  // 23:00 on the 10th and 00:30 on the 11th there; both are the 10th in UTC.
+  const lateEvening = new Date("2027-01-10T14:00:00Z");
+  const nextMorning = new Date("2027-01-10T15:30:00Z");
 
   it("allows 10 a day in the student's timezone", async () => {
     const first = input();
