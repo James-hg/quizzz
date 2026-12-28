@@ -15,6 +15,7 @@ import {
   topicLessons,
   reviewStates,
   courses,
+  feedback,
   questionImages,
   questionSets,
   sourceDocuments,
@@ -41,6 +42,7 @@ export async function signUpUser(db: Database): Promise<TestUser> {
 /** Test-only teardown: attempts are normally permanent, so remove them explicitly. */
 export async function deleteUsers(db: Database, userIds: string[]) {
   if (userIds.length === 0) return;
+  await db.delete(feedback).where(inArray(feedback.userId, userIds));
   await db.delete(contentReports).where(inArray(contentReports.userId, userIds));
   await db.delete(gradingOverrides).where(inArray(gradingOverrides.userId, userIds));
   // Predictions cascade from their lesson.
