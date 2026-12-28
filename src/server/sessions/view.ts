@@ -4,6 +4,7 @@ import { playExtras } from "@/lib/exercise-types";
 import type { SessionItemMeta } from "@/lib/schemas";
 import type { QuestionImageView } from "@/lib/images";
 import { loadImagesForRevisions } from "@/server/images/service";
+import { mistakeForAttempt } from "@/server/feedback/mistake";
 import { revealAnswer } from "@/server/grading";
 import { disclosureFor, isEnded, type Disclosure, type Pass } from "./reveal";
 import type { Database } from "@/server/db";
@@ -49,6 +50,8 @@ export function resultOf(
     ...base,
     outcome: attempt.gradingOutcome as AnswerOutcome,
     isCorrect: attempt.isCorrect,
+    // What was wrong. While a retry is pending: positions and counts only.
+    mistake: mistakeForAttempt(revision, attempt, disclosure),
     // Only after answering: which topic it was, the clue that tells the two apart, and whether
     // the student's pick (when asked) was that one.
     ...(meta
