@@ -92,7 +92,7 @@ const CASES: Record<
       ],
     },
     wrong: { kind: "order", lineIds: ["p", "r", "q", "s"], indents: [0, 0, 0, 0] },
-    verdict: { kind: "line_order", line: 2, missing: 0 },
+    verdict: { kind: "line_order", line: 2 },
     full: { kind: "line_order", line: 2, missing: 0 },
   },
   bug_fix: {
