@@ -4,16 +4,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { WriteCodeTest } from "@/lib/exercise-types/write-code";
 import { loadingMessage, runExercise, type RunnerStatus, type TestVerdict } from "@/lib/runner";
 import { CodeEditor } from "../code/CodeEditor";
+import type { CodeTestResult } from "@/lib/client/types";
+import { shortenOutput } from "@/lib/run-output";
 
 type Props = {
   language: string;
   starterCode: string;
   tests: WriteCodeTest[];
   runnable: boolean;
-  value: { code: string; results: { testId: string; passed: boolean }[] | null };
+  value: { code: string; results: CodeTestResult[] | null };
   disabled: boolean;
   onCode: (code: string) => void;
-  onResults: (results: { testId: string; passed: boolean }[]) => void;
+  onResults: (results: CodeTestResult[]) => void;
 };
 
 const LANGUAGE_NAME: Record<string, string> = {
@@ -26,6 +28,25 @@ const LANGUAGE_NAME: Record<string, string> = {
 
 function describeCall(test: Extract<WriteCodeTest, { kind: "call" }>): string {
   return `${test.functionName}(${test.args.map((a) => JSON.stringify(a)).join(", ")})`;
+}
+
+/**
+ * What is submitted: whether each test passed, and for the first one that did not, what the
+ * program did.
+ */
+function testResults(verdicts: TestVerdict[]): CodeTestResult[] {
+  const firstFailed = verdicts.find((v) => !v.passed);
+  return verdicts.map((verdict) => {
+    const { test, run, passed, got } = verdict;
+    const result = { testId: test.id, passed };
+    if (verdict !== firstFailed) return result;
+    if (run.status === "error" || run.status === "timeout") {
+      return { ...result, problem: run.status };
+    }
+    if (run.status !== "ok") return result;
+    const kept = shortenOutput(got);
+    return { ...result, got: kept.got, ...(kept.shortened ? { shortened: true } : {}) };
+  });
 }
 
 /**
@@ -64,7 +85,7 @@ export function WriteCodeInput({
     abort.current = null;
     // Only a run that finished every test (not stopped half-way) counts as a result.
     if (all.length === tests.length && all.every((v) => v.run.status !== "stopped")) {
-      onResults(all.map((v) => ({ testId: v.test.id, passed: v.passed })));
+      onResults(testResults(all));
     }
   }
 

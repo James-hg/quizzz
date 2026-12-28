@@ -2,6 +2,7 @@ import { responseKindOf } from "@/lib/exercise-types";
 import { runnerVersion } from "@/lib/runner/exercise";
 import type {
   AnswerResult,
+  CodeTestResult,
   PlayQuestion,
   PlayResponse,
   PlaySession,
@@ -28,7 +29,7 @@ export type PlayState = {
    * Write code: the student's code, and which tests it passed in the browser's runner. `results`
    * is null until every test has been run on the current code; editing the code clears it.
    */
-  write: { code: string; results: { testId: string; passed: boolean }[] | null };
+  write: { code: string; results: CodeTestResult[] | null };
   /** Fixed for one question so a retry after a network failure cannot create a second attempt. */
   idempotencyKey: string | null;
   feedback: AnswerResult | null;
@@ -45,7 +46,7 @@ export type PlayAction =
   | { type: "blank"; index: number; value: string }
   | { type: "order"; lineIds: string[]; indents: number[] }
   | { type: "write_code"; code: string }
-  | { type: "write_results"; results: { testId: string; passed: boolean }[] }
+  | { type: "write_results"; results: CodeTestResult[] }
   | { type: "fix_line"; line: number }
   | { type: "fix_code"; code: string }
   /** Code kept in this browser from before a reload or a pause. */

@@ -1,5 +1,6 @@
 import { responseKindOf } from "@/lib/exercise-types";
 import { CodeBlock } from "../code/CodeBlock";
+import { MistakeNote } from "./MistakeNote";
 import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
 
@@ -109,11 +110,15 @@ export function ResultsReview({
                 <span aria-label={result.outcome}>{mark(result.outcome)}</span> Your answer:{" "}
                 {describeResponse(question, result.response)}
               </p>
+              {result.mistake ? <MistakeNote mistake={result.mistake} question={question} /> : null}
               {retry ? (
                 <p className="small">
                   <span aria-label={retry.result.outcome}>{mark(retry.result.outcome)}</span> Second
                   try: {describeResponse(question, retry.result.response)}
                 </p>
+              ) : null}
+              {retry?.result.mistake ? (
+                <MistakeNote mistake={retry.result.mistake} question={question} />
               ) : null}
               {result.correctAnswer ? (
                 <p className="small">

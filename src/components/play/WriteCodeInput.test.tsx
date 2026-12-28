@@ -83,12 +83,38 @@ describe("WriteCodeInput", () => {
     await waitFor(() => expect(current().results).toHaveLength(2));
     expect(current().results).toEqual([
       { testId: "t1", passed: true },
-      { testId: "t2", passed: false },
+      { testId: "t2", passed: false, got: "Hi Bob" },
     ]);
     expect(screen.getByText("1 of 2 tests passed")).toBeInTheDocument();
     expect(screen.getByText("Hi Bob")).toBeInTheDocument();
     expect(runExercise.mock.calls[0]![1]).toBe("def add(a, b):\n    return a + b");
   });
+
+  it.each([
+    ["long output, shortened", "ok", "x".repeat(20_000), { got: "x".repeat(500), shortened: true }],
+    ["no output", "ok", "", { got: "" }],
+    ["NUL characters, taken out", "ok", "a\0b", { got: "ab" }],
+    ["a crash", "error", "partial", { problem: "error" }],
+    ["a timeout", "timeout", "partial", { problem: "timeout" }],
+  ] as const)(
+    "sends what the first failing test did, and only that one: %s",
+    async (_name, status, got, sent) => {
+      runExercise.mockImplementation(async (_l, _c, tests: WriteCodeTest[]) =>
+        tests.map((test, i) => {
+          const failed = verdict(test, false, i === 0 ? got : "second");
+          return i === 0 ? { ...failed, run: { ...failed.run, status } } : failed;
+        }),
+      );
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.click(screen.getByRole("button", { name: "Run tests" }));
+      await waitFor(() => expect(current().results).not.toBeNull());
+      expect(current().results).toEqual([
+        { testId: "t1", passed: false, ...sent },
+        { testId: "t2", passed: false },
+      ]);
+    },
+  );
 
   it("forgets the results when the code is edited, and can go back to the starter code", async () => {
     runExercise.mockImplementation(async (_l, _c, tests: WriteCodeTest[]) =>
