@@ -28,7 +28,7 @@ export const GET = handleRoute(async (request: Request, { params }: Ctx) => {
     "Cache-Control": "private, no-cache",
     "X-Content-Type-Options": "nosniff",
     "Content-Disposition": "inline",
-    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
     "Cross-Origin-Resource-Policy": "same-origin",
   });
   if (request.headers.get("if-none-match") === etag) {
