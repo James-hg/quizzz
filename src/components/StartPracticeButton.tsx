@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/client/api";
 import { countsFromDetails, type PlayabilityCounts } from "@/lib/playability";
+import { confirmDiscard } from "./editor/useUnsavedWarning";
 import { PracticeBlockedNotice } from "./PracticeBlockedNotice";
 import { Alert } from "./ui/Alert";
 
@@ -36,6 +37,7 @@ export function StartPracticeButton({
   const [revealMode, setRevealMode] = useState<RevealMode>(defaultRevealMode);
 
   async function start() {
+    if (!confirmDiscard()) return;
     setError(null);
     setBlocked(null);
     setPending(true);
