@@ -13,6 +13,7 @@ import {
   type ImportQuestionPayload,
   type ImportView,
 } from "@/lib/client/types";
+import { confirmDiscard, useUnsavedWarning } from "./editor/useUnsavedWarning";
 import { GenerateFromMaterial } from "./GenerateFromMaterial";
 import { ImportProgress } from "./ImportProgress";
 import { Alert } from "./ui/Alert";
@@ -286,6 +287,8 @@ function ImportItemCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [alt, setAlt] = useState<string | null>(null);
+  const savedAlt = item.payload.kind === "question" ? (item.payload.image?.alt ?? "") : "";
+  useUnsavedWarning(!locked && alt !== null && alt.trim() !== savedAlt);
 
   if (item.payload.kind === "material") {
     return (
@@ -331,7 +334,7 @@ function ImportItemCard({
         </ul>
       ) : null}
 
-      {editing ? (
+      {editing && !locked ? (
         <ItemEditor
           payload={payload}
           busy={busy}
@@ -507,6 +510,13 @@ function ItemEditor({
   const [options, setOptions] = useState<ImportOption[]>(payload.options);
   const [correct, setCorrect] = useState<string[]>(payload.correctOptionIds);
   const [problem, setProblem] = useState<string | null>(null);
+  // Which options are correct matters, not the order they were ticked in.
+  useUnsavedWarning(
+    prompt !== payload.prompt ||
+      type !== payload.type ||
+      JSON.stringify(options) !== JSON.stringify(payload.options) ||
+      [...correct].sort().join() !== [...payload.correctOptionIds].sort().join(),
+  );
 
   function toggle(id: string) {
     setCorrect((current) =>
@@ -649,6 +659,8 @@ function PublishPanel({
 
   async function publish(event: FormEvent) {
     event.preventDefault();
+    // An edit that has not been saved would not be published.
+    if (!confirmDiscard()) return;
     setError(null);
     setPending(true);
     try {

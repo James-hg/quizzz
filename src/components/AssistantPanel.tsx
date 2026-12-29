@@ -21,6 +21,7 @@ import type { OwnerQuestionView } from "@/lib/client/types";
 import { classifyQuestion } from "@/lib/playability";
 import { AI_DECLINED_MESSAGE, useAiConsent } from "./AiConsent";
 import { Alert } from "./ui/Alert";
+import { confirmDiscard } from "./editor/useUnsavedWarning";
 
 type Proposal = {
   type: "mcq_single";
@@ -215,7 +216,10 @@ export function AssistantPanel({ enabled, questionSetId, courseId, setTitle, que
 
     if (!outcome.ok) return;
     if (effect.type === "create_set") {
-      router.push(`/question-sets/${(outcome.data as { id: string }).id}/edit`);
+      // The set is made either way; staying keeps a question that is half written.
+      if (confirmDiscard()) {
+        router.push(`/question-sets/${(outcome.data as { id: string }).id}/edit`);
+      }
       return;
     }
     if (effect.type === "generate") {

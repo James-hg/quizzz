@@ -328,3 +328,54 @@ describe("Warnings, sources and retry", () => {
     await waitFor(() => expect(screen.getByText("Reading your file")).toBeInTheDocument());
   });
 });
+
+describe("unsaved edits", () => {
+  /** Would the browser ask before reloading or closing the tab? */
+  const asksOnReload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const picture = item("i1", 0, {
+    prompt: "What is drawn?",
+    image: { imageId: "img1", alt: "A list" },
+  });
+
+  it("counts an image description until it is put back", async () => {
+    view(draft([picture]));
+    const description = screen.getByLabelText("Describe the image");
+    expect(asksOnReload()).toBe(false);
+    await userEvent.type(description, " of numbers");
+    expect(asksOnReload()).toBe(true);
+    await userEvent.clear(description);
+    await userEvent.type(description, "A list");
+    expect(asksOnReload()).toBe(false);
+  });
+
+  it("counts an edited question, not one that is only open", async () => {
+    view(draft([item("i1", 0, { prompt: "What is X?" })]));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(asksOnReload()).toBe(false);
+    // Ticking the other answer and back again changes nothing.
+    await userEvent.click(screen.getByLabelText("Option 2 is correct"));
+    expect(asksOnReload()).toBe(true);
+    await userEvent.click(screen.getByLabelText("Option 1 is correct"));
+    expect(asksOnReload()).toBe(false);
+    await userEvent.type(screen.getByLabelText("Option 1 text"), "!");
+    expect(asksOnReload()).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(asksOnReload()).toBe(false);
+  });
+
+  it("asks before publishing without an edit that was not saved", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    view(draft([item("i1", 0, { prompt: "What is X?" }, "accepted")]));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.type(screen.getByLabelText("Question"), " Now?");
+    await userEvent.click(screen.getByRole("button", { name: "Publish accepted questions" }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(requests).toEqual([]);
+    expect(screen.getByLabelText("Question")).toHaveValue("What is X? Now?");
+  });
+});

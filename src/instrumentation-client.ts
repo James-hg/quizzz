@@ -1,3 +1,4 @@
+import { guardHistory } from "@/components/editor/useUnsavedWarning";
 import { reportClientError } from "@/lib/client/report-error";
 
 // Runs before the page becomes interactive, so crashes while it starts are reported too.
@@ -6,3 +7,6 @@ window.addEventListener("error", (event) => {
   if (event.error) reportClientError(event.error, event.filename);
 });
 window.addEventListener("unhandledrejection", (event) => reportClientError(event.reason));
+
+// Added before the router's own listener, so that it can ask before Back drops unsaved text.
+guardHistory();

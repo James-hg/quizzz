@@ -13,6 +13,7 @@ import { TYPE_LABELS, draftFromQuestion, emptyDraft } from "./draft";
 import type { ImageChange } from "./image";
 import { QuestionForm } from "./QuestionForm";
 import { QuestionRewrite } from "./rewrite/QuestionRewrite";
+import { confirmDiscard } from "./useUnsavedWarning";
 import { parsonsFromQuestion } from "./parsons-draft";
 import { CodeBlock } from "../code/CodeBlock";
 
@@ -374,6 +375,7 @@ export function QuestionEditor({
                         type="button"
                         className="btn btn-small"
                         onClick={() => {
+                          if (!confirmDiscard()) return;
                           setEditingId(q.id);
                           setAdding(false);
                           clearFormProblem();
@@ -478,6 +480,7 @@ export function QuestionEditor({
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              if (!confirmDiscard()) return;
               setAdding(true);
               setEditingId(null);
               clearFormProblem();

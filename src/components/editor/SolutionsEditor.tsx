@@ -6,7 +6,7 @@ import { apiFetch, errorMessage } from "@/lib/client/api";
 import { CodeEditor } from "../code/CodeEditor";
 import { ConfirmButton } from "../ConfirmButton";
 import { Alert } from "../ui/Alert";
-import { useUnsavedWarning } from "./useUnsavedWarning";
+import { confirmDiscard, useUnsavedWarning } from "./useUnsavedWarning";
 
 export type SolutionView = {
   id: string;
@@ -86,16 +86,18 @@ export function SolutionsEditor({
   useUnsavedWarning(draft !== null && JSON.stringify(draft) !== opened);
 
   function open(next: Draft) {
+    if (!confirmDiscard()) return;
     setDraft(next);
     setOpened(JSON.stringify(next));
   }
 
-  async function act(run: () => Promise<unknown>) {
+  /** `closes` says whether the open form is finished with once `run` has worked. */
+  async function act(run: () => Promise<unknown>, closes = true) {
     setBusy(true);
     setError(null);
     try {
       await run();
-      setDraft(null);
+      if (closes) setDraft(null);
       router.refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -148,7 +150,11 @@ export function SolutionsEditor({
                 label="Delete"
                 disabled={busy}
                 onConfirm={() =>
-                  act(() => apiFetch(`/api/solutions/${s.id}`, { method: "DELETE" }))
+                  // Deleting another solution leaves the one being written open.
+                  act(
+                    () => apiFetch(`/api/solutions/${s.id}`, { method: "DELETE" }),
+                    draft?.id === s.id,
+                  )
                 }
               />
             </span>
