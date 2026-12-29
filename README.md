@@ -92,6 +92,8 @@ With `AI_PROVIDER=disabled` the AI panel says so and everything else works. The 
 
 Component and state tests: `npx vitest run src/components`. The main flow (sign up, import, fix, publish, practise, finish) is also covered at handler level in `src/app/journey.integration.test.ts`.
 
+Text that is not saved (a question, a worked solution, an edit on the import review, a feedback message) is asked about before it is dropped: on reload or close, on links, on Back and Forward, and on buttons that move on. Cancel discards without asking. Back and Forward inside the app are not asked about in browsers without the Navigation API (Safari before 26.2, Firefox before 147); they work there as usual.
+
 ## Scripts
 
 | Command | What it does |

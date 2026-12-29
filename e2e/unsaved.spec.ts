@@ -229,3 +229,47 @@ test("edits on the import review screen are not lost silently", async ({ page })
   await leave(page, () => back(page));
   await expect(page).toHaveURL(/\/import$/);
 });
+
+test("a browser without the Navigation API keeps Back and Forward as they were", async ({
+  page,
+}) => {
+  // Safari before 26.2 and Firefox before 147.
+  await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  const { courseId, editor } = await openEditor(page);
+  expect(await page.evaluate(() => window.navigation)).toBeUndefined();
+  await editFirstQuestion(page, "Half written");
+
+  // A link still asks.
+  await stay(page, () => page.getByRole("link", { name: "Quizzz" }).click());
+  await expect(page).toHaveURL(editor);
+
+  // Back and Forward cannot be asked about, and move as they always did.
+  const seen = dialogs(page);
+  await back(page);
+  await expect(page).toHaveURL(`/courses/${courseId}`);
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
+  await forward(page);
+  await expect(page).toHaveURL(editor);
+  await expect(page.getByRole("button", { name: "Practice this set" })).toBeVisible();
+  expect(seen).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a feedback message is not lost silently", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Feedback" }).click();
+  const message = page.getByRole("textbox", { name: "Your message" });
+  await message.fill("Half a thought");
+
+  await stay(page, () => back(page));
+  await stay(page, () => page.getByRole("button", { name: "Sign out" }).click());
+  await stay(page, () => page.getByRole("link", { name: "Quizzz" }).click());
+  await expect(page).toHaveURL(/\/feedback/);
+  await expect(message).toHaveValue("Half a thought");
+
+  await leave(page, () => back(page));
+  await expect(page).toHaveURL("/");
+});
