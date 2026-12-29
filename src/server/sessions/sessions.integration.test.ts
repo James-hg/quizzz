@@ -156,7 +156,9 @@ describe("hiding answers", () => {
       }
     }
     expect(fetched.body.session.current).toMatchObject({ type: "mcq_single", prompt: "Pick b" });
-    expect(fetched.body.session.current.options).toEqual([
+    // Choices come in an order of their own for each session, so only what they hold is compared.
+    const shown = fetched.body.session.current.options as { id: string }[];
+    expect([...shown].sort((x, y) => x.id.localeCompare(y.id))).toEqual([
       { id: "a", text: "A" },
       { id: "b", text: "B" },
       { id: "c", text: "C" },
