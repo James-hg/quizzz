@@ -14,6 +14,7 @@ import {
   type ImportView,
 } from "@/lib/client/types";
 import { GenerateFromMaterial } from "./GenerateFromMaterial";
+import { ImportFileActions } from "./ImportFileActions";
 import { ImportProgress } from "./ImportProgress";
 import { Alert } from "./ui/Alert";
 
@@ -105,7 +106,12 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
   }
 
   if (draft.status === "processing" && draft.job) {
-    return <ImportProgress importId={draft.id} initialJob={draft.job} onFinished={setDraft} />;
+    return (
+      <div className="stack">
+        <ImportProgress importId={draft.id} initialJob={draft.job} onFinished={setDraft} />
+        <ImportFileActions draft={draft} onRemoved={setDraft} />
+      </div>
+    );
   }
 
   if (draft.status === "failed") {
@@ -122,6 +128,7 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
             Try another file
           </Link>
         </p>
+        <ImportFileActions draft={draft} onRemoved={setDraft} />
       </div>
     );
   }
@@ -152,6 +159,7 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
       ) : null}
 
       {draft.source &&
+      !draft.source.fileRemovedAt &&
       (draft.status === "extracted" || draft.status === "reviewing" || isPublished) ? (
         <GenerateFromMaterial sourceDocumentId={draft.source.id} courseId={draft.courseId} />
       ) : null}
@@ -263,6 +271,8 @@ function ImportReviewInner({ initial, existingSets, defaultTitle }: Props) {
           <Link href={`/question-sets/${published.questionSetId}/edit`}>Open the question set</Link>
         </Alert>
       ) : null}
+
+      <ImportFileActions draft={draft} onRemoved={setDraft} />
     </div>
   );
 }

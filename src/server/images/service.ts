@@ -3,7 +3,12 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { imageUrl, type QuestionImageView } from "@/lib/images";
 import type { Database } from "@/server/db";
-import { importDraftItems, questionImages, questionRevisionImages } from "@/server/db/schema";
+import {
+  importDraftItems,
+  pendingFileDeletions,
+  questionImages,
+  questionRevisionImages,
+} from "@/server/db/schema";
 import { conflict, notFound } from "@/server/http/errors";
 import type { StorageAdapter } from "@/server/storage/types";
 import { detectImage } from "./validate";
@@ -114,6 +119,21 @@ export async function deleteUnlinkedImages(
     await storage.delete(image.storageKey);
   }
   return unlinked.length;
+}
+
+/**
+ * Like `deleteUnlinkedImages`, but leaves the bytes to the file deletion queue, so it can run in
+ * the same transaction as whatever let go of the images.
+ */
+export async function queueUnlinkedImages(db: Database, imageIds: string[]): Promise<void> {
+  if (imageIds.length === 0) return;
+  const unlinked = await db
+    .delete(questionImages)
+    .where(and(inArray(questionImages.id, imageIds), notLinkedToQuestion(db), notNeededByDraft(db)))
+    .returning({ storageKey: questionImages.storageKey });
+  if (unlinked.length) {
+    await db.insert(pendingFileDeletions).values(unlinked).onConflictDoNothing();
+  }
 }
 
 /**
