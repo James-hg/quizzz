@@ -1,6 +1,7 @@
 import "server-only";
 import { Corrupt } from "./errors";
 import { extensionOf } from "./limits";
+import { answerListHeader, endsAnswerBlock, startsAnswerBlock } from "./quiz-lines";
 import type { Block, ExtractResult, Extractor, TextRun, Warning } from "./types";
 
 /**
@@ -256,6 +257,7 @@ export async function extractPdf(buffer: Buffer, signal: AbortSignal): Promise<E
 
         const bodySize = median(pieces.map((p) => p.size));
         let open: { pieces: Piece[]; size: number; lastY: number; lineHeight: number } | undefined;
+        let previous = "";
         const flush = () => {
           if (!open) return;
           const runs = runsOf(open.pieces);
@@ -286,7 +288,13 @@ export async function extractPdf(buffer: Buffer, signal: AbortSignal): Promise<E
         for (const { line, pieces: linePieces } of ordered) {
           const text = linePieces.map((p) => p.str).join("");
           if (!text.trim()) continue;
-          const startsItem = QUESTION_MARK.test(text) || OPTION_MARK.test(text);
+          const startsItem =
+            QUESTION_MARK.test(text) ||
+            OPTION_MARK.test(text) ||
+            startsAnswerBlock(text) ||
+            Boolean(answerListHeader(text)) ||
+            endsAnswerBlock(previous);
+          previous = text;
           const gap = open ? Math.abs(open.lastY - line.y) : 0;
           const bigGap = open ? gap > Math.max(open.lineHeight, line.size) * 1.7 : false;
           const sizeChange = open ? Math.abs(open.size - line.size) > bodySize * 0.15 : false;

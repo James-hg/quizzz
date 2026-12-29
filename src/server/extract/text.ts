@@ -2,6 +2,14 @@ import "server-only";
 import type { Block, ExtractResult, TextRun, Warning } from "@/lib/schemas";
 import { Corrupt } from "./errors";
 import { extensionOf, textEncodingOf } from "./limits";
+import {
+  answerEntries,
+  answerLine,
+  answerListHeader,
+  choiceLetter,
+  endsAnswerBlock,
+  startsAnswerBlock,
+} from "./quiz-lines";
 import type { Extractor, UploadedFile } from "./types";
 
 /**
@@ -109,6 +117,39 @@ const lineAnchor = (line: number, endLine: number, headingPath?: string[]) => {
 
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 
+/** How far below an "A)" line its "B)" is looked for. */
+const CHOICE_LOOKAHEAD = 30;
+
+/** Markdown emphasis around a quiz line ("**Answer: B**") does not change what it is. */
+const bare = (line: string) => line.trim().replace(/^[*_]{1,3}|[*_]{1,3}$/g, "");
+
+/**
+ * Whether a line that would continue the paragraph or list item above starts a block of its own:
+ * quiz lines are often written one under another with no blank line between them.
+ */
+function startsQuizBlock(lines: string[], i: number, above: string[], bullet: boolean): boolean {
+  const line = bare(lines[i]!);
+  const underChoice = bullet || Boolean(choiceLetter(bare(above[0]!)));
+  // Under a question, "Answer: choose one" is more of the question.
+  if (startsAnswerBlock(line) && (underChoice || answerLine(line)?.letters !== null)) return true;
+  if (endsAnswerBlock(bare(above[above.length - 1]!))) return true;
+  // "Answers:" over "1. B" starts the list at the end.
+  if (answerListHeader(line)) {
+    const next = lines.slice(i + 1, i + CHOICE_LOOKAHEAD).find((l) => l.trim() !== "");
+    return next !== undefined && answerEntries(bare(next)) !== null;
+  }
+  const letter = choiceLetter(line);
+  if (!letter) return false;
+  if (choiceLetter(bare(above[0]!))) return true;
+  // The first choice: only when a "B" follows, since "A." also starts ordinary sentences.
+  if (letter !== "A") return false;
+  for (let j = i + 1; j < Math.min(lines.length, i + CHOICE_LOOKAHEAD); j++) {
+    if (lines[j]!.trim() === "") return false;
+    if (choiceLetter(bare(lines[j]!)) === "B") return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- plain text
 
 export function extractPlainText(lines: string[], signal: AbortSignal): ExtractResult {
@@ -164,6 +205,8 @@ export function extractMarkdown(lines: string[], signal: AbortSignal): ExtractRe
     end: number;
     text: string[];
     listLevel?: number;
+    /** A list item marked "-", "*" or "+": a choice, where a numbered one is a question. */
+    bullet?: boolean;
   } | null = null;
 
   const flush = () => {
@@ -272,6 +315,7 @@ export function extractMarkdown(lines: string[], signal: AbortSignal): ExtractRe
         end: n,
         text: [item[3]!.trim()],
         listLevel: Math.min(Math.floor(indent / 2), 8),
+        bullet: !/\d/.test(item[2]!),
       };
     } else if (/^\s*\|/.test(text)) {
       if (open?.kind !== "table") {
@@ -290,7 +334,11 @@ export function extractMarkdown(lines: string[], signal: AbortSignal): ExtractRe
         );
       }
       open.end = n;
-    } else if (open && open.kind !== "table") {
+    } else if (
+      open &&
+      open.kind !== "table" &&
+      !startsQuizBlock(lines, i, open.text, Boolean(open.bullet))
+    ) {
       open.text.push(text.trim());
       open.end = n;
     } else {
