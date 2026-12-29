@@ -9,14 +9,17 @@ import {
   nextOptionId,
   parseAlternatives,
   validateDraft,
+  withoutBlank,
   type DraftErrors,
   type QuestionDraft,
 } from "./draft";
 import type { QuestionType } from "@/lib/client/types";
 import { ImageField } from "./ImageField";
+import { WrongAnswerNotes } from "./WrongAnswerNotes";
 import { CodeEditor } from "../code/CodeEditor";
 import { WriteCodeFields } from "./WriteCodeFields";
 import { runExercise, runnerVersion } from "@/lib/runner";
+import { NOTE_MAX_CHARS } from "@/lib/schemas/answer-notes";
 import { isRunnableLanguage, type WriteCodeTest } from "@/lib/exercise-types/write-code";
 import { writeCodeToInput } from "./write-code-draft";
 import {
@@ -298,11 +301,28 @@ export function QuestionForm({
                     set({
                       options: draft.options.filter((x) => x.id !== o.id),
                       correctOptionIds: draft.correctOptionIds.filter((id) => id !== o.id),
+                      // Its note goes with it: the id may be given to a later option.
+                      choiceNotes: Object.fromEntries(
+                        Object.entries(draft.choiceNotes).filter(([id]) => id !== o.id),
+                      ),
                     })
                   }
                 >
                   Remove
                 </button>
+                {draft.correctOptionIds.includes(o.id) ? null : (
+                  <textarea
+                    className="option-note small"
+                    rows={2}
+                    maxLength={NOTE_MAX_CHARS}
+                    value={draft.choiceNotes[o.id] ?? ""}
+                    aria-label={`Note for option ${i + 1}`}
+                    placeholder="Note if picked (optional)"
+                    onChange={(e) =>
+                      set({ choiceNotes: { ...draft.choiceNotes, [o.id]: e.target.value } })
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -528,7 +548,12 @@ export function QuestionForm({
                   className="btn btn-small btn-quiet"
                   disabled={draft.blanks.length <= 1}
                   aria-label={`Remove blank ${i + 1}`}
-                  onClick={() => set({ blanks: draft.blanks.filter((_, j) => j !== i) })}
+                  onClick={() =>
+                    set({
+                      blanks: draft.blanks.filter((_, j) => j !== i),
+                      wrongAnswers: withoutBlank(draft.wrongAnswers, i),
+                    })
+                  }
                 >
                   Remove
                 </button>
@@ -546,6 +571,18 @@ export function QuestionForm({
           </div>
           <FieldError id={`${uid}-blank-err`} message={errors.blanks} />
         </fieldset>
+      ) : null}
+
+      {draft.type === "short_answer" ||
+      draft.type === "output_prediction" ||
+      draft.type === "fill_blank" ? (
+        <WrongAnswerNotes
+          rows={draft.wrongAnswers}
+          blanks={draft.type === "fill_blank" ? draft.blanks.length : 0}
+          multiline={draft.type === "output_prediction"}
+          onChange={(wrongAnswers) => set({ wrongAnswers })}
+          error={errors.wrongAnswers}
+        />
       ) : null}
 
       {caseApplies ? (

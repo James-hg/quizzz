@@ -77,6 +77,7 @@ export async function backfillContentChecks(
         options: revision!.options,
         answerKey: revision!.answerKey,
         exercise: revision!.exercise,
+        answerNotes: revision!.answerNotes,
         origin: revision!.origin,
         evidenceStatus: evidenceFor({
           origin: revision!.origin,

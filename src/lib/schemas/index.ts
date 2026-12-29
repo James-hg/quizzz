@@ -1,5 +1,6 @@
 export * from "./anchor";
 export * from "./answer-key";
+export * from "./answer-notes";
 export * from "./item-order";
 export * from "./options";
 export * from "./response";

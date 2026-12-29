@@ -12,7 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { AnswerKey, Option } from "@/lib/schemas";
+import type { AnswerKey, AnswerNotes, Option } from "@/lib/schemas";
 import { user } from "./auth";
 import { courses } from "./courses";
 import {
@@ -122,6 +122,8 @@ export const questionRevisions = pgTable(
     // that need nothing beyond the prompt, code snippet and options.
     exercise: jsonb("exercise").$type<unknown>(),
     explanation: text("explanation"),
+    // Notes about particular wrong answers, written by a person. Answer data: server-only.
+    answerNotes: jsonb("answer_notes").$type<AnswerNotes>(),
     origin: revisionOrigin("origin").notNull(),
     evidenceStatus: evidenceStatus("evidence_status").notNull().default("unresolved"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),

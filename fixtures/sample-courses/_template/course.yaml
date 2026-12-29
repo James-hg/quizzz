@@ -38,6 +38,8 @@ questions:
       - { id: b, text: REPLACE option }
       - { id: c, text: REPLACE option }
     correctOptionIds: [a]
+    choiceNotes: # optional; shown only to a student who picks that wrong option
+      b: REPLACE - why students pick this one
     explanation: REPLACE - why the answer is right. Optional.
     sections: [variables] # which sections it is based on. Optional.
     # Provenance is what marks a question as checked. Without it the question is loaded as
@@ -63,6 +65,8 @@ questions:
     prompt: REPLACE
     accepted: ["REPLACE", "an alternative spelling"]
     caseSensitive: false
+    wrongAnswers: # optional; common wrong answers and what to say about them
+      - { answer: "a common wrong answer", note: REPLACE - why it is wrong }
     provenance: { checkedBy: REPLACE, checkedAt: 2026-01-31 }
 
   # Fill in the blanks: one list of accepted answers per blank, in order.
@@ -70,4 +74,6 @@ questions:
     type: fill_blank
     prompt: "REPLACE: x = ___ + ___"
     blanks: [["1"], ["2", "two"]]
+    wrongBlankAnswers: # optional; blanks count from 0
+      - { blank: 1, answer: "3", note: REPLACE - why it is wrong }
     provenance: { checkedBy: REPLACE, checkedAt: 2026-01-31 }

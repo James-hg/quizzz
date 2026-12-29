@@ -36,6 +36,11 @@ one. Two places record that.
   `solution_revealed`). They are content, so they are deleted with their revision. A question
   that has help events counts as having study history and is excluded rather than deleted.
 
+`question_revisions.answer_notes` (nullable JSON) holds the author's notes about wrong answers:
+`choices` (option id to note) or `answers` (`answer`, `note`, and for fill-in questions `blank`).
+It is kept apart from `answer_key` so that changing a note does not set earlier answers aside as
+outdated. See "Notes about wrong answers" in `api.md`.
+
 ## Review scheduling
 
 - **`scheduler_policies`**: versioned parameters, validated by `schedulerPolicyConfigSchema`

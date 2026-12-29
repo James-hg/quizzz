@@ -31,6 +31,7 @@ import {
 } from "@/server/db/schema";
 import { getEnv } from "@/server/env";
 import { describeMistake, limitMistake } from "@/server/feedback/mistake";
+import { notesForAttempt, type ShownNote } from "@/server/feedback/notes";
 import { ApiError, conflict, forbidden, notFound } from "@/server/http/errors";
 import { loadImagesForRevisions } from "@/server/images/service";
 import { getOwnedSegment, type CitationSegment } from "@/server/retrieval/segments";
@@ -53,7 +54,7 @@ import { isCodeExercise } from "./leak";
  * with the retry. The stored attempt is only ever read.
  */
 
-export const EXPLAIN_PROMPT_VERSION = "explain-v1";
+export const EXPLAIN_PROMPT_VERSION = "explain-v2";
 const CALL_OPTIONS = { timeoutMs: 25_000, temperature: 0.3 } as const;
 const MAX_EARLIER_ANSWERS = 2;
 /** A claim older than any call can be has been left by a process that died. */
@@ -208,6 +209,13 @@ function mistakeAsData(revision: Content, mistake: Mistake): unknown {
   return mistake;
 }
 
+const noteData = (revision: Content, notes: ShownNote[]) =>
+  notes.map(({ note, optionId, blank }) => ({
+    note,
+    ...(optionId ? { about: choiceText(revision, optionId) } : {}),
+    ...(blank ? { blank } : {}),
+  }));
+
 export type ExplainTurn = {
   revision: Revision;
   response: QuestionResponse;
@@ -232,6 +240,7 @@ export function buildExplainPrompt(
     "You are a patient tutor. A student answered one practice question, and you explain to them what went wrong. Write to them as 'you', in plain words, and keep it short.",
     'Reply as JSON. "likelyThinking": what they were probably thinking, as a guess, in one or two sentences. "whyItFails": why that does not work in this question, showing a concrete input, value or line. "checkNextTime": one thing to check next time, in one sentence.',
     'Also set "citedSegmentIds", "sourceSupported" and, if you are unsure of something, "uncertainty".',
+    "A teacher's note on this answer, when there is one, says why students give it. Build on it and do not contradict it.",
     turn.outcome === "uncertain"
       ? "The app could not check this answer automatically. Do not call it wrong unless you can show why."
       : "",
@@ -270,6 +279,16 @@ export function buildExplainPrompt(
     parts.push(
       delimitData("what differs", JSON.stringify(mistakeAsData(revision, mistake)), 2_000),
     );
+  }
+  // The author's own words about this answer, as far as the student may see them.
+  const notes = notesForAttempt(
+    revision,
+    { response: turn.response, gradingOutcome: turn.outcome },
+    protectedRetry ? "verdict" : "full",
+  );
+  if (notes.length) {
+    const data = JSON.stringify(noteData(revision, notes));
+    parts.push(delimitData("teacher's note on this answer", data, 3_000));
   }
   if (earlier.length) {
     parts.push(delimitData("earlier wrong answers", JSON.stringify(earlier), 4_000));

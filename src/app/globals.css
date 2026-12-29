@@ -572,6 +572,11 @@ legend {
   gap: 0.5rem;
   align-items: center;
 }
+/* The note on a wrong choice sits under its text. */
+.option-edit > .option-note {
+  grid-column: 2 / -1;
+  min-height: 4.5rem;
+}
 /* A list of cards: no bullets, and the cards keep their own padding. */
 .cards {
   list-style: none;

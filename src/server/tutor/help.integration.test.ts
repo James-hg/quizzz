@@ -434,6 +434,15 @@ describe("keeping the answer back", () => {
     expect(await events(s.id)).toHaveLength(0);
   });
 
+  it("checks the uncertainty note as well as the text, and records nothing", async () => {
+    const s = await session();
+    model(ok("small_hint", { uncertainty: "I am not sure it is a queue." }));
+    const r = await ask(s.id, s.order[0]!, "small_hint");
+    expect(r.status).toBe(502);
+    expect(r.text).not.toContain("a queue");
+    expect(await events(s.id)).toHaveLength(0);
+  });
+
   it("rejects output at the wrong level", async () => {
     const s = await session();
     model(ok("small_hint", { level: "full_explanation" }));

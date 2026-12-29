@@ -328,6 +328,7 @@ export async function joinShare(
             answerKey: revision.answerKey,
             exercise: revision.exercise,
             explanation: revision.explanation,
+            answerNotes: revision.answerNotes,
             origin: revision.origin,
             evidenceStatus: revision.evidenceStatus,
             createdBy: userId,

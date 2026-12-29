@@ -1,0 +1,1 @@
+ALTER TABLE "question_revisions" ADD COLUMN "answer_notes" jsonb;

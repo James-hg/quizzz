@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, max } from "drizzle-orm";
 import type { QuestionImageInput } from "@/lib/images";
 import { parseExercise, type QuestionType } from "@/lib/exercise-types";
-import { answerKeySchema, optionsSchema } from "@/lib/schemas";
+import { answerKeySchema, answerNotesSchema, optionsSchema } from "@/lib/schemas";
 import type { Database } from "../index";
 import {
   questionRevisionImages,
@@ -20,20 +20,27 @@ type RevisionRow = typeof questionRevisions.$inferSelect;
  */
 export type NewRevision = Omit<
   RevisionInsert,
-  "id" | "questionId" | "revisionNumber" | "exercise"
+  "id" | "questionId" | "revisionNumber" | "exercise" | "answerNotes"
 > & {
   exercise: unknown;
+  // Required, so a path that copies a revision cannot drop the notes by leaving them out.
+  answerNotes: RevisionInsert["answerNotes"];
 };
 
 /** Validates jsonb columns before they reach the database or after they are read. */
 export function parseRevisionJson<
-  T extends Pick<RevisionRow, "options" | "answerKey"> & { type: QuestionType; exercise?: unknown },
+  T extends Pick<RevisionRow, "options" | "answerKey"> & {
+    type: QuestionType;
+    exercise?: unknown;
+    answerNotes?: unknown;
+  },
 >(row: T): T {
   return {
     ...row,
     options: optionsSchema.parse(row.options),
     answerKey: answerKeySchema.parse(row.answerKey),
     exercise: parseExercise(row.type, row.exercise),
+    answerNotes: answerNotesSchema.nullable().parse(row.answerNotes ?? null),
   };
 }
 

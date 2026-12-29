@@ -42,6 +42,10 @@ export type QuestionDraft = {
   nearMiss: boolean;
   /** Predict the output: trailing spaces and blank lines must match. */
   exactWhitespace: boolean;
+  /** Multiple choice: a note per wrong option, by option id. */
+  choiceNotes: Record<string, string>;
+  /** Typed answers: notes on common wrong ones. `blank` counts from 0 and only fill-in uses it. */
+  wrongAnswers: WrongAnswerDraft[];
   /** Parsons problems: the solution as code, distractors, and other valid orders. */
   parsons: ParsonsDraft;
   /** Find the bug: the wrong lines and the accepted fixes (the buggy code is `codeSnippet`). */
@@ -50,6 +54,19 @@ export type QuestionDraft = {
   writeCode: WriteCodeDraft;
   approve: boolean;
 };
+
+export type WrongAnswerDraft = { blank: number; answer: string; note: string };
+
+/** After a blank is removed: its notes go, and those of later blanks move up with them. */
+export function withoutBlank(rows: WrongAnswerDraft[], removed: number): WrongAnswerDraft[] {
+  return rows
+    .filter((row) => row.blank !== removed)
+    .map((row) => (row.blank > removed ? { ...row, blank: row.blank - 1 } : row));
+}
+
+/** Rows left completely empty are not notes. */
+const writtenRows = (rows: WrongAnswerDraft[]) =>
+  rows.filter((row) => row.answer.trim() || row.note.trim());
 
 export function nextOptionId(options: { id: string }[]): string {
   let n = options.length + 1;
@@ -73,6 +90,8 @@ export function emptyDraft(type: QuestionType = "mcq_single"): QuestionDraft {
     caseSensitive: type === "output_prediction",
     nearMiss: false,
     exactWhitespace: false,
+    choiceNotes: {},
+    wrongAnswers: [],
     parsons: emptyParsons(),
     bugFix: emptyBugFix(),
     writeCode: emptyWriteCode(),
@@ -92,6 +111,12 @@ export function draftFromQuestion(q: OwnerQuestionView): QuestionDraft {
     // Your own questions count as reviewed. Others start unticked, so approving is a choice.
     approve: q.origin === "original",
   };
+  draft.choiceNotes = { ...q.answerNotes?.choices };
+  draft.wrongAnswers = (q.answerNotes?.answers ?? []).map(({ blank = 0, answer, note }) => ({
+    blank,
+    answer,
+    note,
+  }));
   const key = q.answerKey;
   if (key.kind === "options") draft.correctOptionIds = key.correctOptionIds;
   if (key.kind === "order") draft.parsons = parsonsFromQuestion(q);
@@ -139,6 +164,7 @@ export type DraftErrors = Partial<
     | "correctOptionIds"
     | "accepted"
     | "blanks"
+    | "wrongAnswers"
     | "parsons"
     | "bugFix"
     | "writeCode"
@@ -160,6 +186,13 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
       ...common,
       options: draft.options.map((o) => ({ id: o.id, text: o.text.trim() })),
       correctOptionIds: draft.correctOptionIds,
+      // Always sent, so that clearing the last note removes it.
+      choiceNotes: Object.fromEntries(
+        draft.options.flatMap((o) => {
+          const note = draft.choiceNotes[o.id]?.trim();
+          return note && !draft.correctOptionIds.includes(o.id) ? [[o.id, note]] : [];
+        }),
+      ),
     };
   }
   if (draft.type === "parsons") {
@@ -177,6 +210,11 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
       blanks: draft.blanks.map((alts) => alts.map((a) => a.trim()).filter(Boolean)),
       caseSensitive: draft.caseSensitive,
       nearMiss: draft.nearMiss,
+      wrongBlankAnswers: writtenRows(draft.wrongAnswers).map(({ blank, answer, note }) => ({
+        blank,
+        answer: answer.trim(),
+        note: note.trim(),
+      })),
     };
   }
   return {
@@ -186,6 +224,10 @@ export function draftToInput(draft: QuestionDraft): Record<string, unknown> {
     ...(draft.type === "output_prediction"
       ? { exactWhitespace: draft.exactWhitespace }
       : { nearMiss: draft.nearMiss }),
+    wrongAnswers: writtenRows(draft.wrongAnswers).map(({ answer, note }) => ({
+      answer: answer.trim(),
+      note: note.trim(),
+    })),
   };
 }
 
@@ -195,6 +237,9 @@ const FIELD_FOR_ROOT: Record<string, keyof DraftErrors> = {
   correctOptionIds: "correctOptionIds",
   accepted: "accepted",
   blanks: "blanks",
+  choiceNotes: "options",
+  wrongAnswers: "wrongAnswers",
+  wrongBlankAnswers: "wrongAnswers",
   lines: "parsons",
   distractors: "parsons",
   alternatives: "parsons",
@@ -229,6 +274,16 @@ export function validateDraft(
     } else if (draft.type === "mcq_single" && draft.correctOptionIds.length !== 1) {
       errors.correctOptionIds = "Choose exactly one correct answer.";
     }
+  }
+  const typed =
+    draft.type === "short_answer" ||
+    draft.type === "output_prediction" ||
+    draft.type === "fill_blank";
+  if (
+    typed &&
+    writtenRows(draft.wrongAnswers).some((row) => !row.answer.trim() || !row.note.trim())
+  ) {
+    errors.wrongAnswers = "Each common wrong answer needs both the answer and a note.";
   }
   if (draft.type === "parsons" && solutionLines(draft.parsons.solution).length < 2) {
     errors.parsons = "Write a solution of at least two lines.";

@@ -297,12 +297,39 @@ Response: `{ help: { id, questionId, pass, action, level, text, citations: [{ se
 - **When.** Any answer that is wrong or could not be checked, in any session of yours, also long after it ended. What may be said follows what you may already see of that answer. Nothing to see yet (an exam or an end-of-session set still running): `403 help_disabled_in_exam` or `403 help_not_available_yet`. An answer that counts as correct, after any grade change: `409 nothing_to_explain`.
 - **Before a retry** (requeue, wrong first answer): the reply must not give the answer away, no course passage is used, and it is recorded as help with the retry (a `help_events` row for pass 2, `why_wrong`, `next_step_hint`), so the retry counts as answered with help.
 - **Once the answer is shown:** it may refer to the correct answer and cite passages of the course. For code exercises it never writes the solution, a fix or the lines in order, in any state.
-- **What the model is given:** the question, your answer, what differs (as under "what was wrong"), up to two earlier wrong answers to the same question, and course passages. No name, email or id. All of it is marked as data, not instructions.
+- **What the model is given:** the question, your answer, what differs (as under "what was wrong"), the author's note on that answer (only one you may see), up to two earlier wrong answers to the same question, and course passages. No name, email or id. All of it is marked as data, not instructions.
 - **Checks on the reply:** it must have the three parts, pass the same leak checks as tutor help, and name choices by their text, never by a letter. Otherwise `502 ai_invalid_output` and nothing is stored.
 - **Stored, one per answer and level.** Asking again returns the same text without a model call or quota, also with AI off. Two requests at once make one call: the second waits for the first.
 - Errors: `401`, `404` (not your answer), and, when a new explanation is needed, the AI errors (`503 ai_unavailable`, `403 consent_required`, `429`, `502`, `504`).
 
 `PATCH /api/attempts/:id/explain` `{ explanationId, helpful }` records the answer to "Did this help?" (it can be changed). `404` unless the explanation belongs to that answer of yours.
+
+## Notes about wrong answers
+
+A question may carry notes its author wrote. They are part of the revision (`answerNotes`), are
+answer data, and are set with the question's other content in `POST /api/question-sets/:setId/questions`
+and `PATCH /api/questions/:id`:
+
+| Type | Field |
+| --- | --- |
+| Multiple choice | `choiceNotes`: `{ "<optionId>": "note" }`, wrong options only |
+| Short answer, predict the output | `wrongAnswers`: `[{ "answer", "note" }]` |
+| Fill in the blanks | `wrongBlankAnswers`: `[{ "blank", "answer", "note" }]`, blanks counting from 0 |
+
+A note is at most 500 characters; a question has at most 20 common wrong answers. Sending an empty
+value removes the notes; leaving the field out keeps them. The notes of a removed option or blank,
+or of an option that becomes correct, are dropped. Every copy of a revision keeps them: editing,
+shuffling, rewrites, review decisions, sharing and joining, and the account export. A rewrite that
+varies the numbers is the exception, as for the explanation: notes about the old numbers would be
+wrong.
+
+A student receives only the notes that fit their own answer, as `result.notes`
+(`[{ note, optionId?, blank? }]`), matched the way the answer is graded. There are none before an
+answer, and none while results are held back (exam and end-of-session). While a retry is still to
+come, a note that states the answer or names a choice by a letter is held back, and so are all
+notes on a question with several correct choices (they would say which pick was wrong). Changing
+only a note makes a new revision; earlier answers still count. "Why was I wrong?" is given the
+same notes the student may see.
 
 ## AI consent
 

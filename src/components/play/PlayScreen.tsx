@@ -21,6 +21,7 @@ import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { ExplainMistake } from "./ExplainMistake";
 import { HelpPanel } from "./HelpPanel";
+import { AuthorNotes } from "./AuthorNotes";
 import { MistakeNote } from "./MistakeNote";
 import { ReportButton } from "./ReportButton";
 import { WalkThroughButton } from "../learn/WalkThroughButton";
@@ -245,6 +246,7 @@ function FeedbackBody({
         </p>
       ) : null}
       {result.mistake ? <MistakeNote mistake={result.mistake} question={question} /> : null}
+      <AuthorNotes notes={result.notes} question={question} />
       {result.disclosure === "verdict" ? (
         <p className="small">
           You will see this question again at the end. The correct answer is shown after you try it

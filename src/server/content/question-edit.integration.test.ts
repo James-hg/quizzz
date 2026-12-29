@@ -57,6 +57,7 @@ const CASES: {
       correctOptionIds: ["a"],
     },
     edit: {
+      choiceNotes: { a: "Why not one" },
       prompt: "New prompt",
       codeSnippet: "new = 1",
       explanation: "New explanation",
@@ -78,6 +79,7 @@ const CASES: {
       correctOptionIds: ["a"],
     },
     edit: {
+      choiceNotes: {},
       prompt: "New prompt",
       codeSnippet: "new = 1",
       explanation: "New explanation",
@@ -91,6 +93,7 @@ const CASES: {
   short_answer: {
     create: { type: "short_answer", prompt: "Old prompt", accepted: ["old"] },
     edit: {
+      wrongAnswers: [{ answer: "old", note: "That was before." }],
       prompt: "New prompt",
       codeSnippet: "new = 1",
       explanation: "New explanation",
@@ -103,6 +106,7 @@ const CASES: {
   fill_blank: {
     create: { type: "fill_blank", prompt: "Old prompt", blanks: [["old"]] },
     edit: {
+      wrongBlankAnswers: [{ blank: 1, answer: "first", note: "It is the second." }],
       prompt: "New prompt",
       codeSnippet: "new = 1",
       explanation: "New explanation",
@@ -114,6 +118,7 @@ const CASES: {
   output_prediction: {
     create: { type: "output_prediction", prompt: "Old prompt", accepted: ["1"] },
     edit: {
+      wrongAnswers: [{ answer: "1", note: "That was before." }],
       prompt: "New prompt",
       codeSnippet: "print(2)",
       explanation: "New explanation",

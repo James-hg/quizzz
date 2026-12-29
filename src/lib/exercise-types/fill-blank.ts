@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { countBlankMarkers } from "@/lib/code";
+import { wrongBlankAnswersSchema, type AnswerNotes } from "@/lib/schemas/answer-notes";
 import {
   baseContent,
   commonColumns,
@@ -18,6 +19,7 @@ export const fillBlankContent = z
     caseSensitive: z.boolean().default(false),
     /** Grade close answers in a blank as "uncertain" (owner reviews) instead of wrong. */
     nearMiss: z.boolean().optional(),
+    wrongBlankAnswers: wrongBlankAnswersSchema.optional(),
   })
   .superRefine((value, ctx) => {
     // Markers (___) are optional, but when used, each one must be a blank with answers, numbered
@@ -31,6 +33,12 @@ export const fillBlankContent = z
       });
     }
   });
+
+/** A note about a blank that no longer exists goes with it. */
+function notesFor(content: z.infer<typeof fillBlankContent>): AnswerNotes | null {
+  const answers = (content.wrongBlankAnswers ?? []).filter((a) => a.blank < content.blanks.length);
+  return answers.length ? { answers } : null;
+}
 
 export const fillBlank = defineExerciseType({
   type: "fill_blank",
@@ -51,6 +59,7 @@ export const fillBlank = defineExerciseType({
       ...(content.nearMiss ? { nearMiss: true } : {}),
     },
     exercise: null,
+    answerNotes: notesFor(content),
   }),
   toContentInput: (revision) => {
     const key = revision.answerKey;
@@ -60,6 +69,9 @@ export const fillBlank = defineExerciseType({
           blanks: key.blanks,
           caseSensitive: key.caseSensitive,
           nearMiss: key.nearMiss ?? false,
+          ...(revision.answerNotes?.answers
+            ? { wrongBlankAnswers: revision.answerNotes.answers }
+            : {}),
         }
       : { ...commonInput(revision), blanks: [] };
   },

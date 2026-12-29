@@ -42,6 +42,7 @@ function revisionFor(payload: DraftQuestion) {
       answerKey: { kind: "unresolved" as const },
       // Imported questions are multiple choice, which has no exercise content.
       exercise: null,
+      answerNotes: null,
       evidenceStatus: "unresolved" as const,
     };
   }

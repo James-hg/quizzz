@@ -65,6 +65,22 @@ describe("keepsWrittenOrder", () => {
       question(["x", "y"], { explanation: "The second choice is a tuple." }),
     ],
     ["a prompt that counts places", question(["x", "y"], { prompt: "Are the first two options?" })],
+    ...([
+      "B is correct because it is the only one that changes.",
+      "B is the correct one.",
+      "(C) isn't right here.",
+      "A and C are wrong.",
+      "D is also the answer.",
+      "The wrong one is D.",
+      "Correct: B",
+    ].map((explanation) => [explanation, question(["x", "y"], { explanation })]) as [
+      string,
+      ChoiceContext,
+    ][]),
+    [
+      "a note on a wrong choice that names a letter",
+      question(["x", "y"], { answerNotes: { choices: { o0: "B is right, not this." } } }),
+    ],
   ])("keeps it for %s", (_name, q) => {
     expect(keepsWrittenOrder(q)).toBe(true);
     expect(order(q, "a")).toEqual(q.options.map((o) => o.id));
@@ -78,6 +94,9 @@ describe("keepsWrittenOrder", () => {
     ["text about all items", question(["all of the items", "no items", "one item"])],
     ["a prompt about an answer", question(["x", "y"], { prompt: "The answer is a list of what?" })],
     ["the word first", question(["the first element", "the last element"])],
+    ["a variable called b", question(["x", "y"], { explanation: "Here b is wrong to reuse." })],
+    ["a letter inside a word", question(["x", "y"], { explanation: "PI is correct to 2 places." })],
+    ["a class named in passing", question(["x", "y"], { explanation: "A list is right here." })],
   ])("shuffles %s", (_name, q) => {
     expect(keepsWrittenOrder(q)).toBe(false);
   });
