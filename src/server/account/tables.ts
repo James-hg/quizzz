@@ -29,6 +29,7 @@ const byOwner = (u: string) => sql`owner_id = ${u}`;
 const byRevision = (u: string) => sql`question_revision_id in (${ownRevisions(u)})`;
 
 export const OWNED_TABLES: OwnedTable[] = [
+  { table: "feedback", where: byUser },
   { table: "content_reports", where: byUser },
   { table: "grading_overrides", where: byUser },
   { table: "lesson_predictions", where: (u) => sql`lesson_id in (${ownLessons(u)})` },

@@ -108,6 +108,7 @@ Component and state tests: `npx vitest run src/components`. The main flow (sign 
 | `npm run samples:validate` | Validate sample course fixtures (also runs in CI) |
 | `npm run samples:load -- <language> --email <email>` | Copy a sample course into an account |
 | `npm run errors` | List the crashes the app has recorded. See [docs/error-reports.md](docs/error-reports.md) |
+| `npm run feedback` | Read and answer what students sent from the Feedback page. See [docs/feedback.md](docs/feedback.md) |
 | `npm run worker` | Run background content jobs (large imports). Optional: see "Background jobs" |
 | `npm run check:bundle` | After `npm run build`, fail if a secret appears in browser-visible output: `.next/static` and the prerendered pages (`.html`, `.rsc`, `.body`, `.meta`) under `.next/server/app`. Also fails if there is nothing to scan |
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FeedbackLink } from "./FeedbackLink";
 import { SignOutButton } from "./SignOutButton";
 
 export function NavBar({ name, loginDisabled = false }: { name: string; loginDisabled?: boolean }) {
@@ -12,6 +13,7 @@ export function NavBar({ name, loginDisabled = false }: { name: string; loginDis
           <Link href="/try" className="nav-link">
             Try code
           </Link>
+          <FeedbackLink className="nav-link">Feedback</FeedbackLink>
           <Link href="/settings" className="nav-link">
             {name}
           </Link>

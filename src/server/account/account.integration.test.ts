@@ -265,6 +265,9 @@ async function fill(user: TestUser) {
     .insert(s.importDraftItems)
     .values({ draftId: draft!.id, position: 0, kind: "question", payload: {} as never });
 
+  await db
+    .insert(s.feedback)
+    .values({ userId: u, kind: "idea", message: "Dark mode", clientKey: randomUUID() });
   await db.insert(s.aiConsents).values({ userId: u, noticeVersion: "1" });
   await db
     .insert(s.aiCallLogs)

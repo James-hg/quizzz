@@ -239,6 +239,9 @@ a:hover {
 .row-between {
   justify-content: space-between;
 }
+.row-center {
+  justify-content: center;
+}
 .muted {
   color: var(--muted);
 }
@@ -996,4 +999,9 @@ legend {
   width: 100%;
   height: 0.75rem;
   accent-color: var(--primary);
+}
+
+/* Text a person typed, with their line breaks. */
+.typed {
+  white-space: pre-wrap;
 }

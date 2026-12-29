@@ -595,6 +595,17 @@ other people made of your shared sets are theirs and stay.
 crashes. `204`, also when the hourly limit is reached and nothing is saved. `401` when signed out. See
 [error-reports.md](error-reports.md).
 
+## Feedback
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/feedback` | Your own messages, newest first: `{ id, kind, message, page, status, reply, createdAt }` |
+| `POST /api/feedback` | `{ kind, message, mayEmail?, page?, clientKey }`. `201`, or `200` when that `clientKey` was already stored. `429 feedback_limit` after 10 in one day (your timezone) |
+
+`kind` is `broken`, `confusing`, `idea` or `like`; `message` is 1 to 2,000 characters; `clientKey`
+is a UUID the browser makes for one message. `page` is stored with ids replaced. Both `401` when
+signed out. The owner reads and answers with `npm run feedback`: see [feedback.md](feedback.md).
+
 ## Accessibility preference
 
 `PATCH /api/me` also takes `reduceMotion` (boolean, default `false`): turns animations off for the
