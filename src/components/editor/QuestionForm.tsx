@@ -313,11 +313,11 @@ export function QuestionForm({
                 {draft.correctOptionIds.includes(o.id) ? null : (
                   <textarea
                     className="option-note small"
-                    rows={1}
+                    rows={2}
                     maxLength={NOTE_MAX_CHARS}
                     value={draft.choiceNotes[o.id] ?? ""}
                     aria-label={`Note for option ${i + 1}`}
-                    placeholder="Note for a student who picks this (optional)"
+                    placeholder="Note if picked (optional)"
                     onChange={(e) =>
                       set({ choiceNotes: { ...draft.choiceNotes, [o.id]: e.target.value } })
                     }
