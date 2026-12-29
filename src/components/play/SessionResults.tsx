@@ -34,10 +34,13 @@ export function SessionResults({
   sessionId,
   questionSetId,
   courseId,
+  explainAnswers = false,
 }: {
   sessionId: string;
   questionSetId: string | null;
   courseId: string;
+  /** Offer "Why was I wrong?" in the list of answers, when there is no review below it. */
+  explainAnswers?: boolean;
 }) {
   const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +143,11 @@ export function SessionResults({
       ) : null}
 
       {/* The counts change with a disputed grade, so the report is read again. */}
-      <AnswerList answers={r.answers ?? []} onChanged={() => setAttempt((n) => n + 1)} />
+      <AnswerList
+        answers={r.answers ?? []}
+        explain={explainAnswers}
+        onChanged={() => setAttempt((n) => n + 1)}
+      />
 
       {r.questionSetsNeedingPractice.length > 0 ? (
         <div>

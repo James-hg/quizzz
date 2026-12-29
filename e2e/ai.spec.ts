@@ -1,5 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, createCourse, createSet, post, seedSet, shortQuestion, signUp } from "./helpers";
+import {
+  api,
+  createCourse,
+  createSet,
+  expectNoSeriousViolations,
+  expectNoSidewaysScroll,
+  post,
+  seedSet,
+  shortQuestion,
+  signUp,
+} from "./helpers";
 
 const FAKE_MODEL = `http://127.0.0.1:${Number(process.env.E2E_PORT ?? 3100) + 2}`;
 
@@ -38,6 +48,45 @@ test("AI help asks first; declining keeps studying, accepting shows the model's 
   await page.getByRole("button", { name: "Accept and continue" }).click();
   await expect(page.getByText("Look at what the loop multiplies by.")).toBeVisible();
   await expect(page.getByText("AI-generated, may be wrong")).toBeVisible();
+});
+
+test("a wrong answer can be explained, after the question and in the results", async ({ page }) => {
+  // As narrow as the smallest phones, with a word too long to wrap on its own.
+  await page.setViewportSize({ width: 320, height: 800 });
+  const why = `The loop multiplies each number: ${"x".repeat(200)}`;
+  await modelSays(page, why);
+  await signUp(page);
+  const { setId } = await seedSet(page);
+  const { session } = await post<{ session: { id: string } }>(page, "/api/sessions", {
+    questionSetId: setId,
+    mode: "quiz",
+    revealMode: "each",
+  });
+  await page.goto(`/question-sets/${setId}/play/${session.id}`);
+  await page.getByRole("radio", { name: "1 2 3" }).check();
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await expect(page.getByText("✗ Not quite")).toBeVisible();
+
+  await page.getByRole("button", { name: "Why was I wrong?" }).click();
+  await page.getByRole("button", { name: "Accept and continue" }).click();
+  await expect(page.getByText(why)).toBeVisible();
+  await expect(page.getByText("AI-generated, may be wrong")).toBeVisible();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.getByText("Thanks.")).toBeVisible();
+  await expectNoSeriousViolations(page, "explanation");
+  await expectNoSidewaysScroll(page, "explanation");
+
+  // The stored text is shown again in the results, whatever the model would say now.
+  await modelSays(page, "Something else entirely.");
+  await post(page, `/api/sessions/${session.id}/complete`, {});
+  await page.reload();
+  await page.getByRole("button", { name: "Why was I wrong?" }).click();
+  await expect(page.getByText(why)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yes", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectNoSidewaysScroll(page, "results");
 });
 
 test("a model that writes the solution is not passed on", async ({ page }) => {

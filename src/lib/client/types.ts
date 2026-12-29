@@ -196,6 +196,8 @@ export type Disclosure = "full" | "verdict" | "none";
 
 export type RevealMode = "each" | "end" | "requeue";
 
+export type { Explanation } from "@/lib/schemas/explanation";
+
 export type AnswerResult = {
   attemptId: string;
   /** 1 for the first answer, 2 for the single retry of a wrong answer (requeue mode). */
