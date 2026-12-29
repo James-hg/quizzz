@@ -78,6 +78,7 @@ questions:
       - { id: c, text: "<string.h>" }
       - { id: d, text: "<math.h>" }
     correctOptionIds: [b]
+    explanation: "`stdio.h`, short for standard input and output, declares `printf`."
     sections: [functions-and-preprocessor]
 
   - id: c-int-division
@@ -89,6 +90,7 @@ questions:
       - { id: c, text: "4" }
       - { id: d, text: Undefined behavior }
     correctOptionIds: [a]
+    explanation: Both operands are ints, so the result is an int and the fraction is dropped.
     sections: [types-and-operators]
 
   - id: c-negative-division
@@ -112,6 +114,7 @@ questions:
       - { id: c, text: "-1" }
       - { id: d, text: "-2" }
     correctOptionIds: [c]
+    explanation: Division truncates toward zero, so -7 / 3 is -2 and the remainder is -7 - (3 * -2) = -1.
     sections: [types-and-operators]
 
   - id: c-char-constant-size
@@ -123,6 +126,7 @@ questions:
       - { id: c, text: "2" }
       - { id: d, text: "sizeof(char *)" }
     correctOptionIds: [b]
+    explanation: In C a character constant such as `'a'` has type `int`. A variable of type `char` still has size 1.
     sections: [types-and-operators]
 
   - id: c-string-terminator
@@ -134,6 +138,7 @@ questions:
       - { id: c, text: "' '" }
       - { id: d, text: "'\\t'" }
     correctOptionIds: [b]
+    explanation: A C string ends with the null character, whose value is 0. It takes one extra byte of the array.
     sections: [strings]
 
   - id: c-pointer-write
@@ -145,6 +150,7 @@ questions:
       *p = 9;
       printf("%d\n", a);
     accepted: ["9"]
+    explanation: "`p` holds the address of `a`, so writing to `*p` changes `a` itself."
     sections: [pointers-and-arrays]
 
   - id: c-pointer-arithmetic
@@ -154,6 +160,7 @@ questions:
       int arr[] = {10, 20, 30};
       printf("%d\n", *(arr + 1));
     accepted: ["20"]
+    explanation: "`arr + 1` points one element past the start, so `*(arr + 1)` is the same as `arr[1]`."
     sections: [pointers-and-arrays]
 
   - id: c-strlen-sizeof
@@ -174,6 +181,7 @@ questions:
       printf("%d\n", x++ + 2);
       printf("%d\n", x);
     accepted: ["5\n4"]
+    explanation: "`x++` gives the old value, 3, and then adds 1. So 5 is printed first, and `x` is then 4."
     sections: [types-and-operators]
 
   - id: c-for-loop-output
@@ -192,6 +200,7 @@ questions:
     codeSnippet: |
       printf("%.2f\n", 3.14159);
     accepted: ["3.14"]
+    explanation: "`%.2f` prints two digits after the decimal point, rounding the value."
     sections: [types-and-operators]
 
   - id: c-malloc-failure
@@ -203,6 +212,7 @@ questions:
       - { id: c, text: "-1" }
       - { id: d, text: It terminates the program. }
     correctOptionIds: [b]
+    explanation: "`malloc` reports failure by returning a null pointer, so check for it before using the memory."
     sections: [memory]
 
   - id: c-free-function
@@ -214,6 +224,7 @@ questions:
       - { id: c, text: free }
       - { id: d, text: dealloc }
     correctOptionIds: [c]
+    explanation: Memory from `malloc` is released with `free`. `delete` belongs to C++ and goes with `new`.
     sections: [memory]
 
   - id: c-undefined-behavior
@@ -226,6 +237,7 @@ questions:
       - { id: d, text: Evaluating `7 / 2` }
       - { id: e, text: Converting an int to a double }
     correctOptionIds: [a, b, c]
+    explanation: A null or freed pointer and an index past the end all reach memory the program may not use. Integer division and converting to double are well defined.
     sections: [memory]
 
   - id: c-address-of
@@ -233,6 +245,7 @@ questions:
     prompt: Which operator gives the address of a variable?
     accepted: ["&", "address-of", "address of", "ampersand"]
     caseSensitive: false
+    explanation: "`&x` is the address of `x`, which can be stored in a pointer."
     sections: [pointers-and-arrays]
 
   - id: c-typedef
@@ -240,6 +253,7 @@ questions:
     prompt: Which keyword creates an alias for an existing type?
     accepted: ["typedef"]
     caseSensitive: false
+    explanation: "`typedef unsigned long size;` lets `size` be written wherever `unsigned long` is meant."
     sections: [functions-and-preprocessor]
 
   - id: c-fgets
@@ -247,24 +261,28 @@ questions:
     prompt: Which standard function reads a line from input while limiting the number of characters stored?
     accepted: ["fgets", "fgets()"]
     caseSensitive: false
+    explanation: "`fgets` is told the size of the array and never writes past it."
     sections: [strings]
 
   - id: c-include-stdio
     type: fill_blank
     prompt: "Complete the include that provides printf: #include <___.h>"
     blanks: [["stdio"]]
+    explanation: "`#include <stdio.h>` brings in the declaration of `printf`."
     sections: [functions-and-preprocessor]
 
   - id: c-free-call
     type: fill_blank
     prompt: "Complete the cleanup: int *p = malloc(sizeof *p); /* use p */ ___(p);"
     blanks: [["free"]]
+    explanation: Each block from `malloc` should be passed to `free` once, when it is no longer needed.
     sections: [memory]
 
   - id: c-switch-case-break
     type: fill_blank
     prompt: 'Complete the switch: switch (n) { ___ 1: puts("one"); ___; default: puts("other"); }'
     blanks: [["case"], ["break"]]
+    explanation: "`case` labels where to jump for a value, and `break` stops execution from falling into the next label."
     sections: [functions-and-preprocessor]
 
   - id: c-string-compare
@@ -288,6 +306,7 @@ questions:
       - { id: c, text: "0 to 4" }
       - { id: d, text: "0 to 6" }
     correctOptionIds: [c]
+    explanation: Indexes start at 0, so five elements are numbered 0 to 4.
     sections: [pointers-and-arrays]
 
   - id: c-array-decay
@@ -299,6 +318,7 @@ questions:
       - { id: c, text: The length of the array }
       - { id: d, text: A reference to the whole array object }
     correctOptionIds: [b]
+    explanation: The array's name turns into a pointer to its first element. The function cannot tell the length from it, so it is usually passed as well.
     sections: [pointers-and-arrays]
 
   - id: c-const-pointer
@@ -310,6 +330,7 @@ questions:
       - { id: c, text: p must be initialized to NULL. }
       - { id: d, text: p points to a constant address. }
     correctOptionIds: [b]
+    explanation: "`const int` is what `p` points to, so writing through `p` is not allowed, but `p` can be pointed elsewhere."
     sections: [pointers-and-arrays]
 
   - id: c-macro-square
@@ -333,6 +354,7 @@ questions:
       - { id: c, text: It is stored on the heap and must be freed. }
       - { id: d, text: It cannot be modified. }
     correctOptionIds: [b]
+    explanation: A `static` local is created once for the whole run, so it keeps its value. It is still visible only inside its function.
     sections: [functions-and-preprocessor]
 
   - id: c-chained-comparison
@@ -369,4 +391,277 @@ questions:
       - { id: c, text: The address of p }
       - { id: d, text: "0" }
     correctOptionIds: [a]
+    explanation: "`*pp` is `p`, and `*p` is `x`, so `**pp` is the value of `x`."
     sections: [pointers-and-arrays]
+
+  # Reorder the lines, find the bug and write code. Each kind runs from easier to harder.
+
+  - id: c-reorder-swap
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the two values are swapped and the program prints `7 3`.
+    lines:
+      - { id: r2mk, text: "int a = 3, b = 7;", indent: 0 }
+      - { id: h8vc, text: "int temp = a;", indent: 0 }
+      - { id: x4qd, text: "a = b;", indent: 0 }
+      - { id: n6ja, text: "b = temp;", indent: 0 }
+      - { id: p1wz, text: 'printf("%d %d\n", a, b);', indent: 0 }
+    distractors:
+      - { id: s9tb, text: "b = a;" }
+    indentMatters: false
+    explanation: The old value of `a` is saved first, because assigning `b` to `a` would lose it.
+    sections: [types-and-operators]
+
+  - id: c-reorder-array-sum
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints the sum of the array, 12.
+    lines:
+      - { id: d7ge, text: "int nums[] = {2, 4, 6};", indent: 0 }
+      - { id: k3uf, text: "int sum = 0;", indent: 0 }
+      - { id: w5pn, text: "for (int i = 0; i < 3; i++) {", indent: 0 }
+      - { id: a8ry, text: "sum += nums[i];", indent: 1 }
+      - { id: f1lh, text: "}", indent: 0 }
+      - { id: m4zx, text: 'printf("%d\n", sum);', indent: 0 }
+    distractors:
+      - { id: c6bs, text: "for (int i = 0; i <= 3; i++) {" }
+    indentMatters: false
+    alternatives:
+      - { lineIds: [k3uf, d7ge, w5pn, a8ry, f1lh, m4zx] }
+      - { lineIds: [k3uf, w5pn, d7ge, a8ry, f1lh, m4zx] }
+    explanation: Three elements have the indexes 0, 1 and 2, so the loop runs while `i < 3`.
+    sections: [pointers-and-arrays]
+
+  - id: c-reorder-malloc
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program checks its allocation before using it, prints 42 and releases the memory safely.
+    lines:
+      - { id: j5cw, text: "int *p = malloc(sizeof *p);", indent: 0 }
+      - { id: t2ne, text: "if (p == NULL) return 1;", indent: 0 }
+      - { id: g9mq, text: "*p = 42;", indent: 0 }
+      - { id: v3dk, text: 'printf("%d\n", *p);', indent: 0 }
+      - { id: b4sa, text: "free(p);", indent: 0 }
+    distractors:
+      - { id: y7hr, text: "free(*p);" }
+    indentMatters: false
+    explanation: Allocate, check that it worked, use the memory, then free it. The memory must not be read after `free`.
+    sections: [memory]
+
+  - id: c-bug-average
+    type: bug_fix
+    prompt: This code should print the average, 3.5. Find the wrong line and fix it.
+    codeSnippet: |
+      int total = 7;
+      int count = 2;
+      double average = total / count;
+      printf("%.1f\n", average);
+    bugLines: [3]
+    fixes:
+      - |
+        int total = 7;
+        int count = 2;
+        double average = (double)total / count;
+        printf("%.1f\n", average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = (double) total / count;
+        printf("%.1f\n", average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total / (double)count;
+        printf("%.1f\n", average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total * 1.0 / count;
+        printf("%.1f\n", average);
+    ignoreIndentation: true
+    explanation: Two ints divide as ints, giving 3, before the result is stored in the double. One side has to be a double.
+    sections: [types-and-operators]
+
+  - id: c-bug-string-size
+    type: bug_fix
+    prompt: This code should store the word and print `hello`, but it is not safe. Find the wrong line and fix it.
+    codeSnippet: |
+      char word[5] = "hello";
+      printf("%s\n", word);
+    bugLines: [1]
+    fixes:
+      - |
+        char word[6] = "hello";
+        printf("%s\n", word);
+      - |
+        char word[] = "hello";
+        printf("%s\n", word);
+    ignoreIndentation: true
+    explanation: A string needs one more byte than its letters, for the `'\0'` at the end. Without it `printf` reads past the array.
+    sections: [strings]
+
+  - id: c-bug-largest-negative
+    type: bug_fix
+    prompt: This code should print the largest number in the array, -1. Find the wrong line and fix it.
+    codeSnippet: |
+      int nums[] = {-5, -1, -9};
+      int largest = 0;
+      for (int i = 0; i < 3; i++) {
+          if (nums[i] > largest) largest = nums[i];
+      }
+      printf("%d\n", largest);
+    bugLines: [2]
+    fixes:
+      - |
+        int nums[] = {-5, -1, -9};
+        int largest = nums[0];
+        for (int i = 0; i < 3; i++) {
+            if (nums[i] > largest) largest = nums[i];
+        }
+        printf("%d\n", largest);
+    ignoreIndentation: true
+    explanation: No element is greater than 0, so 0 is never replaced. Start from an element of the array.
+    sections: [pointers-and-arrays]
+
+  - id: c-code-add-two
+    type: write_code
+    language: c
+    prompt: Read two whole numbers and print their sum.
+    starterCode: |
+      #include <stdio.h>
+
+      int main(void) {
+          return 0;
+      }
+    solution: |
+      #include <stdio.h>
+
+      int main(void) {
+          int a, b;
+          if (scanf("%d %d", &a, &b) != 2) return 1;
+          printf("%d\n", a + b);
+          return 0;
+      }
+    tests:
+      - { id: t1, name: two positive numbers, kind: io, stdin: "2 3\n", expected: "5\n" }
+      - { id: t2, name: a negative number, kind: io, stdin: "10 -4\n", expected: "6\n" }
+    referenceCheck:
+      passedTestIds: [t1, t2]
+      runnerVersion: runner-1+browsercc-0.1.1
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: "`scanf` needs the address of each variable, hence the `&`."
+    sections: [types-and-operators]
+
+  - id: c-code-count-vowels
+    type: write_code
+    language: c
+    prompt: Read one line of text and print how many of its characters are a, e, i, o or u, in upper or lower case.
+    starterCode: |
+      #include <stdio.h>
+
+      int main(void) {
+          return 0;
+      }
+    solution: |
+      #include <ctype.h>
+      #include <stdio.h>
+      #include <string.h>
+
+      int main(void) {
+          char line[200];
+          int count = 0;
+          if (fgets(line, sizeof line, stdin) != NULL) {
+              for (int i = 0; line[i] != '\0'; i++) {
+                  if (strchr("aeiou", tolower((unsigned char)line[i]))) count++;
+              }
+          }
+          printf("%d\n", count);
+          return 0;
+      }
+    tests:
+      - { id: t1, name: a simple word, kind: io, stdin: "banana\n", expected: "3\n" }
+      - { id: t2, name: an empty line, kind: io, stdin: "\n", expected: "0\n" }
+      - { id: t3, name: capitals and spaces, kind: io, stdin: "Apple TREE\n", expected: "4\n" }
+      - { id: t4, name: no input, kind: io, stdin: "", expected: "0\n" }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3, t4]
+      runnerVersion: runner-1+browsercc-0.1.1
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: Walk the string until its `'\0'` and check each character in lower case.
+    sections: [strings]
+
+  - id: c-code-largest
+    type: write_code
+    language: c
+    prompt: The input is a count n (at least 1) followed by n whole numbers. Print the largest of the numbers.
+    starterCode: |
+      #include <stdio.h>
+
+      int main(void) {
+          return 0;
+      }
+    solution: |
+      #include <stdio.h>
+
+      int main(void) {
+          int n, value, largest;
+          if (scanf("%d", &n) != 1 || scanf("%d", &largest) != 1) return 1;
+          for (int i = 1; i < n; i++) {
+              if (scanf("%d", &value) != 1) return 1;
+              if (value > largest) largest = value;
+          }
+          printf("%d\n", largest);
+          return 0;
+      }
+    tests:
+      - { id: t1, name: the largest in the middle, kind: io, stdin: "3\n4 9 2\n", expected: "9\n" }
+      - { id: t2, name: all negative, kind: io, stdin: "3\n-5 -1 -9\n", expected: "-1\n" }
+      - { id: t3, name: a single number, kind: io, stdin: "1\n7\n", expected: "7\n" }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+browsercc-0.1.1
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: Starting from the first number, not 0, makes negative input work.
+    sections: [functions-and-preprocessor]
+
+  - id: c-code-reverse
+    type: write_code
+    language: c
+    prompt: The input is a count n (1 to 100) followed by n whole numbers. Print the numbers in reverse order, separated by spaces.
+    starterCode: |
+      #include <stdio.h>
+
+      int main(void) {
+          return 0;
+      }
+    solution: |
+      #include <stdio.h>
+      #include <stdlib.h>
+
+      int main(void) {
+          int n;
+          if (scanf("%d", &n) != 1) return 1;
+          int *values = malloc(n * sizeof *values);
+          if (values == NULL) return 1;
+          for (int i = 0; i < n; i++) {
+              if (scanf("%d", &values[i]) != 1) return 1;
+          }
+          for (int i = n - 1; i >= 0; i--) {
+              printf("%d%s", values[i], i > 0 ? " " : "\n");
+          }
+          free(values);
+          return 0;
+      }
+    tests:
+      - { id: t1, name: three numbers, kind: io, stdin: "3\n1 2 3\n", expected: "3 2 1\n" }
+      - { id: t2, name: a single number, kind: io, stdin: "1\n5\n", expected: "5\n" }
+      - {
+          id: t3,
+          name: negatives and repeats,
+          kind: io,
+          stdin: "4\n-1 0 -1 8\n",
+          expected: "8 -1 0 -1\n",
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+browsercc-0.1.1
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: Every number has to be stored before any can be printed. Then the array is walked from the last index down to 0.
+    sections: [memory]
