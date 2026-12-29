@@ -8,6 +8,7 @@ import {
   explanationLine,
   parseLetters,
   startsAnswerBlock,
+  type Answer,
   type AnswerEntry,
 } from "@/server/extract/quiz-lines";
 import type { Block, ExtractAnchor, ExtractResult, TextRun, Warning } from "@/server/extract/types";
@@ -140,8 +141,8 @@ type OpenQuestion = {
   anchor: ExtractAnchor;
   firstIndex: number;
   options: OpenOption[];
-  /** One per answer line; null when a line could not be read. */
-  answers: (string[] | null)[];
+  /** One per answer line or list entry. */
+  answers: Answer[];
   explanation?: string;
 };
 
@@ -292,7 +293,7 @@ function applyAnswerList(
     // Two questions with one number (sections that start again at 1) cannot be told apart.
     if (found.length !== 1) unused.push(entry.number);
     else {
-      found[0]!.answers.push(entry.letters);
+      found[0]!.answers.push({ letters: entry.letters });
       matched.add(found[0]!);
     }
   }
@@ -310,12 +311,14 @@ function applyAnswerList(
 
 type Decision = { correct: boolean[]; problem?: string };
 
+const sameWords = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
 /** Which options the answer lines name. They must agree with each other and with any bold. */
 function fromAnswerLines(q: OpenQuestion, coverage: Coverage[]): Decision {
   const none = q.options.map(() => false);
   const refuse = (problem: string) => ({ correct: none, problem });
 
-  const read = q.answers.filter((a): a is string[] => a !== null);
+  const read = q.answers.flatMap((a) => (a.letters ? [a.letters] : []));
   if (read.length < q.answers.length) {
     return refuse("The answer line could not be read, so no answer was chosen.");
   }
@@ -333,6 +336,15 @@ function fromAnswerLines(q: OpenQuestion, coverage: Coverage[]): Decision {
     }
     if (count > 1) {
       return refuse(`Two choices are lettered ${letter}, so no answer was chosen.`);
+    }
+  }
+  // "Answer: B) 0" counts only when "0" is what choice B says.
+  for (const { said } of q.answers) {
+    const named = q.options[letters.indexOf(wanted[0]!)]!.styled.text;
+    if (said !== undefined && sameWords(said) !== sameWords(named)) {
+      return refuse(
+        "The letter and the text in the answer line disagree, so no answer was chosen.",
+      );
     }
   }
   const bold = coverage.map((c) => c === "full");
@@ -380,7 +392,7 @@ export function detectMcqs(extract: ExtractResult): McqDraft {
       const answer = answerLine(text);
       const answered = current?.options.length ? current : closed;
       if (answer && answered) {
-        answered.answers.push(answer.letters);
+        answered.answers.push(answer);
         closed = answered;
         current = undefined;
         continue;

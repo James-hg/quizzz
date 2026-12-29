@@ -5,7 +5,7 @@
  * lines longer than MAX_ANSWER_LINE are never read as answers.
  */
 
-export const MAX_ANSWER_LINE = 200;
+export const MAX_ANSWER_LINE = 500;
 
 /** `A)`, `A.`, `(A)` and `a)`. */
 export const CHOICE_PREFIX = /^(?:\([A-Ha-h]\)|[A-Ha-h][.)])\s+/;
@@ -16,6 +16,10 @@ export function choiceLetter(text: string): string | undefined {
 }
 
 const ANSWER_LABEL = /^(?:correct\s{1,3}answers?|answers?|ans)\s{0,3}[:：]/i;
+/** "Ans. B", "Answer - B" and "Answer B". The capital keeps the end of a wrapped sentence out. */
+const LOOSE_LABEL = /^(?:Correct\s{1,3}[Aa]nswers?|Answers?|Ans|ANSWERS?|ANS)(?:\s{0,3}[-–—.]|\s)/;
+/** "B) 0", "B. 0" and "(B) 0". */
+const LETTER_AND_TEXT = /^(?:\(([A-Ha-h])\)|([A-Ha-h])[.)])\s+(\S.*)$/;
 const LIST_HEADER = /^(?:correct\s{1,3}answers|answers|answer\s{1,3}key)(?:\s{0,3}[:：]|$)/i;
 
 /** "B", "(b)", "B, D", "B and D" -> ["B", "D"]. Anything else is null: never guessed. */
@@ -30,17 +34,32 @@ export function parseLetters(text: string): string[] | null {
   return letters.length > 0 ? letters : null;
 }
 
+/** `said` is the choice's text, when the line repeats it after the letter. */
+export type Answer = { letters: string[] | null; said?: string };
+
+/** Without a colon only letters make an answer line: "Answer a few questions" is a sentence. */
+function looseAnswerLine(text: string): Answer | undefined {
+  const label = LOOSE_LABEL.exec(text);
+  if (!label) return undefined;
+  const letters = parseLetters(text.slice(label[0].length));
+  return letters ? { letters } : undefined;
+}
+
 /**
- * A line labelled as the answer of the question above it. `letters` is null when what follows the
- * label cannot be read. An answer list ("Answers: 1. B") is not one of these.
+ * A line labelled as the answer of the question above it. `letters` is null when what follows a
+ * label with a colon cannot be read. An answer list ("Answers: 1. B") is not one of these.
  */
-export function answerLine(line: string): { letters: string[] | null } | undefined {
+export function answerLine(line: string): Answer | undefined {
   const text = line.trim();
   if (text.length > MAX_ANSWER_LINE) return undefined;
   const label = ANSWER_LABEL.exec(text);
-  if (!label) return undefined;
+  if (!label) return looseAnswerLine(text);
   const rest = text.slice(label[0].length).trim();
   if (/^\d/.test(rest) && /^answers/i.test(text)) return undefined;
+  const withText = LETTER_AND_TEXT.exec(rest);
+  if (withText) {
+    return { letters: [(withText[1] ?? withText[2])!.toUpperCase()], said: withText[3]! };
+  }
   return { letters: parseLetters(rest) };
 }
 

@@ -14,6 +14,7 @@ import {
 import { DEFAULT_LIMITS } from "@/server/extract/limits";
 import { runExtraction } from "@/server/extract/registry";
 import { extractMarkdown } from "@/server/extract/text";
+import { buildPdf, column } from "@/test/pdf";
 import { detectorFor } from "./detectors";
 import { buildDraftItems } from "./drafts";
 import { ensureImportersRegistered } from "./setup";
@@ -219,6 +220,69 @@ describe("answers that cannot be trusted", () => {
   });
 });
 
+describe("an answer line that repeats the choice", () => {
+  const quiz = (line: string) =>
+    markdown(`1. What does len([]) return?\n\nA) 1\n\nB) The number 0\n\n${line}\n`);
+
+  it.each([
+    "Answer: B) The number 0",
+    "Answer: B. the   NUMBER 0",
+    "Answer: (B) The number 0",
+    "Correct answer: b) The number 0",
+  ])("reads %s", (line) => {
+    const found = quiz(line);
+    expect(correctOf(found)).toEqual([["The number 0"]]);
+    expect(found.questions[0]!.warnings).toEqual([]);
+  });
+
+  it.each(["Answer: B) 1", "Answer: (A) The number 0"])("refuses %s", (line) => {
+    const found = quiz(line);
+    expect(correctOf(found)).toEqual([[]]);
+    expect(found.questions[0]!.warnings.map((w) => w.message)).toContain(
+      "The letter and the text in the answer line disagree, so no answer was chosen.",
+    );
+  });
+});
+
+describe("answer lines without a colon", () => {
+  const LINES = ["Ans. B", "Answer B", "Answer b", "Answer - B", "Answer – b", "Correct answer B."];
+
+  it.each(LINES)("reads %s on its own line after the choices", (line) => {
+    const found = markdown(`1. Which?\nA) 1\nB) None\n${line}\n`);
+    expect(found.questions[0]!.options.map((o) => o.text)).toEqual(["1", "None"]);
+    expect(correctOf(found)).toEqual([["None"]]);
+  });
+
+  it("keeps it out of the last choice of a PDF", async () => {
+    ensureImportersRegistered();
+    const bytes = buildPdf([{ texts: column(["1. Which?", "A) 1", "B) None", "Answer B"]) }]);
+    const extracted = await runExtraction(
+      bytes,
+      { filename: "quiz.pdf", mimeType: "" },
+      DEFAULT_LIMITS,
+    );
+    const [question] = detectorFor("pdf")!(extracted).questions;
+    expect(question!.options.map((o) => [o.text, o.isCorrect])).toEqual([
+      ["1", false],
+      ["None", true],
+    ]);
+  });
+
+  it.each([
+    "Answer a few questions",
+    "Answer - it depends",
+    "Answer a and b below",
+    "Ans. B is wrong",
+    "answer B",
+    "Answer Bee",
+  ])("leaves %s as text", (line) => {
+    expect(answerLine(line)).toBeUndefined();
+    const found = markdown(`1. Which?\nA) 1\nB) None\n${line}\n`);
+    expect(found.questions[0]!.options[1]!.text).toBe(`None ${line}`);
+    expect(correctOf(found)).toEqual([[]]);
+  });
+});
+
 describe("hostile lines", () => {
   const readers = [
     answerLine,
@@ -237,6 +301,7 @@ describe("hostile lines", () => {
     ["entries", `Answers: ${"1. ".repeat(100_000)}`],
     ["label words", `correct${" ".repeat(500_000)}answer`],
     ["brackets", `${"(".repeat(500_000)}A)`],
+    ["dashes", `Answer${" -".repeat(250_000)}B`],
   ])("reads a long line of %s quickly", (_name, line) => {
     const start = performance.now();
     for (const read of readers) read(line);

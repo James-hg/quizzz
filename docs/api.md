@@ -90,7 +90,7 @@ npx vitest run src/server/extract src/server/import
 Choices are Word or Markdown list items, or lines starting `A)`, `A.`, `(A)` or `a)`. A typed `A.` counts only when a choice with another letter follows it, so a sentence that starts with "A." stays text. Code blocks are never read as questions, choices or answers. The answer is marked in one of these ways:
 
 - the right choice fully in **bold** (two or more bold choices are proposed as multiple answer, to confirm);
-- a line after the choices: `Answer: B`, `Ans: B` or `Correct answer: B, D`;
+- a line after the choices: `Answer: B`, `Ans: B` or `Correct answer: B, D`. The choice may be repeated (`Answer: B) 0`, `B. 0` or `(B) 0`) if it is that choice's text, ignoring case and extra spaces. Without a colon (`Ans. B`, `Answer B`, `Answer - B`) the line must start with a capital and hold nothing but letters, so sentences stay text;
 - a list at the end of the document: `Answers: 1. B 2. D`, or an "Answers" line followed by one `1. B` per line. Questions are matched by their typed number. Where the numbers were Word or Markdown list numbering, the list is used only if it counts 1 to n for exactly n questions.
 
 `Explanation: ...` after the answer becomes the question's explanation. Nothing is guessed: if the marks disagree (bold against the answer line, two answer lines, a partly bold choice), the letter names no choice or two choices, or the line cannot be read, no answer is set and the review screen says why (`answer_line_problem`, `answer_list_problem`, `no_listed_answer`). Answer and explanation lines are not part of the question's source passages.
