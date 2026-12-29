@@ -15,6 +15,21 @@ function correctResponse(
   if (key.kind === "text") return { kind: "text", text: key.accepted[0]! } as QuestionResponse;
   if (key.kind === "blanks")
     return { kind: "blanks", values: key.blanks.map((b) => b[0]!) } as QuestionResponse;
+  if (key.kind === "order")
+    return { kind: "order", lineIds: key.lineIds, indents: key.indents } as QuestionResponse;
+  if (key.kind === "code_fix")
+    return {
+      kind: "code_fix",
+      selectedLines: key.bugLines,
+      code: key.fixes[0]!,
+    } as QuestionResponse;
+  if (key.kind === "reference" && content.type === "write_code")
+    return {
+      kind: "code_run",
+      code: key.solution,
+      results: content.tests.map((t) => ({ testId: t.id, passed: true })),
+      runnerVersion: content.referenceCheck!.runnerVersion,
+    } as QuestionResponse;
   throw new Error("sample questions must have an answer key");
 }
 
@@ -59,6 +74,46 @@ describe("bundled sample courses", () => {
             { kind: "options", selectedOptionIds: wrong.slice(0, 1) },
           );
           expect(outcome, q.id).toBe("incorrect");
+        }
+      });
+
+      it("has reorder, find-the-bug and, where code runs, write-code exercises", () => {
+        const count = (type: string) => questions.filter((q) => q.content.type === type).length;
+        expect(count("parsons")).toBeGreaterThanOrEqual(3);
+        expect(count("bug_fix")).toBeGreaterThanOrEqual(3);
+        if (["python", "javascript", "c"].includes(sample.course.course.language)) {
+          expect(count("write_code")).toBeGreaterThanOrEqual(4);
+        }
+      });
+
+      it("accepts every listed order and fix, and not the unchanged buggy code", () => {
+        for (const q of questions) {
+          const content = q.content;
+          const revision = { type: content.type, answerKey: contentToRevision(content).answerKey };
+          const key = revision.answerKey;
+          if (key.kind === "order") {
+            for (const order of key.alternatives ?? []) {
+              expect(gradeResponse(revision, { kind: "order", ...order }), q.id).toBe("correct");
+            }
+          }
+          if (content.type === "bug_fix") {
+            for (const code of content.fixes) {
+              const picked = { kind: "code_fix" as const, selectedLines: content.bugLines };
+              expect(gradeResponse(revision, { ...picked, code }), q.id).toBe("correct");
+              expect(gradeResponse(revision, { ...picked, code: content.codeSnippet }), q.id).toBe(
+                "incorrect",
+              );
+            }
+          }
+        }
+      });
+
+      // The grader tells lines apart by id, so swapping two that read the same is marked wrong.
+      it("has no reorder exercise with two lines that read the same", () => {
+        for (const q of questions) {
+          if (q.content.type !== "parsons") continue;
+          const texts = [...q.content.lines, ...(q.content.distractors ?? [])].map((l) => l.text);
+          expect(new Set(texts).size, q.id).toBe(texts.length);
         }
       });
 

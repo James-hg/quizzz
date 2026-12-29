@@ -162,6 +162,7 @@ questions:
     codeSnippet: |
       print("a" * 3 + "b")
     accepted: ["aaab"]
+    explanation: '`"a" * 3` repeats the string to give "aaa", and `+` then joins "b" onto the end.'
     sections: [strings-and-files]
 
   - id: py-range-step
@@ -218,6 +219,7 @@ questions:
       - { id: c, text: pass }
       - { id: d, text: exit }
     correctOptionIds: [a]
+    explanation: "`break` ends the loop at once. `continue` only skips to the next iteration, and `pass` does nothing."
     sections: [control-flow]
 
   - id: py-len-function
@@ -225,6 +227,7 @@ questions:
     prompt: Which built-in function returns the number of items in a list?
     accepted: ["len", "len()"]
     caseSensitive: false
+    explanation: "`len(items)` returns how many items the list holds. It also works on strings, dictionaries and other collections."
     sections: [collections]
 
   - id: py-def-keyword
@@ -232,6 +235,7 @@ questions:
     prompt: Which keyword starts the definition of a function?
     accepted: ["def"]
     caseSensitive: false
+    explanation: A function definition is `def`, the name, the parameters in brackets and a colon.
     sections: [functions]
 
   - id: py-identity-operator
@@ -239,24 +243,28 @@ questions:
     prompt: Which operator tests whether two names refer to the very same object (not just equal values)?
     accepted: ["is"]
     caseSensitive: false
+    explanation: "`is` asks whether both names refer to one object. `==` asks whether the values are equal, which two separate objects can be."
     sections: [functions]
 
   - id: py-for-in
     type: fill_blank
     prompt: "Complete the loop header so it runs three times: for i ___ range(3):"
     blanks: [["in"]]
+    explanation: A `for` loop reads `for name in iterable`, and `range(3)` gives 0, 1 and 2.
     sections: [control-flow]
 
   - id: py-dict-get
     type: fill_blank
     prompt: "Complete the call so it returns 0 when the key 'b' is missing: d.___('b', 0)"
     blanks: [["get"]]
+    explanation: "`get` returns its second argument when the key is missing, while `d['b']` would raise KeyError."
     sections: [collections]
 
   - id: py-with-as
     type: fill_blank
     prompt: "Complete the file handling: ___ open('data.txt') ___ f:"
     blanks: [["with"], ["as"]]
+    explanation: "`with` closes the file when the block ends, even after an error, and `as` names the open file."
     sections: [strings-and-files]
 
   - id: py-list-comprehension
@@ -268,6 +276,7 @@ questions:
       - { id: c, text: "[0, 1, 2, 3]" }
       - { id: d, text: "[0, 2, 4, 6]" }
     correctOptionIds: [a]
+    explanation: "`range(4)` gives 0, 1, 2 and 3 (it stops before 4), and each one is squared."
     sections: [collections]
 
   - id: py-split
@@ -279,6 +288,7 @@ questions:
       - { id: c, text: "['a', 'b', 'c']" }
       - { id: d, text: "['a,b,c']" }
     correctOptionIds: [c]
+    explanation: "`split` cuts the string at every comma and returns the pieces as a list of strings. The commas are not kept."
     sections: [strings-and-files]
 
   - id: py-dict-keys
@@ -314,6 +324,7 @@ questions:
       - { id: c, text: SyntaxError }
       - { id: d, text: KeyError }
     correctOptionIds: [b]
+    explanation: The argument has the right type, a string, but its value is not a number, so it is a ValueError rather than a TypeError.
     sections: [control-flow]
 
   - id: py-index-error
@@ -325,6 +336,7 @@ questions:
       - { id: c, text: IndexError }
       - { id: d, text: None; it evaluates to None. }
     correctOptionIds: [c]
+    explanation: The list has indexes 0 to 2, so index 5 is out of range. Python raises an error rather than returning None.
     sections: [control-flow]
 
   - id: py-create-list
@@ -349,6 +361,7 @@ questions:
       - { id: c, text: "<class 'null'>" }
       - { id: d, text: "None" }
     correctOptionIds: [a]
+    explanation: "`None` is the only value of its own type, which Python calls NoneType."
     sections: [values-and-operators]
 
   - id: py-str-plus-int
@@ -385,4 +398,303 @@ questions:
       - { id: d, text: "None" }
     correctOptionIds: [b]
     explanation: "`sorted` returns a new list; it does not modify the original."
+    sections: [collections]
+
+  # Reorder the lines, find the bug and write code. Each kind runs from easier to harder.
+
+  - id: py-reorder-average
+    type: parsons
+    prompt: Put the lines in order so the program prints the average score, 80.0.
+    lines:
+      - { id: k7qd, text: "scores = [70, 80, 90]", indent: 0 }
+      - { id: m2xa, text: "total = sum(scores)", indent: 0 }
+      - { id: c9rt, text: "average = total / len(scores)", indent: 0 }
+      - { id: h4wp, text: "print(average)", indent: 0 }
+    distractors:
+      - { id: z3nb, text: "average = total // len(scores)" }
+    explanation: "Each line needs the name made by the one before. `/` gives 80.0, while `//` would print 80."
+    sections: [values-and-operators]
+
+  - id: py-reorder-count-evens
+    type: parsons
+    prompt: Put the lines in order, with the right indentation, so the program prints how many numbers are even (3).
+    lines:
+      - { id: t5hv, text: "numbers = [4, 7, 10, 3, 8]", indent: 0 }
+      - { id: b8kc, text: "count = 0", indent: 0 }
+      - { id: q1mz, text: "for n in numbers:", indent: 0 }
+      - { id: f6jd, text: "if n % 2 == 0:", indent: 1 }
+      - { id: w2sy, text: "count += 1", indent: 2 }
+      - { id: n9pe, text: "print(count)", indent: 0 }
+    distractors:
+      - { id: r4ga, text: "count = n" }
+    alternatives:
+      - { lineIds: [b8kc, t5hv, q1mz, f6jd, w2sy, n9pe], indents: [0, 0, 0, 1, 2, 0] }
+    explanation: The count starts at 0 before the loop, goes up only for even numbers, and is printed once after the loop.
+    sections: [control-flow]
+
+  - id: py-reorder-longest-word
+    type: parsons
+    prompt: Put the lines in order, with the right indentation, so the program prints the longest word, horse.
+    lines:
+      - { id: d3fk, text: "def longest(words):", indent: 0 }
+      - { id: y7ub, text: 'best = ""', indent: 1 }
+      - { id: a5nc, text: "for word in words:", indent: 1 }
+      - { id: j2tx, text: "if len(word) > len(best):", indent: 2 }
+      - { id: g8vm, text: "best = word", indent: 3 }
+      - { id: p4qh, text: "return best", indent: 1 }
+      - { id: e6zr, text: 'print(longest(["ox", "horse", "cat"]))', indent: 0 }
+    distractors:
+      - { id: s1lw, text: "return word" }
+    explanation: "`best` holds the longest word seen so far. It is returned after the loop, at the function's indentation."
+    sections: [functions]
+
+  - id: py-bug-range-sum
+    type: bug_fix
+    prompt: This program should add the numbers 1 to 5 and print 15. Find the wrong line and fix it.
+    codeSnippet: |
+      total = 0
+      for i in range(1, 5):
+          total += i
+      print(total)
+    bugLines: [2]
+    fixes:
+      - |
+        total = 0
+        for i in range(1, 6):
+            total += i
+        print(total)
+      - |
+        total = 0
+        for i in range(6):
+            total += i
+        print(total)
+      - |
+        total = 0
+        for i in range(0, 6):
+            total += i
+        print(total)
+    explanation: "`range` stops before its second number, so `range(1, 5)` ends at 4."
+    sections: [control-flow]
+
+  - id: py-bug-strip-result
+    type: bug_fix
+    prompt: "`name` should hold the text without the spaces around it, so this program prints [ada] and then 3. Find the wrong line and fix it."
+    codeSnippet: |
+      name = "  ada  "
+      name.strip()
+      print("[" + name + "]")
+      print(len(name))
+    bugLines: [2]
+    fixes:
+      - |
+        name = "  ada  "
+        name = name.strip()
+        print("[" + name + "]")
+        print(len(name))
+    explanation: Strings cannot be changed. `strip` returns a new string, so the result has to be kept.
+    sections: [strings-and-files]
+
+  - id: py-bug-sort-returns-none
+    type: bug_fix
+    prompt: This program should print the sorted numbers and then the original list, unchanged. Find the wrong line and fix it.
+    codeSnippet: |
+      original = [3, 1, 2]
+      ordered = original.sort()
+      print(ordered)
+      print(original)
+    bugLines: [2]
+    fixes:
+      - |
+        original = [3, 1, 2]
+        ordered = sorted(original)
+        print(ordered)
+        print(original)
+    explanation: "`list.sort` sorts the list itself and returns None. `sorted` leaves the list alone and returns a new one."
+    sections: [collections]
+
+  - id: py-code-to-celsius
+    type: write_code
+    language: python
+    prompt: Write `to_celsius(f)`, which returns the temperature in Celsius for a temperature in Fahrenheit. Subtract 32, then multiply by 5/9.
+    starterCode: |
+      def to_celsius(f):
+          pass
+    solution: |
+      def to_celsius(f):
+          return (f - 32) * 5 / 9
+    tests:
+      - {
+          id: t1,
+          name: freezing point,
+          kind: call,
+          functionName: to_celsius,
+          args: [32],
+          expected: 0,
+          compare: float,
+        }
+      - {
+          id: t2,
+          name: boiling point,
+          kind: call,
+          functionName: to_celsius,
+          args: [212],
+          expected: 100,
+          compare: float,
+        }
+      - {
+          id: t3,
+          name: the same on both scales,
+          kind: call,
+          functionName: to_celsius,
+          args: [-40],
+          expected: -40,
+          compare: float,
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: The brackets make the subtraction happen before the multiplication.
+    sections: [values-and-operators]
+
+  - id: py-code-count-vowels
+    type: write_code
+    language: python
+    prompt: Write `count_vowels(text)`, which returns how many of the letters a, e, i, o and u are in the text, in upper or lower case.
+    starterCode: |
+      def count_vowels(text):
+          pass
+    solution: |
+      def count_vowels(text):
+          count = 0
+          for letter in text.lower():
+              if letter in "aeiou":
+                  count += 1
+          return count
+    tests:
+      - {
+          id: t1,
+          name: a simple word,
+          kind: call,
+          functionName: count_vowels,
+          args: ["banana"],
+          expected: 3,
+        }
+      - {
+          id: t2,
+          name: empty text,
+          kind: call,
+          functionName: count_vowels,
+          args: [""],
+          expected: 0,
+        }
+      - {
+          id: t3,
+          name: no vowels,
+          kind: call,
+          functionName: count_vowels,
+          args: ["rhythm"],
+          expected: 0,
+        }
+      - {
+          id: t4,
+          name: capital letters count,
+          kind: call,
+          functionName: count_vowels,
+          args: ["Apple TREE"],
+          expected: 4,
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3, t4]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: Lowering the text first means only the five small letters have to be checked.
+    sections: [strings-and-files]
+
+  - id: py-code-evens
+    type: write_code
+    language: python
+    prompt: Write `evens(numbers)`, which returns a new list of the even numbers, in the same order.
+    starterCode: |
+      def evens(numbers):
+          pass
+    solution: |
+      def evens(numbers):
+          return [n for n in numbers if n % 2 == 0]
+    tests:
+      - {
+          id: t1,
+          name: a mix,
+          kind: call,
+          functionName: evens,
+          args: [[1, 2, 3, 4]],
+          expected: [2, 4],
+        }
+      - { id: t2, name: an empty list, kind: call, functionName: evens, args: [[]], expected: [] }
+      - {
+          id: t3,
+          name: nothing even,
+          kind: call,
+          functionName: evens,
+          args: [[7, 9]],
+          expected: [],
+        }
+      - {
+          id: t4,
+          name: zero and negatives,
+          kind: call,
+          functionName: evens,
+          args: [[0, -2, 5]],
+          expected: [0, -2],
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3, t4]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: A number is even when dividing it by 2 leaves no remainder, which is also true of 0 and of negative even numbers.
+    sections: [collections]
+
+  - id: py-code-word-counts
+    type: write_code
+    language: python
+    prompt: Write `word_counts(text)`, which returns a dictionary of how many times each word appears. Words are separated by spaces.
+    starterCode: |
+      def word_counts(text):
+          pass
+    solution: |
+      def word_counts(text):
+          counts = {}
+          for word in text.split():
+              counts[word] = counts.get(word, 0) + 1
+          return counts
+    tests:
+      - {
+          id: t1,
+          name: a repeated word,
+          kind: call,
+          functionName: word_counts,
+          args: ["a b a"],
+          expected: { a: 2, b: 1 },
+        }
+      - {
+          id: t2,
+          name: empty text,
+          kind: call,
+          functionName: word_counts,
+          args: [""],
+          expected: {},
+        }
+      - {
+          id: t3,
+          name: extra spaces,
+          kind: call,
+          functionName: word_counts,
+          args: ["  to   be or not to be "],
+          expected: { to: 2, be: 2, or: 1, not: 1 },
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: "`get(word, 0)` handles a word seen for the first time, and `split()` with no argument ignores extra spaces."
     sections: [collections]

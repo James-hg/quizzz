@@ -102,6 +102,7 @@ questions:
       - { id: c, text: "4.0" }
       - { id: d, text: It does not compile. }
     correctOptionIds: [b]
+    explanation: One operand is a double, so 7 is converted to 7.0 and the division keeps the fraction.
     sections: [types-and-operators]
 
   - id: java-negative-remainder
@@ -165,6 +166,7 @@ questions:
       c++;
       System.out.println(c);
     accepted: ["b"]
+    explanation: A `char` holds a number for its character, and `++` moves to the next one. The variable is still a `char`, so a letter is printed.
     sections: [types-and-operators]
 
   - id: java-cast-truncation
@@ -196,6 +198,7 @@ questions:
       - { id: c, text: do-while }
       - { id: d, text: for-each }
     correctOptionIds: [c]
+    explanation: "`do-while` checks its condition after the body, so the body runs before the first check."
     sections: [control-flow-and-arrays]
 
   - id: java-int-default
@@ -219,6 +222,7 @@ questions:
       - { id: c, text: private }
       - { id: d, text: abstract }
     correctOptionIds: [b]
+    explanation: A `final` class cannot have subclasses. On a method, `final` stops it from being overridden.
     sections: [classes-and-objects]
 
   - id: java-array-declarations
@@ -231,6 +235,7 @@ questions:
       - { id: d, text: "int a = new int[3];" }
       - { id: e, text: "int[3] a;" }
     correctOptionIds: [a, b, c]
+    explanation: The brackets may follow the type or the name, and the right side must be an array. A single `int` cannot hold one, and a declaration cannot give the size in the brackets.
     sections: [control-flow-and-arrays]
 
   - id: java-extends-keyword
@@ -238,6 +243,7 @@ questions:
     prompt: Which keyword makes one class inherit from another?
     accepted: ["extends"]
     caseSensitive: false
+    explanation: "`class Dog extends Animal` makes Dog a subclass of Animal. `implements` is used for interfaces."
     sections: [classes-and-objects]
 
   - id: java-main-method
@@ -245,6 +251,7 @@ questions:
     prompt: What is the name of the method where a Java program starts running?
     accepted: ["main", "main()"]
     caseSensitive: true
+    explanation: Java starts a program in `public static void main(String[] args)`.
     sections: [classes-and-objects]
 
   - id: java-new-keyword
@@ -252,24 +259,28 @@ questions:
     prompt: Which keyword creates a new object?
     accepted: ["new"]
     caseSensitive: false
+    explanation: "`new` creates the object and runs its constructor."
     sections: [classes-and-objects]
 
   - id: java-main-return-type
     type: fill_blank
     prompt: "Complete the entry point: public static ___ main(String[] args)"
     blanks: [["void"]]
+    explanation: "`main` returns nothing, so its return type is `void`."
     sections: [classes-and-objects]
 
   - id: java-string-equals
     type: fill_blank
     prompt: "Complete the call that compares the text of two strings: s1.___(s2)"
     blanks: [["equals"]]
+    explanation: "`equals` compares the characters. `==` on two strings only asks whether they are the same object."
     sections: [strings]
 
   - id: java-try-catch-finally
     type: fill_blank
     prompt: "Complete the statement: try { ... } ___ (Exception e) { ... } ___ { ... }"
     blanks: [["catch"], ["finally"]]
+    explanation: The `catch` block handles the exception, and the `finally` block runs whether or not one was thrown.
     sections: [collections-and-exceptions]
 
   - id: java-null-pointer
@@ -281,6 +292,7 @@ questions:
       - { id: c, text: It throws an IllegalStateException. }
       - { id: d, text: It does not compile. }
     correctOptionIds: [b]
+    explanation: There is no object to call the method on. The code compiles, but fails when it runs.
     sections: [strings]
 
   - id: java-array-bounds
@@ -304,6 +316,7 @@ questions:
       - { id: c, text: HashSet }
       - { id: d, text: Vector }
     correctOptionIds: [c]
+    explanation: A set holds each value at most once, so adding a duplicate changes nothing. Lists and Vector keep every element.
     sections: [collections-and-exceptions]
 
   - id: java-generics-primitive
@@ -327,6 +340,7 @@ questions:
       - { id: c, text: Automatically converting a String to an int. }
       - { id: d, text: Automatically making a method static. }
     correctOptionIds: [a]
+    explanation: For example, `Integer boxed = 5;` wraps the `int` in an `Integer`. Going the other way is called unboxing.
     sections: [types-and-operators]
 
   - id: java-private-access
@@ -338,6 +352,7 @@ questions:
       - { id: c, text: private }
       - { id: d, text: static }
     correctOptionIds: [c]
+    explanation: A `private` member can be used only inside the class that declares it, not by subclasses or other classes.
     sections: [classes-and-objects]
 
   - id: java-static-instance-field
@@ -364,6 +379,7 @@ questions:
       - { id: c, text: A method that calls itself. }
       - { id: d, text: A method declared in an interface. }
     correctOptionIds: [b]
+    explanation: The compiler picks the version by the arguments given. A subclass replacing an inherited method is overriding.
     sections: [classes-and-objects]
 
   - id: java-checked-exceptions
@@ -378,3 +394,152 @@ questions:
     correctOptionIds: [a, c]
     explanation: FileNotFoundException is a subclass of IOException. The others extend RuntimeException.
     sections: [collections-and-exceptions]
+
+  # Reorder the lines and find the bug. Each kind runs from easier to harder.
+
+  - id: java-reorder-minutes
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints `2h 15m`.
+    lines:
+      - { id: q4hz, text: "int total = 135;", indent: 0 }
+      - { id: e8ka, text: "int hours = total / 60;", indent: 0 }
+      - { id: u1wn, text: "int minutes = total % 60;", indent: 0 }
+      - { id: c7fp, text: 'System.out.println(hours + "h " + minutes + "m");', indent: 0 }
+    distractors:
+      - { id: l5dt, text: "int minutes = total - 60;" }
+    indentMatters: false
+    alternatives:
+      - { lineIds: [q4hz, u1wn, e8ka, c7fp] }
+    explanation: "`/` gives the whole hours and `%` the minutes left over."
+    sections: [types-and-operators]
+
+  - id: java-reorder-reverse
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints the word backwards, `avaj`.
+    lines:
+      - { id: z6mv, text: 'String word = "java";', indent: 0 }
+      - { id: n2qj, text: "StringBuilder reversed = new StringBuilder();", indent: 0 }
+      - { id: g9xc, text: "for (int i = word.length() - 1; i >= 0; i--) {", indent: 0 }
+      - { id: a3sr, text: "reversed.append(word.charAt(i));", indent: 1 }
+      - { id: t7be, text: "}", indent: 0 }
+      - { id: k1yd, text: "System.out.println(reversed);", indent: 0 }
+    distractors:
+      - { id: h4uf, text: "for (int i = word.length(); i >= 0; i--) {" }
+    indentMatters: false
+    alternatives:
+      - { lineIds: [n2qj, z6mv, g9xc, a3sr, t7be, k1yd] }
+    explanation: The last character is at `length() - 1`, and the loop runs down to index 0.
+    sections: [strings]
+
+  - id: java-reorder-name-list
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints `Ada` and then `Alan`.
+    lines:
+      - { id: w8pa, text: "List<String> names = new ArrayList<>();", indent: 0 }
+      - { id: d2nk, text: 'names.add("Ada");', indent: 0 }
+      - { id: r6ch, text: 'names.add("Alan");', indent: 0 }
+      - { id: f3vq, text: "for (String name : names) {", indent: 0 }
+      - { id: m9tz, text: "System.out.println(name);", indent: 1 }
+      - { id: p7lw, text: "}", indent: 0 }
+    distractors:
+      - { id: x4om, text: 'names.push("Alan");' }
+    indentMatters: false
+    explanation: The list is created first and keeps the order in which names are added. `ArrayList` has `add`, not `push`.
+    sections: [collections-and-exceptions]
+
+  - id: java-bug-average
+    type: bug_fix
+    prompt: This code should print the average, 3.5. Find the wrong line and fix it.
+    codeSnippet: |
+      int total = 7;
+      int count = 2;
+      double average = total / count;
+      System.out.println(average);
+    bugLines: [3]
+    fixes:
+      - |
+        int total = 7;
+        int count = 2;
+        double average = (double) total / count;
+        System.out.println(average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = (double)total / count;
+        System.out.println(average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total / (double) count;
+        System.out.println(average);
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total * 1.0 / count;
+        System.out.println(average);
+    ignoreIndentation: true
+    explanation: Two ints divide as ints, giving 3, before the result is stored in the double. One side has to be a double.
+    sections: [types-and-operators]
+
+  - id: java-bug-string-compare
+    type: bug_fix
+    prompt: This code should print `confirmed`. Find the wrong line and fix it.
+    codeSnippet: |
+      String typed = new String("yes");
+      if (typed == "yes") {
+          System.out.println("confirmed");
+      } else {
+          System.out.println("cancelled");
+      }
+    bugLines: [2]
+    fixes:
+      - |
+        String typed = new String("yes");
+        if (typed.equals("yes")) {
+            System.out.println("confirmed");
+        } else {
+            System.out.println("cancelled");
+        }
+      - |
+        String typed = new String("yes");
+        if ("yes".equals(typed)) {
+            System.out.println("confirmed");
+        } else {
+            System.out.println("cancelled");
+        }
+    ignoreIndentation: true
+    explanation: "`==` asks whether two names are the same object. `equals` compares the characters."
+    sections: [strings]
+
+  - id: java-bug-constructor
+    type: bug_fix
+    prompt: This program should print `Rex`, but it prints `null`. Find the wrong line and fix it.
+    codeSnippet: |
+      public class Main {
+          static class Dog {
+              String name;
+              Dog(String name) {
+                  name = name;
+              }
+          }
+          public static void main(String[] args) {
+              System.out.println(new Dog("Rex").name);
+          }
+      }
+    bugLines: [5]
+    fixes:
+      - |
+        public class Main {
+            static class Dog {
+                String name;
+                Dog(String name) {
+                    this.name = name;
+                }
+            }
+            public static void main(String[] args) {
+                System.out.println(new Dog("Rex").name);
+            }
+        }
+    ignoreIndentation: true
+    explanation: "Inside the constructor `name` means the parameter, so it was assigned to itself. `this.name` is the field."
+    sections: [classes-and-objects]

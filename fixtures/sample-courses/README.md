@@ -1,12 +1,13 @@
 # Sample courses
 
-A sample course is a checked, ready-made course a student can copy into their account to
+A sample course is a ready-made course a student can copy into their account to
 explore the app ("Explore a sample course"). There is **one per language**: `python`, `java`,
 `c`, `cpp`, `javascript`.
 
-**The content is written and checked by the project owner.** Do not generate it with a model.
-This folder holds only the format, a template, and (once added) the real samples. If it has no
-language folders, the app simply shows no samples.
+**Only the project owner marks content as checked.** An AI agent may add drafts, but never adds
+`provenance` to them, never changes an item that already has it, and never calls a draft checked.
+A draft loads as *needs review* and stays out of practice until it is approved. If this folder has
+no language folders, the app simply shows no samples.
 
 ## Adding a sample
 
@@ -44,7 +45,22 @@ CI runs `npm run samples:validate` on every pull request, so a broken sample can
 | `provenance` | `checkedBy` and `checkedAt` (`YYYY-MM-DD`). Marks an item as checked |
 
 Question types: `mcq_single`, `mcq_multi` (`options` + `correctOptionIds`), `short_answer`,
-`output_prediction` (`accepted`), `fill_blank` (`blanks`). Unknown fields are errors.
+`output_prediction` (`accepted`), `fill_blank` (`blanks`), `parsons` (`lines`, `distractors`,
+`alternatives`), `bug_fix` (`codeSnippet`, `bugLines`, `fixes`) and `write_code` (`solution`,
+`tests`, `referenceCheck`). Unknown fields are errors.
+
+### Exercises
+
+- **`parsons`** (reorder the lines): give every line a short id that says nothing about its place.
+  List in `alternatives` every other order that is just as right, and do not use two lines that
+  read the same: the grader tells lines apart by id.
+- **`bug_fix`**: list in `fixes` each whole program that should count as fixed. Use
+  `ignoreIndentation: true` for languages where indentation does not change the meaning.
+- **`write_code`** (Python, JavaScript, C): `referenceCheck` records that the solution passed every
+  test in the app's runner. Never type it in: save the exercise in the question editor, which runs
+  the solution, and copy what was saved.
+
+Run the programs before adding or checking an exercise, buggy and fixed versions alike.
 
 ## What loading does
 
