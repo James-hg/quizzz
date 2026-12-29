@@ -25,6 +25,12 @@ one. Two places record that.
   `help_events.attempt_id`.
   `source_segment_ids` is a `uuid[]`: Postgres cannot enforce foreign keys on arrays, so ids may
   dangle if a document is deleted; readers should ignore ids that no longer resolve.
+- **`answer_explanations`**: "Why was I wrong?" about one stored attempt, one row per
+  `(attempt_id, disclosure)`. `verdict` is written while a retry is pending and gives nothing
+  away; `full` once the answer is shown. `content` is null only while the model call is running:
+  the row is inserted first to claim the work, so two requests make one call, and is deleted if
+  the call fails. `helpful` is the student's answer to "Did this help?". A `verdict` explanation
+  is also recorded in `help_events` for the retry.
 - **`approved_hints`**: reusable hint text per question revision and level, for when the AI is
   off or failing. Unique per `(revision, level)`; level is a real hint level (not `none`, not
   `solution_revealed`). They are content, so they are deleted with their revision. A question
@@ -102,6 +108,7 @@ Predictions are deliberately not attempts, so nothing that reads attempts can co
 | Table | Written by |
 | --- | --- |
 | `attempts.assistance_level`, `help_events`, `approved_hints` | Tutor service (B5) and hint cache |
+| `answer_explanations` | "Why was I wrong?" (`src/server/tutor/explain.ts`) |
 | `review_states`, `scheduler_policies` | Review scheduler (B2), session planner (B3) |
 | `concepts`, `concept_contrasts`, `question_concepts` | Topic editing and suggestions (C15) |
 | `concept_evidence` | Answer submission (C15), same transaction as the attempt; read by the progress page (E1) |

@@ -290,6 +290,20 @@ Response: `{ help: { id, questionId, pass, action, level, text, citations: [{ se
 - Other errors: `401`, `404` (another user's or missing session), `409 stale_turn` (not the current question, or the student moved on while the answer was generated), `409 session_paused`, `409 session_completed`, `409 no_wrong_answer` (`why_wrong` before any wrong answer on that question).
 - With `Accept: text/event-stream` the validated text is sent as `event: text` chunks and then `event: done` with the same JSON as above. Nothing is sent before the whole answer has been checked, so this does not make the first words arrive sooner.
 
+### "Why was I wrong?"
+
+`POST /api/attempts/:id/explain` (no body) explains one stored answer of the signed-in student. It returns `{ explanation: { id, attemptId, likelyThinking, whyItFails, checkNextTime, citations, sourceSupported, uncertainty?, helpful } }`, private and uncached. The text is AI-generated and not reviewed; the page labels it so. The stored attempt, its grade and its assistance level are only read.
+
+- **When.** Any answer that is wrong or could not be checked, in any session of yours, also long after it ended. What may be said follows what you may already see of that answer. Nothing to see yet (an exam or an end-of-session set still running): `403 help_disabled_in_exam` or `403 help_not_available_yet`. An answer that counts as correct, after any grade change: `409 nothing_to_explain`.
+- **Before a retry** (requeue, wrong first answer): the reply must not give the answer away, no course passage is used, and it is recorded as help with the retry (a `help_events` row for pass 2, `why_wrong`, `next_step_hint`), so the retry counts as answered with help.
+- **Once the answer is shown:** it may refer to the correct answer and cite passages of the course. For code exercises it never writes the solution, a fix or the lines in order, in any state.
+- **What the model is given:** the question, your answer, what differs (as under "what was wrong"), up to two earlier wrong answers to the same question, and course passages. No name, email or id. All of it is marked as data, not instructions.
+- **Checks on the reply:** it must have the three parts, pass the same leak checks as tutor help, and name choices by their text, never by a letter. Otherwise `502 ai_invalid_output` and nothing is stored.
+- **Stored, one per answer and level.** Asking again returns the same text without a model call or quota, also with AI off. Two requests at once make one call: the second waits for the first.
+- Errors: `401`, `404` (not your answer), and, when a new explanation is needed, the AI errors (`503 ai_unavailable`, `403 consent_required`, `429`, `502`, `504`).
+
+`PATCH /api/attempts/:id/explain` `{ explanationId, helpful }` records the answer to "Did this help?" (it can be changed). `404` unless the explanation belongs to that answer of yours.
+
 ## AI consent
 
 Every model call needs the signed-in user to have accepted the current AI data notice. Without it the route returns `403 consent_required` with `error.details.noticeVersion`, before any quota is used or the provider is called. Order of checks for AI routes: `401` signed out, `503 ai_unavailable` when AI is off, then `403 consent_required`. Saving proposals, editing and practice never need consent. A reviewed tutor hint is also not blocked, but a request that would call the model (including after a failed hint) is.
