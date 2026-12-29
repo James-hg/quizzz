@@ -78,6 +78,7 @@ questions:
       - { id: c, text: "<ostream.h>" }
       - { id: d, text: "<string>" }
     correctOptionIds: [a]
+    explanation: "`<iostream>` declares the standard streams, including `std::cout` and `std::cin`."
     sections: [types-and-operators]
 
   - id: cpp-char-literal-size
@@ -101,6 +102,7 @@ questions:
       - { id: c, text: "4" }
       - { id: d, text: "3.0" }
     correctOptionIds: [a]
+    explanation: Both operands are ints, so the fraction is dropped before the result is printed.
     sections: [types-and-operators]
 
   - id: cpp-reference-declaration
@@ -112,6 +114,7 @@ questions:
       - { id: c, text: "int r = &x;" }
       - { id: d, text: "ref int r = x;" }
     correctOptionIds: [b]
+    explanation: In a declaration, `&` after the type makes a reference. In an expression, `&x` is the address of `x`, which suits a pointer.
     sections: [references-and-pointers]
 
   - id: cpp-vector-fill-constructor
@@ -123,6 +126,7 @@ questions:
       - { id: c, text: "A vector with the two elements 3 and 7" }
       - { id: d, text: "A vector with a capacity of 3 and no elements" }
     correctOptionIds: [a]
+    explanation: With round brackets the first number is the count and the second the value. `{3, 7}` would give the two elements 3 and 7.
     sections: [standard-library]
 
   - id: cpp-reference-alias
@@ -134,6 +138,7 @@ questions:
       r = 5;
       std::cout << a << "\n";
     accepted: ["5"]
+    explanation: "`r` is another name for `a`, so assigning to `r` changes `a`."
     sections: [references-and-pointers]
 
   - id: cpp-vector-push-back
@@ -144,6 +149,7 @@ questions:
       v.push_back(4);
       std::cout << v.size() << " " << v.back() << "\n";
     accepted: ["4 4"]
+    explanation: "`push_back` adds 4 to the end, so there are four elements and the last is 4."
     sections: [standard-library]
 
   - id: cpp-string-mutation
@@ -154,6 +160,7 @@ questions:
       s[0] = 'J';
       std::cout << s << "\n";
     accepted: ["Jello"]
+    explanation: A `std::string` can be changed in place, and index 0 is its first character.
     sections: [standard-library]
 
   - id: cpp-lambda-capture-by-value
@@ -174,6 +181,7 @@ questions:
     codeSnippet: |
       std::cout << 1 / 2.0 << "\n";
     accepted: ["0.5"]
+    explanation: "`2.0` is a double, so 1 is converted and the fraction is kept."
     sections: [types-and-operators]
 
   - id: cpp-range-for
@@ -207,6 +215,7 @@ questions:
       - { id: c, text: It must be released manually with delete. }
       - { id: d, text: It can only point to arrays. }
     correctOptionIds: [b]
+    explanation: Only one `unique_ptr` owns the object. It can be moved to another, and it deletes the object when it is destroyed.
     sections: [memory-and-raii]
 
   - id: cpp-raii
@@ -222,6 +231,7 @@ questions:
       - { id: c, text: Reading all input before allocating memory. }
       - { id: d, text: Reusing allocated objects instead of creating new ones. }
     correctOptionIds: [a]
+    explanation: The constructor acquires the resource and the destructor releases it, so it is released even when an exception is thrown.
     sections: [memory-and-raii]
 
   - id: cpp-override-keyword
@@ -233,6 +243,7 @@ questions:
       - { id: c, text: virtual }
       - { id: d, text: explicit }
     correctOptionIds: [b]
+    explanation: With `override`, a mistake such as a different parameter list is a compile error instead of a new, unrelated function.
     sections: [classes]
 
   - id: cpp-pure-virtual
@@ -244,6 +255,7 @@ questions:
       - { id: c, text: It makes f run at compile time. }
       - { id: d, text: It makes f private. }
     correctOptionIds: [b]
+    explanation: "`= 0` makes the function pure virtual. The class cannot be instantiated, and a derived class must override the function to be usable."
     sections: [classes]
 
   - id: cpp-containers
@@ -256,6 +268,7 @@ questions:
       - { id: d, text: std::mutex }
       - { id: e, text: std::thread }
     correctOptionIds: [a, b, c]
+    explanation: "`vector`, `map` and `unordered_set` hold elements. `mutex` and `thread` are tools for concurrency."
     sections: [standard-library]
 
   - id: cpp-struct-default-access
@@ -279,6 +292,7 @@ questions:
       - { id: c, text: It can only be called once. }
       - { id: d, text: It is evaluated at compile time. }
     correctOptionIds: [b]
+    explanation: The compiler stops a `const` member function from changing the object's ordinary members.
     sections: [classes]
 
   - id: cpp-non-overloadable-operator
@@ -290,6 +304,7 @@ questions:
       - { id: c, text: "::" }
       - { id: d, text: "()" }
     correctOptionIds: [c]
+    explanation: The scope operator `::` works on names, not values, and the language does not let it be redefined.
     sections: [classes]
 
   - id: cpp-auto-keyword
@@ -297,6 +312,7 @@ questions:
     prompt: Which keyword lets the compiler deduce a variable's type from its initializer?
     accepted: ["auto"]
     caseSensitive: false
+    explanation: With `auto x = 5;` the compiler sees that the initializer is an `int` and gives `x` that type.
     sections: [types-and-operators]
 
   - id: cpp-cout
@@ -304,6 +320,7 @@ questions:
     prompt: "What is the name of the standard output stream object (without the std:: prefix)?"
     accepted: ["cout", "std::cout"]
     caseSensitive: true
+    explanation: "`std::cout` is the standard output stream, and `<<` sends values to it."
     sections: [types-and-operators]
 
   - id: cpp-shared-ptr
@@ -311,24 +328,28 @@ questions:
     prompt: Which smart pointer type allows several owners to share one object through reference counting?
     accepted: ["shared_ptr", "std::shared_ptr"]
     caseSensitive: true
+    explanation: A `shared_ptr` counts its owners and deletes the object when the last one goes away.
     sections: [memory-and-raii]
 
   - id: cpp-push-back
     type: fill_blank
     prompt: "Complete the call that appends 5 to the end of the vector: v.___(5);"
     blanks: [["push_back", "emplace_back"]]
+    explanation: "`push_back` appends a value to the end. `emplace_back` builds the element in place and also works here."
     sections: [standard-library]
 
   - id: cpp-destructor-syntax
     type: fill_blank
     prompt: "Complete the destructor declaration for class Foo: ___Foo();"
     blanks: [["~"]]
+    explanation: A destructor has the class's name with `~` in front. It runs when the object is destroyed.
     sections: [classes]
 
   - id: cpp-template-parameter
     type: fill_blank
     prompt: "Complete the template: template <___ T> T add(T a, T b) { return a + b; }"
     blanks: [["typename", "class"]]
+    explanation: "`typename` and `class` mean the same here: `T` stands for a type chosen when the template is used."
     sections: [classes]
 
   - id: cpp-std-move
@@ -343,6 +364,7 @@ questions:
       - { id: c, text: It copies x to the heap. }
       - { id: d, text: It deletes x. }
     correctOptionIds: [b]
+    explanation: "`std::move` moves nothing by itself. The move happens only if a move constructor or move assignment receives the result."
     sections: [memory-and-raii]
 
   - id: cpp-reference-and-pointer
@@ -370,6 +392,7 @@ questions:
       - { id: c, text: A reference can be reassigned to another object, a pointer cannot. }
       - { id: d, text: They are identical in every respect. }
     correctOptionIds: [b]
+    explanation: A reference is bound to one object when it is created and stays bound. A pointer can be null and can be pointed elsewhere.
     sections: [references-and-pointers]
 
   - id: cpp-compile-errors
@@ -383,3 +406,161 @@ questions:
     correctOptionIds: [a, b, c]
     explanation: A const variable cannot be assigned, a reference needs an initializer, and auto needs an initializer to deduce from. A null pointer is valid.
     sections: [types-and-operators, references-and-pointers]
+
+  # Reorder the lines and find the bug. Each kind runs from easier to harder.
+
+  - id: cpp-reorder-reference
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints 15.
+    lines:
+      - { id: s3hn, text: "int score = 10;", indent: 0 }
+      - { id: j7dq, text: "int &alias = score;", indent: 0 }
+      - { id: v1mc, text: "alias += 5;", indent: 0 }
+      - { id: o9ka, text: 'std::cout << score << "\n";', indent: 0 }
+    distractors:
+      - { id: e5xr, text: "int alias = score;" }
+    indentMatters: false
+    explanation: A reference is another name for the same variable, so adding to it changes `score`.
+    sections: [references-and-pointers]
+
+  - id: cpp-reorder-sort
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so the program prints `123`.
+    lines:
+      - { id: w2tf, text: "std::vector<int> v = {3, 1, 2};", indent: 0 }
+      - { id: h6pb, text: "std::sort(v.begin(), v.end());", indent: 0 }
+      - { id: c4zn, text: "for (int x : v) {", indent: 0 }
+      - { id: r8ue, text: "std::cout << x;", indent: 1 }
+      - { id: a1ly, text: "}", indent: 0 }
+      - { id: q5gk, text: 'std::cout << "\n";', indent: 0 }
+    distractors:
+      - { id: m9vs, text: "std::sort(v);" }
+    indentMatters: false
+    explanation: "`std::sort` takes the start and the end of the range. It sorts the vector in place before the loop reads it."
+    sections: [standard-library]
+
+  - id: cpp-reorder-unique-ptr
+    type: parsons
+    prompt: These lines belong inside `main`. Put them in order so ownership moves and the program prints `moved 7`.
+    lines:
+      - { id: f7wd, text: "auto p = std::make_unique<int>(7);", indent: 0 }
+      - { id: n3cj, text: "auto q = std::move(p);", indent: 0 }
+      - { id: t9ax, text: 'if (!p) std::cout << "moved ";', indent: 0 }
+      - { id: k2rm, text: 'std::cout << *q << "\n";', indent: 0 }
+    distractors:
+      - { id: u6eh, text: "auto q = p;" }
+    indentMatters: false
+    explanation: A `unique_ptr` cannot be copied. After the move `p` is empty and `q` owns the number.
+    sections: [memory-and-raii]
+
+  - id: cpp-bug-average
+    type: bug_fix
+    prompt: This code should print the average, 3.5. Find the wrong line and fix it.
+    codeSnippet: |
+      int total = 7;
+      int count = 2;
+      double average = total / count;
+      std::cout << average << "\n";
+    bugLines: [3]
+    fixes:
+      - |
+        int total = 7;
+        int count = 2;
+        double average = static_cast<double>(total) / count;
+        std::cout << average << "\n";
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total / static_cast<double>(count);
+        std::cout << average << "\n";
+      - |
+        int total = 7;
+        int count = 2;
+        double average = total * 1.0 / count;
+        std::cout << average << "\n";
+      - |
+        int total = 7;
+        int count = 2;
+        double average = (double)total / count;
+        std::cout << average << "\n";
+    ignoreIndentation: true
+    explanation: Two ints divide as ints, giving 3, before the result is stored in the double. One side has to be a double.
+    sections: [types-and-operators]
+
+  - id: cpp-bug-reference-parameter
+    type: bug_fix
+    prompt: This program should print 5. Find the wrong line and fix it.
+    codeSnippet: |
+      void addOne(int n) {
+          n += 1;
+      }
+
+      int main() {
+          int x = 4;
+          addOne(x);
+          std::cout << x << "\n";
+      }
+    bugLines: [1]
+    fixes:
+      - |
+        void addOne(int &n) {
+            n += 1;
+        }
+
+        int main() {
+            int x = 4;
+            addOne(x);
+            std::cout << x << "\n";
+        }
+      - |
+        void addOne(int& n) {
+            n += 1;
+        }
+
+        int main() {
+            int x = 4;
+            addOne(x);
+            std::cout << x << "\n";
+        }
+    ignoreIndentation: true
+    explanation: The parameter was a copy of `x`. A reference parameter is `x` itself.
+    sections: [references-and-pointers]
+
+  - id: cpp-bug-loop-copy
+    type: bug_fix
+    prompt: This code should multiply every number by 10 and print `10 20 30`. Find the wrong line and fix it.
+    codeSnippet: |
+      std::vector<int> v = {1, 2, 3};
+      for (int x : v) {
+          x *= 10;
+      }
+      for (int x : v) std::cout << x << " ";
+    bugLines: [2]
+    fixes:
+      - |
+        std::vector<int> v = {1, 2, 3};
+        for (int &x : v) {
+            x *= 10;
+        }
+        for (int x : v) std::cout << x << " ";
+      - |
+        std::vector<int> v = {1, 2, 3};
+        for (int& x : v) {
+            x *= 10;
+        }
+        for (int x : v) std::cout << x << " ";
+      - |
+        std::vector<int> v = {1, 2, 3};
+        for (auto &x : v) {
+            x *= 10;
+        }
+        for (int x : v) std::cout << x << " ";
+      - |
+        std::vector<int> v = {1, 2, 3};
+        for (auto& x : v) {
+            x *= 10;
+        }
+        for (int x : v) std::cout << x << " ";
+    ignoreIndentation: true
+    explanation: "`int x` is a copy of each element, so the vector never changed. A reference changes the element itself."
+    sections: [standard-library]
