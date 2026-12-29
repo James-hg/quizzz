@@ -10,6 +10,7 @@ export type DetectedQuestion = {
   originalPrompt?: string;
   options: { text: string; isCorrect: boolean }[];
   anchor: ExtractAnchor;
+  explanation?: string;
   /** The first usable image (an extractor asset id) found with this question. */
   imageAssetId?: string;
   /** Images beyond the first, which are not imported. */

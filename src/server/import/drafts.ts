@@ -98,6 +98,7 @@ export function buildDraftItems(result: ExtractResult, detected: DetectedQuestio
       ...(question.image ? { image: question.image } : {}),
       options,
       correctOptionIds,
+      ...(question.explanation ? { explanation: question.explanation.slice(0, 10_000) } : {}),
     };
     const parsed = draftQuestionPayloadSchema.safeParse(payload);
     if (!parsed.success) {
@@ -197,7 +198,7 @@ export async function prepareDraft(
       message: extractorName.startsWith("source-")
         ? "Code files are imported as material to cite and study from, not as questions. The code is never run."
         : extractorName === "text"
-          ? "Plain text cannot mark which answer is right, so this file is imported as material, not questions. Use Markdown with the answer in **bold** to import questions."
+          ? 'Plain text cannot mark which answer is right, so this file is imported as material, not questions. Use Markdown with the answer in **bold** or an "Answer: B" line to import questions.'
           : "Questions cannot be detected automatically in this format yet.",
     });
   } else if (built.items.length === 0) {
