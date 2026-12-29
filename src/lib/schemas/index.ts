@@ -20,3 +20,4 @@ export * from "./guided";
 export * from "./lessons";
 export * from "./reports";
 export * from "./feedback";
+export * from "./explanation";
