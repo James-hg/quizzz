@@ -13,7 +13,7 @@ function paragraphIndex(anchor: ExtractAnchor): number | undefined {
 }
 
 /**
- * Adapts the multiple-choice detector (Word, and Markdown lists with **bold** answers) to the import pipeline. Every block from the stem
+ * Adapts the multiple-choice detector (Word, Markdown, PDF and slides) to the import pipeline. Every block from the stem
  * to the last option (including wrapped lines) becomes a source reference for the question.
  */
 export function detectDocxQuestions(result: ExtractResult): Detection {
@@ -50,6 +50,7 @@ export function detectDocxQuestions(result: ExtractResult): Detection {
       originalPrompt: question.originalPrompt,
       options: question.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect })),
       anchor: question.anchor,
+      ...(question.explanation ? { explanation: question.explanation } : {}),
       blockIds,
       warnings: question.warnings,
       ...(usable ? { imageAssetId: usable.id } : {}),

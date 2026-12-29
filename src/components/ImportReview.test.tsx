@@ -328,3 +328,15 @@ describe("Warnings, sources and retry", () => {
     await waitFor(() => expect(screen.getByText("Reading your file")).toBeInTheDocument());
   });
 });
+
+describe("answers the document did not settle", () => {
+  it("shows the explanation read with a question, so it is not approved unseen", () => {
+    view(draft([item("i1", 0, { prompt: "Why?", explanation: "An empty list has no items." })]));
+    expect(screen.getByText("An empty list has no items.", { exact: false })).toBeTruthy();
+  });
+
+  it("does not claim the document marked nothing when the marks were refused", () => {
+    view(draft([item("i1", 0, { prompt: "Which?", correctOptionIds: [] })]));
+    expect(screen.getByText(/No correct answer is set\./)).toBeTruthy();
+  });
+});
