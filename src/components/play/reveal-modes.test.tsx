@@ -2,9 +2,16 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AnswerResult, PlayItem, PlayQuestion, PlaySession } from "@/lib/client/types";
+import type {
+  AnswerResult,
+  CorrectAnswer,
+  PlayItem,
+  PlayQuestion,
+  PlayResponse,
+  PlaySession,
+} from "@/lib/client/types";
 import { PlayScreen } from "./PlayScreen";
-import { describeCorrect, describeResponse } from "./review";
+import { describeCorrect, describeResponse, ResultsReview } from "./review";
 import { initialState, playReducer, summarize } from "./state";
 import { result, results, session } from "./test-helpers";
 
@@ -316,6 +323,50 @@ describe("reducer", () => {
     });
     expect(next.session.progress).toEqual({ total: 3, answered: 1, removed: 0, retries: 1 });
     expect(next.phase).toBe("feedback");
+  });
+});
+
+describe("review layout", () => {
+  const reviewed = (response: PlayResponse, correctAnswer: CorrectAnswer) => {
+    const base = finished("end");
+    const [first] = base.items;
+    if (first?.status !== "answered") throw new Error("expected an answered item");
+    const items = [{ ...first, result: { ...first.result, response, correctAnswer } }];
+    return render(<ResultsReview items={items} />);
+  };
+  const blocks = (container: HTMLElement) =>
+    [...container.querySelectorAll("pre.code")].map((pre) => pre.textContent);
+
+  it("keeps the lines of answers that have several, and shows each alternative apart", () => {
+    const { container } = reviewed(
+      { kind: "text", text: "1\n  2\n" },
+      { kind: "text", accepted: ["1\n2", "one\ntwo"] },
+    );
+    expect(blocks(container)).toEqual(["1\n  2", "1\n2", "one\ntwo"]);
+  });
+
+  it("says which tests passed beside the code, not in it", () => {
+    const { container } = reviewed(
+      {
+        kind: "code_run",
+        code: "def f():\n    return 1",
+        results: [{ testId: "t", passed: false }],
+        runnerVersion: "v1",
+      },
+      { kind: "reference", solution: "def f():\n    return 2" },
+    );
+    expect(blocks(container)).toEqual(["def f():\n    return 1", "def f():\n    return 2"]);
+    expect(container).toHaveTextContent("Your answer: 0 of 1 tests passed");
+  });
+
+  it("leaves an answer of one line beside its label", () => {
+    const { container } = reviewed(
+      { kind: "text", text: "len" },
+      { kind: "code_fix", bugLines: [3], fixes: ["total = 0"] },
+    );
+    expect(blocks(container)).toEqual([]);
+    expect(container).toHaveTextContent("Your answer: len");
+    expect(container).toHaveTextContent("Correct answer: Line 3: total = 0");
   });
 });
 
