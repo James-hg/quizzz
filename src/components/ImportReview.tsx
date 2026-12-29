@@ -428,10 +428,15 @@ function ImportItemCard({
               );
             })}
           </ul>
+          {payload.explanation ? (
+            <p className="small muted" style={{ marginTop: "0.5rem", whiteSpace: "pre-wrap" }}>
+              <strong>Explanation:</strong> {payload.explanation}
+            </p>
+          ) : null}
           {unresolved ? (
             <p className="hint" style={{ marginTop: "0.5rem" }}>
-              No answer was marked in the document. Edit the question to choose one, or accept it as
-              is: it will be added excluded until you set an answer.
+              No correct answer is set. Edit the question to choose one, or accept it as is: it will
+              be added excluded until you set an answer.
             </p>
           ) : null}
           {item.sources.length > 0 ? (
