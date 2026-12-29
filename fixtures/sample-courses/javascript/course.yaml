@@ -486,6 +486,11 @@ questions:
         for (let i = 0; i < names.length; i++) {
           console.log(names[i]);
         }
+      - |
+        const names = ["Ada", "Alan"];
+        for (let i = 0; i <= names.length - 1; i++) {
+          console.log(names[i]);
+        }
     ignoreIndentation: true
     explanation: The last index is `length - 1`. With `<=` the loop also reads `names[2]`, which is undefined.
     sections: [arrays-and-objects]

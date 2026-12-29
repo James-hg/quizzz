@@ -478,17 +478,19 @@ questions:
 
   - id: py-bug-strip-result
     type: bug_fix
-    prompt: This program should remove the spaces around the name and print [ada]. Find the wrong line and fix it.
+    prompt: "`name` should hold the text without the spaces around it, so this program prints [ada] and then 3. Find the wrong line and fix it."
     codeSnippet: |
       name = "  ada  "
       name.strip()
       print("[" + name + "]")
+      print(len(name))
     bugLines: [2]
     fixes:
       - |
         name = "  ada  "
         name = name.strip()
         print("[" + name + "]")
+        print(len(name))
     explanation: Strings cannot be changed. `strip` returns a new string, so the result has to be kept.
     sections: [strings-and-files]
 
