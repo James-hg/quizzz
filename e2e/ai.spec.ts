@@ -53,17 +53,18 @@ test("AI help asks first; declining keeps studying, accepting shows the model's 
 test("a wrong answer can be explained, after the question and in the results", async ({ page }) => {
   // As narrow as the smallest phones, with a word too long to wrap on its own.
   await page.setViewportSize({ width: 320, height: 800 });
-  const why = `The loop multiplies each number: ${"x".repeat(200)}`;
+  const why = `A list has no method of that name: ${"x".repeat(200)}`;
   await modelSays(page, why);
   await signUp(page);
-  const { setId } = await seedSet(page);
+  const courseId = await createCourse(page);
+  const { setId } = await createSet(page, courseId, [shortQuestion]);
   const { session } = await post<{ session: { id: string } }>(page, "/api/sessions", {
     questionSetId: setId,
     mode: "quiz",
     revealMode: "each",
   });
   await page.goto(`/question-sets/${setId}/play/${session.id}`);
-  await page.getByRole("radio", { name: "1 2 3" }).check();
+  await page.getByLabel("Your answer").fill("size");
   await page.getByRole("button", { name: "Submit answer" }).click();
   await expect(page.getByText("✗ Not quite")).toBeVisible();
 
