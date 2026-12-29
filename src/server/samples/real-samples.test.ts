@@ -77,6 +77,15 @@ describe("bundled sample courses", () => {
         }
       });
 
+      it("has reorder, find-the-bug and, where code runs, write-code exercises", () => {
+        const count = (type: string) => questions.filter((q) => q.content.type === type).length;
+        expect(count("parsons")).toBeGreaterThanOrEqual(3);
+        expect(count("bug_fix")).toBeGreaterThanOrEqual(3);
+        if (["python", "javascript", "c"].includes(sample.course.course.language)) {
+          expect(count("write_code")).toBeGreaterThanOrEqual(4);
+        }
+      });
+
       it("accepts every listed order and fix, and not the unchanged buggy code", () => {
         for (const q of questions) {
           const content = q.content;
