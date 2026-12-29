@@ -58,6 +58,7 @@ export function toOwnerView(
     // Type-specific content (Parsons lines, ...). The owner may see it all: it is their question.
     exercise: revision.exercise ?? null,
     explanation: revision.explanation,
+    answerNotes: revision.answerNotes,
     origin: revision.origin,
     evidenceStatus: revision.evidenceStatus,
     image,
@@ -333,6 +334,7 @@ export async function shuffleOptions(
     options: shuffled(current.options, random),
     answerKey: current.answerKey,
     exercise: current.exercise,
+    answerNotes: current.answerNotes,
     // Shuffling changes order only: it must not change where the question came from.
     origin: current.origin,
     evidenceStatus: current.evidenceStatus,

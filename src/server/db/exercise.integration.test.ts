@@ -42,7 +42,7 @@ const mcq = {
 describe("question_revisions.exercise", () => {
   it("stores null for types without exercise content", async () => {
     const q = await question();
-    const revision = await addRevision(tx(), q.id, { ...mcq, exercise: null });
+    const revision = await addRevision(tx(), q.id, { ...mcq, exercise: null, answerNotes: null });
     const [row] = await tx()
       .select({ exercise: questionRevisions.exercise })
       .from(questionRevisions)
@@ -54,7 +54,7 @@ describe("question_revisions.exercise", () => {
     const q = await question();
     // Multiple choice has no exercise content, so anything here is a bug, not data to keep.
     await expect(
-      addRevision(tx(), q.id, { ...mcq, exercise: { lines: ["print(1)"] } }),
+      addRevision(tx(), q.id, { ...mcq, exercise: { lines: ["print(1)"] }, answerNotes: null }),
     ).rejects.toThrow();
   });
 });

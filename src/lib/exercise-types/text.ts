@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wrongAnswersSchema } from "@/lib/schemas/answer-notes";
 import {
   baseContent,
   commonColumns,
@@ -21,6 +22,7 @@ const textContent = <T extends "short_answer" | "output_prediction">(
     nearMiss: z.boolean().optional(),
     /** Output prediction: trailing spaces and blank lines must match too. */
     exactWhitespace: z.boolean().optional(),
+    wrongAnswers: wrongAnswersSchema.optional(),
   });
 
 export const shortAnswerContent = textContent("short_answer", false);
@@ -52,6 +54,7 @@ function textType<T extends "short_answer" | "output_prediction">(
         ...(content.exactWhitespace ? { exactWhitespace: true } : {}),
       },
       exercise: null,
+      answerNotes: content.wrongAnswers?.length ? { answers: content.wrongAnswers } : null,
     }),
     toContentInput: (revision) => {
       const key = revision.answerKey;
@@ -62,6 +65,9 @@ function textType<T extends "short_answer" | "output_prediction">(
             caseSensitive: key.caseSensitive,
             nearMiss: key.nearMiss ?? false,
             exactWhitespace: key.exactWhitespace ?? false,
+            ...(revision.answerNotes?.answers
+              ? { wrongAnswers: revision.answerNotes.answers }
+              : {}),
           }
         : { ...commonInput(revision), accepted: [] };
     },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { choiceNotesSchema, type AnswerNotes } from "@/lib/schemas/answer-notes";
 import { optionSchema } from "@/lib/schemas/options";
 import { baseContent, commonColumns, commonInput, defineExerciseType } from "./shared";
 
@@ -49,6 +50,7 @@ export const mcqSingleContent = z
     ...baseContent,
     options: optionList,
     correctOptionIds: z.array(z.string().min(1)),
+    choiceNotes: choiceNotesSchema.optional(),
   })
   .superRefine((v, ctx) => checkCorrectIds(v, ctx, true));
 
@@ -58,10 +60,21 @@ export const mcqMultiContent = z
     ...baseContent,
     options: optionList,
     correctOptionIds: z.array(z.string().min(1)),
+    choiceNotes: choiceNotesSchema.optional(),
   })
   .superRefine((v, ctx) => checkCorrectIds(v, ctx, false));
 
 type McqContent = z.infer<typeof mcqSingleContent> | z.infer<typeof mcqMultiContent>;
+
+/** Only wrong choices that still exist keep a note. */
+function notesFor(content: McqContent): AnswerNotes | null {
+  const correct = new Set(content.correctOptionIds);
+  const choices = content.options.flatMap((o) => {
+    const note = content.choiceNotes?.[o.id];
+    return note && !correct.has(o.id) ? [[o.id, note] as const] : [];
+  });
+  return choices.length ? { choices: Object.fromEntries(choices) } : null;
+}
 
 function mcq<T extends "mcq_single" | "mcq_multi">(
   type: T,
@@ -82,6 +95,7 @@ function mcq<T extends "mcq_single" | "mcq_multi">(
       options: content.options,
       answerKey: { kind: "options", correctOptionIds: content.correctOptionIds },
       exercise: null,
+      answerNotes: notesFor(content),
     }),
     toContentInput: (revision) => ({
       ...commonInput(revision),
@@ -89,6 +103,7 @@ function mcq<T extends "mcq_single" | "mcq_multi">(
       // An unresolved import has no correct ids yet: validation fails until the owner sets them.
       correctOptionIds:
         revision.answerKey.kind === "options" ? revision.answerKey.correctOptionIds : [],
+      ...(revision.answerNotes?.choices ? { choiceNotes: revision.answerNotes.choices } : {}),
     }),
     responseProblem: (revision, response) => {
       if (response.kind !== "options") return "Choose from the listed options.";

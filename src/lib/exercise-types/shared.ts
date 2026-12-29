@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnswerKey } from "@/lib/schemas/answer-key";
+import type { AnswerNotes } from "@/lib/schemas/answer-notes";
 import type { Option } from "@/lib/schemas/options";
 import type { QuestionResponse } from "@/lib/schemas/response";
 
@@ -42,13 +43,15 @@ export type RevisionColumns = {
    * Null for types that need nothing beyond the prompt, code snippet and options.
    */
   exercise: unknown;
+  /** Notes about wrong answers. Server-only, like the answer key. */
+  answerNotes: AnswerNotes | null;
 };
 
 /** What a revision needs for the per-type rules below. Never sent to the browser as is. */
 export type RevisionLike = Pick<
   RevisionColumns,
   "type" | "options" | "answerKey" | "exercise" | "codeSnippet"
->;
+> & { answerNotes?: AnswerNotes | null };
 
 export type PlayContext = { seed: string };
 
@@ -111,6 +114,8 @@ export function commonColumns(content: {
     prompt: content.prompt,
     codeSnippet: content.codeSnippet ?? null,
     explanation: content.explanation ?? null,
+    // The types that take notes overwrite this.
+    answerNotes: null as AnswerNotes | null,
   };
 }
 

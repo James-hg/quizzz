@@ -143,6 +143,7 @@ describe("the order of a session item", () => {
       options,
       answerKey: { kind: "options", correctOptionIds: ["c"] },
       exercise: null,
+      answerNotes: null,
       origin: "ai_proposed",
       evidenceStatus: "generated_unreviewed",
       createdBy: alice.id,

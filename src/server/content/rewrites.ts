@@ -69,6 +69,7 @@ export function contentOf(view: OwnerQuestion): QuestionContent {
       explanation: view.explanation,
       options: view.options,
       answerKey: view.answerKey,
+      answerNotes: view.answerNotes,
     } as RevisionColumns),
   );
   if (!parsed.success || view.answerKey.kind === "unresolved") {
