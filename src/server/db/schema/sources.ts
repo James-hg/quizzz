@@ -36,6 +36,8 @@ export const sourceDocuments = pgTable(
     sha256: text("sha256").notNull(),
     extractionStatus: text("extraction_status").notNull().default("pending"),
     revision: integer("revision").notNull().default(1),
+    /** When the student removed the stored file and its passages. The row and filename stay. */
+    fileRemovedAt: timestamp("file_removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
