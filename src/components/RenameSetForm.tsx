@@ -56,9 +56,7 @@ export function RenameSetForm({
         </button>
         <ConfirmButton label="Delete question set" onConfirm={remove} />
       </div>
-      <p className="hint">
-        A set with study history cannot be deleted; exclude its questions instead.
-      </p>
+      <p className="hint">A set with study history cannot be deleted; archive it instead.</p>
     </form>
   );
 }

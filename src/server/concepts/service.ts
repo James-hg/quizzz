@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or, sql, isNull } from "drizzle-orm";
 import type { CreateConceptInput, CreateContrastInput, UpdateConceptInput } from "@/lib/schemas";
 import { assertOwnsCourse, assertOwnsQuestion } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
@@ -463,6 +463,7 @@ export async function questionsForTagging(db: Database, userId: string, courseId
       and(
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
         eq(questions.status, "active"),
       ),
     )

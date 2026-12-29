@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { PLAY_BLOCKING_EVIDENCE } from "@/lib/playability";
-import { assertOwnsQuestion } from "@/server/auth/ownership";
+import { assertOwnsCourse, assertOwnsQuestion } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import {
   attempts,
@@ -27,8 +27,11 @@ import { nextLevel, startLevel } from "./policy";
 
 type ActivityRow = typeof guidedActivities.$inferSelect;
 
-/** Questions of the course that are playable now, with the topics each is tagged with. */
-async function courseQuestions(db: Database, userId: string, courseId: string) {
+/**
+ * Questions of the course that are playable now, with the topics each is tagged with. Archived
+ * sets are left out, except `keepSetId`: the set the student is working in can still help them.
+ */
+async function courseQuestions(db: Database, userId: string, courseId: string, keepSetId?: string) {
   const rows = await db
     .select({
       id: questions.id,
@@ -43,6 +46,9 @@ async function courseQuestions(db: Database, userId: string, courseId: string) {
       and(
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        keepSetId
+          ? or(isNull(questionSets.archivedAt), eq(questionSets.id, keepSetId))
+          : isNull(questionSets.archivedAt),
         eq(questions.status, "active"),
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
       ),
@@ -221,9 +227,9 @@ export async function startGuided(
   userId: string,
   questionId: string,
 ): Promise<GuidedStart> {
-  await assertOwnsQuestion(db, userId, questionId);
+  const asked = await assertOwnsQuestion(db, userId, questionId);
   const courseId = await courseOf(db, questionId);
-  const pool = await courseQuestions(db, userId, courseId);
+  const pool = await courseQuestions(db, userId, courseId, asked.questionSetId);
   const pending = await pendingQuestions(db, userId, courseId);
   const source = pool.find((q) => q.id === questionId);
   if (!source) return { available: false, reason: NO_EXAMPLE };
@@ -493,6 +499,9 @@ export async function followUpQuestion(db: Database, userId: string, activityId:
   if (activity.status !== "completed") {
     throw conflict("Finish the example first.", "activity_active");
   }
+  // A follow-up is a new session, and an archived course gets none.
+  const course = await assertOwnsCourse(db, userId, activity.courseId);
+  if (course.archivedAt) return null;
   const pool = await courseQuestions(db, userId, activity.courseId);
   const pending = await pendingQuestions(db, userId, activity.courseId);
   const example = pool.find((q) => q.id === activity.questionId);

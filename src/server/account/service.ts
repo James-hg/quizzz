@@ -21,7 +21,8 @@ const identifier = (name: string) => sql.identifier(name);
 async function storageKeys(db: Database, userId: string): Promise<string[]> {
   const rows = await rowsOf(
     db,
-    sql`select storage_key from source_documents where owner_id = ${userId}
+    sql`select storage_key from source_documents
+          where owner_id = ${userId} and file_removed_at is null
         union select storage_key from question_images where owner_id = ${userId}`,
   );
   return rows.map((r) => r.storage_key as string);

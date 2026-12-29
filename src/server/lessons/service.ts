@@ -5,6 +5,7 @@ import type { PredictionInput } from "@/lib/schemas";
 import { DisabledProvider } from "@/server/ai/disabled";
 import { getAiProvider } from "@/server/ai";
 import { assertOwnsCourse } from "@/server/auth/ownership";
+import { archivedError } from "@/server/content/archive";
 import type { Database } from "@/server/db";
 import { parseRevisionJson } from "@/server/db/repositories/questions";
 import {
@@ -65,6 +66,7 @@ async function candidatesFor(db: Database, userId: string, courseId: string, con
         eq(questionConcepts.approved, true),
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
         eq(questions.status, "active"),
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
         inArray(questionRevisions.type, [...PREDICTABLE]),
@@ -188,6 +190,9 @@ export async function startLesson(
   if (running) {
     return { available: true, created: false, lesson: await viewOf(db, userId, running.id) };
   }
+
+  const course = await assertOwnsCourse(db, userId, topic.courseId);
+  if (course.archivedAt) throw archivedError("course");
 
   const chosen = (await candidatesFor(db, userId, topic.courseId, conceptId)).slice(
     0,

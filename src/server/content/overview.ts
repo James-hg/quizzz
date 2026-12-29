@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { assertOwnsCourse } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import { playabilityBySet } from "./playability";
@@ -14,7 +14,7 @@ import {
 
 /**
  * Question sets with how many questions they hold, how many can be practised right now, and
- * why the rest cannot (needs review, no answer, excluded).
+ * why the rest cannot (needs review, no answer, excluded). Archived sets are left out.
  */
 export async function listQuestionSetsWithCounts(db: Database, userId: string, courseId: string) {
   await assertOwnsCourse(db, userId, courseId);
@@ -26,7 +26,13 @@ export async function listQuestionSetsWithCounts(db: Database, userId: string, c
       updatedAt: questionSets.updatedAt,
     })
     .from(questionSets)
-    .where(and(eq(questionSets.courseId, courseId), eq(questionSets.ownerId, userId)))
+    .where(
+      and(
+        eq(questionSets.courseId, courseId),
+        eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
+      ),
+    )
     .orderBy(asc(questionSets.createdAt));
   const counts = await playabilityBySet(
     db,
@@ -56,7 +62,13 @@ export async function listRecentQuestionSets(db: Database, userId: string, limit
     })
     .from(questionSets)
     .innerJoin(courses, eq(questionSets.courseId, courses.id))
-    .where(eq(questionSets.ownerId, userId))
+    .where(
+      and(
+        eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
+        isNull(courses.archivedAt),
+      ),
+    )
     .orderBy(desc(questionSets.updatedAt))
     .limit(limit);
 }
@@ -78,7 +90,13 @@ export async function listLiveSessions(db: Database, userId: string) {
     .innerJoin(courses, eq(studySessions.courseId, courses.id))
     .leftJoin(attempts, eq(attempts.sessionId, studySessions.id))
     .where(
-      and(eq(studySessions.userId, userId), inArray(studySessions.state, ["active", "paused"])),
+      and(
+        eq(studySessions.userId, userId),
+        inArray(studySessions.state, ["active", "paused"]),
+        // Those of archived sets and courses are resumed from the "Archived" page.
+        isNull(questionSets.archivedAt),
+        isNull(courses.archivedAt),
+      ),
     )
     .groupBy(studySessions.id, questionSets.id, courses.id)
     .orderBy(desc(studySessions.startedAt));
@@ -96,6 +114,7 @@ export async function listCourseImports(db: Database, userId: string, courseId: 
       filename: sourceDocuments.filename,
       status: importDrafts.status,
       createdAt: importDrafts.createdAt,
+      fileRemovedAt: sourceDocuments.fileRemovedAt,
       publishedQuestionSetId: importDrafts.publishedQuestionSetId,
     })
     .from(importDrafts)

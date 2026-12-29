@@ -15,6 +15,8 @@ export const courses = pgTable(
     subject: text("subject").notNull(),
     language: courseLanguage("language"),
     examDate: date("exam_date"),
+    /** Set while the course is put away: it leaves the home page, "Today" and new sessions. */
+    archivedAt: tz("archived_at"),
     createdAt: tz("created_at").notNull().defaultNow(),
     updatedAt: tz("updated_at").notNull().defaultNow(),
   },

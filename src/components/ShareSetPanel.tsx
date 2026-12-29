@@ -15,7 +15,16 @@ export const formatCode = (code: string) => code.match(/.{1,4}/g)?.join("-") ?? 
  * Share a set with students. Students who have the code get their own copy; the owner never
  * sees who joined or how they did, and this panel says so.
  */
-export function ShareSetPanel({ setId, initial }: { setId: string; initial: ShareStatus }) {
+export function ShareSetPanel({
+  setId,
+  initial,
+  archived,
+}: {
+  setId: string;
+  initial: ShareStatus;
+  /** An archived set takes no new students. */
+  archived?: boolean;
+}) {
   const [status, setStatus] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -67,6 +76,11 @@ export function ShareSetPanel({ setId, initial }: { setId: string; initial: Shar
         Students who have the link or code add their own copy of this set. You won&apos;t see who
         joined or how they do, and later edits here don&apos;t change their copies.
       </p>
+      {archived ? (
+        <p className="small">
+          <strong>While this set is archived, its link takes no new students.</strong>
+        </p>
+      ) : null}
       {status.share ? (
         <>
           <dl className="share-details">
@@ -102,7 +116,7 @@ export function ShareSetPanel({ setId, initial }: { setId: string; initial: Shar
           type="button"
           className="btn"
           onClick={publish}
-          disabled={pending || status.sharedCount === 0}
+          disabled={pending || archived || status.sharedCount === 0}
         >
           Get a share link
         </button>

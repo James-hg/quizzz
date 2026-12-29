@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, isNull, inArray } from "drizzle-orm";
 import { PLAY_BLOCKING_EVIDENCE } from "@/lib/playability";
 import type { ReportReason } from "@/lib/schemas";
 import { assertOwnsCourse, assertOwnsQuestion } from "@/server/auth/ownership";
@@ -154,6 +154,7 @@ export async function openReports(db: Database, userId: string, courseId: string
         eq(contentReports.userId, userId),
         eq(contentReports.status, "open"),
         eq(questionSets.courseId, courseId),
+        isNull(questionSets.archivedAt),
       ),
     )
     .orderBy(asc(contentReports.createdAt));

@@ -59,7 +59,13 @@ export type ImportView = {
   job: JobView | null;
   warnings: WarningView[];
   publishedQuestionSetId: string | null;
-  source: { id: string; filename: string; sizeBytes: number } | null;
+  source: {
+    id: string;
+    filename: string;
+    sizeBytes: number;
+    /** Set once the student removed the uploaded file and its passages. */
+    fileRemovedAt: string | null;
+  } | null;
   items: ImportItemView[];
 };
 

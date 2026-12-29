@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArchiveButton, RestoreButton } from "@/components/ArchiveControls";
 import { CreateSetForm, EditCourseForm } from "@/components/CourseForms";
 import { NeedsReviewNote, PracticeBlockedNotice } from "@/components/PracticeBlockedNotice";
 import { StartPracticeButton } from "@/components/StartPracticeButton";
+import { Alert } from "@/components/ui/Alert";
 import { formatDate, LANGUAGE_LABELS } from "@/lib/labels";
 import { idParam, orNotFound, requirePageUser } from "@/server/auth/page";
 import { countReviewQueue } from "@/server/content-checks/review";
+import { listArchived } from "@/server/content/archive";
 import { getCourse } from "@/server/content/courses";
 import { listCourseImports, listQuestionSetsWithCounts } from "@/server/content/overview";
 import { getDb } from "@/server/db";
@@ -24,11 +27,15 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
   const db = getDb();
   const courseId = await idParam(params, "courseId");
   const course = await orNotFound(getCourse(db, user.id, courseId));
-  const [sets, imports, waiting] = await Promise.all([
+  const [sets, imports, waiting, away] = await Promise.all([
     listQuestionSetsWithCounts(db, user.id, courseId),
     listCourseImports(db, user.id, courseId),
     countReviewQueue(db, user.id, courseId),
+    listArchived(db, user.id),
   ]);
+  const archived = course.archivedAt !== null;
+  const archivedSets = away.sets.filter((s) => s.courseId === courseId).length;
+  const running = away.courses.find((c) => c.id === courseId)?.running ?? [];
 
   return (
     <div className="stack">
@@ -60,11 +67,32 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
           <Link className="btn" href={`/courses/${course.id}/topics`}>
             Topics
           </Link>
-          <Link className="btn btn-primary" href={`/courses/${course.id}/import`}>
-            Import from a document
-          </Link>
+          {archived ? null : (
+            <Link className="btn btn-primary" href={`/courses/${course.id}/import`}>
+              Import from a document
+            </Link>
+          )}
         </div>
       </div>
+
+      {archived ? (
+        <div className="stack-sm">
+          <Alert tone="warning">
+            This course is archived. It starts no new sessions; one already running can be finished.
+          </Alert>
+          {running.map((s) => (
+            <p key={s.sessionId} className="row row-between">
+              <span className="small">Still running: {s.label}</span>
+              <Link className="btn btn-small" href={s.path}>
+                Resume
+              </Link>
+            </p>
+          ))}
+          <div>
+            <RestoreButton target={{ kind: "course", id: course.id }} name={course.title} />
+          </div>
+        </div>
+      ) : null}
 
       <section className="card" aria-labelledby="sets-heading">
         <h2 id="sets-heading">Question sets</h2>
@@ -100,7 +128,12 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
                     </span>
                     <span className="row">
                       <Link href={`/question-sets/${s.id}/edit`}>Edit</Link>
-                      <StartPracticeButton questionSetId={s.id} disabled={s.playableCount === 0} />
+                      {archived ? null : (
+                        <StartPracticeButton
+                          questionSetId={s.id}
+                          disabled={s.playableCount === 0}
+                        />
+                      )}
                     </span>
                   </div>
                   <PracticeBlockedNotice questionSetId={s.id} counts={counts} />
@@ -116,8 +149,17 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
             })}
           </ul>
         )}
-        <hr />
-        <CreateSetForm courseId={course.id} />
+        {archivedSets > 0 ? (
+          <p className="small">
+            <Link href="/archived">Archived sets ({archivedSets})</Link>
+          </p>
+        ) : null}
+        {archived ? null : (
+          <>
+            <hr />
+            <CreateSetForm courseId={course.id} />
+          </>
+        )}
       </section>
 
       <section className="card" aria-labelledby="materials-heading">
@@ -130,6 +172,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
               <li key={i.id} className="row row-between">
                 <span>
                   {i.filename} <span className="muted small">· {formatDate(i.createdAt)}</span>
+                  {i.fileRemovedAt ? <span className="muted small"> · file removed</span> : null}
                 </span>
                 <span className="row">
                   <span
@@ -147,7 +190,8 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
 
       <details className="card">
         <summary>Course settings</summary>
-        <div style={{ marginTop: "1rem" }}>
+        <div className="stack" style={{ marginTop: "1rem" }}>
+          {archived ? null : <ArchiveButton target={{ kind: "course", id: course.id }} />}
           <EditCourseForm
             courseId={course.id}
             values={{

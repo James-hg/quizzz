@@ -5,6 +5,7 @@ import { classifyQuestion } from "@/lib/playability";
 import { assertOwnsCourse, assertOwnsQuestionSet } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import { addRevision } from "@/server/db/repositories/questions";
+import { archivedError, isSetArchived } from "@/server/content/archive";
 import {
   approvedHints,
   courses,
@@ -119,6 +120,7 @@ export async function publishSet(
   if (set.origin === "shared") {
     throw conflict("A copy of someone else's shared set cannot be shared again.", "shared_copy");
   }
+  if (await isSetArchived(db, setId)) throw archivedError("set");
   const { playable } = await playableQuestions(db, setId);
   if (playable.length === 0) {
     throw conflict(
@@ -150,17 +152,25 @@ export async function revokeShare(db: Database, userId: string, setId: string): 
   if (revoked.length === 0) throw notFound("This set is not shared");
 }
 
-/** A live share by its code. Unknown and revoked codes are the same 404. */
+/**
+ * A live share by its code. Unknown and revoked codes are the same 404. `away` is true while the
+ * set is archived: it takes no new students then, and the same 404 tells them so.
+ */
 async function liveShareByCode(db: Database, code: string) {
   const normalized = normalizeCode(code);
   if (normalized.length !== CODE_LENGTH) throw notFound("Share code not found");
   const [row] = await db
-    .select({ share: sharedSets, set: questionSets })
+    .select({ share: sharedSets, set: questionSets, courseArchivedAt: courses.archivedAt })
     .from(sharedSets)
     .innerJoin(questionSets, eq(questionSets.id, sharedSets.questionSetId))
+    .innerJoin(courses, eq(courses.id, questionSets.courseId))
     .where(and(eq(sharedSets.code, normalized), isNull(sharedSets.revokedAt)));
   if (!row) throw notFound("Share code not found");
-  return row;
+  return {
+    share: row.share,
+    set: row.set,
+    away: Boolean(row.set.archivedAt ?? row.courseArchivedAt),
+  };
 }
 
 async function existingCopy(db: Database, userId: string, shareId: string) {
@@ -186,9 +196,11 @@ export async function previewShare(
   userId: string,
   code: string,
 ): Promise<SharePreview> {
-  const { share, set } = await liveShareByCode(db, code);
-  const { playable } = await playableQuestions(db, set.id);
+  const { share, set, away } = await liveShareByCode(db, code);
   const copy = await existingCopy(db, userId, share.id);
+  // A student who already joined is still led to their own copy.
+  if (away && !copy) throw notFound("Share code not found");
+  const { playable } = await playableQuestions(db, set.id);
   return {
     title: share.title,
     questionCount: playable.length,
@@ -218,13 +230,17 @@ export async function joinShare(
   code: string,
   target: JoinTarget,
 ): Promise<JoinResult> {
-  const { share, set } = await liveShareByCode(db, code);
+  const { share, set, away } = await liveShareByCode(db, code);
   if (share.ownerId === userId) {
     throw conflict("This is your own set; there is nothing to join.", "own_share");
   }
   const found = await existingCopy(db, userId, share.id);
   if (found) return copyResult(db, found, true);
-  if ("courseId" in target) await assertOwnsCourse(db, userId, target.courseId);
+  if (away) throw notFound("Share code not found");
+  if ("courseId" in target) {
+    const course = await assertOwnsCourse(db, userId, target.courseId);
+    if (course.archivedAt) throw archivedError("course");
+  }
 
   const putKeys: string[] = [];
   try {

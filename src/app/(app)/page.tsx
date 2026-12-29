@@ -6,6 +6,7 @@ import { SampleCourses } from "@/components/SampleCourses";
 import { TodaySession } from "@/components/TodaySession";
 import { formatDate, LANGUAGE_LABELS } from "@/lib/labels";
 import { requirePageUser } from "@/server/auth/page";
+import { countArchived } from "@/server/content/archive";
 import { listCourses } from "@/server/content/courses";
 import { listLiveSessions, listRecentQuestionSets } from "@/server/content/overview";
 import { getDb } from "@/server/db";
@@ -18,12 +19,13 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const user = await requirePageUser();
   const db = getDb();
-  const [courses, live, recent, samples, loadedSamples] = await Promise.all([
+  const [courses, live, recent, samples, loadedSamples, archived] = await Promise.all([
     listCourses(db, user.id),
     listLiveSessions(db, user.id),
     listRecentQuestionSets(db, user.id),
     listAvailableSamples(),
     listLoadedSamples(db, user.id),
+    countArchived(db, user.id),
   ]);
 
   return (
@@ -60,7 +62,7 @@ export default async function HomePage() {
       {courses.length === 0 ? (
         <div className="card empty">
           <p>
-            <strong>No courses yet.</strong>
+            <strong>{archived > 0 ? "No courses here." : "No courses yet."}</strong>
           </p>
           <p>Create a course, then import a document or write your own questions.</p>
         </div>
@@ -80,6 +82,12 @@ export default async function HomePage() {
           ))}
         </ul>
       )}
+
+      {archived > 0 ? (
+        <p>
+          <Link href="/archived">Archived ({archived})</Link>
+        </p>
+      ) : null}
 
       {recent.length > 0 ? (
         <section aria-labelledby="recent-heading" className="card">

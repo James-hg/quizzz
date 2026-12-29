@@ -366,6 +366,7 @@ export async function getImport(db: Database, userId: string, draftId: string) {
       mimeType: sourceDocuments.mimeType,
       sizeBytes: sourceDocuments.sizeBytes,
       extractionStatus: sourceDocuments.extractionStatus,
+      fileRemovedAt: sourceDocuments.fileRemovedAt,
     })
     .from(sourceDocuments)
     .where(eq(sourceDocuments.id, draft.sourceDocumentId));

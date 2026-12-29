@@ -134,9 +134,7 @@ export function EditCourseForm({ courseId, values }: { courseId: string; values:
         </button>
         <ConfirmButton label="Delete course" onConfirm={remove} />
       </div>
-      <p className="hint">
-        A course with study history cannot be deleted; exclude its questions instead.
-      </p>
+      <p className="hint">A course with study history cannot be deleted; archive it instead.</p>
     </form>
   );
 }

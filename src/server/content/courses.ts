@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import type { createCourseSchema, updateCourseSchema } from "@/lib/schemas";
 import { assertOwnsCourse } from "@/server/auth/ownership";
@@ -7,11 +7,12 @@ import type { Database } from "@/server/db";
 import { courses, questionSets, studySessions } from "@/server/db/schema";
 import { hasHistoryError, purgeQuestionSets, setsHaveAttempts } from "./history";
 
+/** The user's courses, without the archived ones. */
 export async function listCourses(db: Database, userId: string) {
   return db
     .select()
     .from(courses)
-    .where(eq(courses.ownerId, userId))
+    .where(and(eq(courses.ownerId, userId), isNull(courses.archivedAt)))
     .orderBy(desc(courses.updatedAt));
 }
 
@@ -51,8 +52,8 @@ export async function updateCourse(
 }
 
 /**
- * Hard delete is allowed only when nothing in the course was ever attempted (decision: no
- * soft-archive; questions with history are retired with `excluded`). Otherwise 409 has_history.
+ * Hard delete is allowed only when nothing in the course was ever attempted. Otherwise 409
+ * has_history: the course can be archived instead, and questions retired with `excluded`.
  */
 export async function deleteCourse(db: Database, userId: string, courseId: string) {
   await assertOwnsCourse(db, userId, courseId);
@@ -61,7 +62,7 @@ export async function deleteCourse(db: Database, userId: string, courseId: strin
     .from(questionSets)
     .where(eq(questionSets.courseId, courseId));
   const setIds = sets.map((s) => s.id);
-  if (await setsHaveAttempts(db, setIds)) throw hasHistoryError();
+  if (await setsHaveAttempts(db, setIds)) throw hasHistoryError("course");
   await db.transaction(async (tx) => {
     const database = tx as unknown as Database;
     await purgeQuestionSets(database, setIds);

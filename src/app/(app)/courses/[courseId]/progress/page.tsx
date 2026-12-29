@@ -62,7 +62,11 @@ export default async function ProgressPage({ params }: { params: Promise<{ cours
         <h2 id="sets-heading">By question set</h2>
         <ul className="list">
           {progress.sets.map((s) => (
-            <ProgressRow key={s.id} name={s.title} summary={s} />
+            <ProgressRow
+              key={s.id}
+              name={s.archived ? `${s.title} (archived)` : s.title}
+              summary={s}
+            />
           ))}
         </ul>
       </section>

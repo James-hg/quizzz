@@ -35,6 +35,7 @@ export async function courseProgress(db: Database, userId: string, courseId: str
       id: questions.id,
       setId: questionSets.id,
       setTitle: questionSets.title,
+      setArchivedAt: questionSets.archivedAt,
       type: questionRevisions.type,
       origin: questionRevisions.origin,
       answerKey: questionRevisions.answerKey,
@@ -132,6 +133,7 @@ export async function courseProgress(db: Database, userId: string, courseId: str
     sets: [...sets].map(([id, title]) => ({
       id,
       title,
+      archived: active.some((q) => q.setId === id && q.setArchivedAt !== null),
       ...summaryOf(active.filter((q) => q.setId === id)),
     })),
   };

@@ -44,6 +44,8 @@ export const questionSets = pgTable(
     sharedSetId: uuid("shared_set_id").references((): AnyPgColumn => sharedSets.id, {
       onDelete: "set null",
     }),
+    /** Set while the set is put away. An archived course puts all its sets away too. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
