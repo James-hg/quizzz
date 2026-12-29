@@ -101,6 +101,7 @@ questions:
       - { id: c, text: "NaN" }
       - { id: d, text: It throws a TypeError. }
     correctOptionIds: [b]
+    explanation: When one side of `+` is a string, the other side is converted to a string and the two are joined.
     sections: [values-and-types]
 
   - id: js-string-minus-number
@@ -124,6 +125,7 @@ questions:
       - { id: c, text: const }
       - { id: d, text: static }
     correctOptionIds: [c]
+    explanation: "`const` and `let` are both block scoped, but only `const` forbids assigning the name again. `var` is scoped to the function."
     sections: [variables-and-scope]
 
   - id: js-falsy-values
@@ -145,6 +147,7 @@ questions:
     codeSnippet: |
       console.log([1, 2, 3].map(x => x * 2).join(","));
     accepted: ["2,4,6"]
+    explanation: '`map` doubles each element to give [2, 4, 6], and `join(",")` puts them into one string with commas between.'
     sections: [arrays-and-objects]
 
   - id: js-typeof-values
@@ -153,6 +156,7 @@ questions:
     codeSnippet: |
       console.log(typeof undefined, typeof NaN);
     accepted: ["undefined number"]
+    explanation: '`typeof undefined` is "undefined". NaN means "not a number", but its type is still "number". `console.log` puts a space between its arguments.'
     sections: [values-and-types]
 
   - id: js-array-reference
@@ -173,6 +177,7 @@ questions:
     codeSnippet: |
       console.log(1 + "2" + 3);
     accepted: ["123"]
+    explanation: '`+` works from left to right: `1 + "2"` is the string "12", and "12" + 3 is "123".'
     sections: [values-and-types]
 
   - id: js-var-hoisting
@@ -262,6 +267,7 @@ questions:
         }
       - { id: d, text: It is the arrow function itself. }
     correctOptionIds: [c]
+    explanation: An arrow function takes `this` from the code around it, so how it is called does not change `this`.
     sections: [functions]
 
   - id: js-is-array
@@ -297,6 +303,7 @@ questions:
       - { id: c, text: It silently does nothing. }
       - { id: d, text: It creates a new object and assigns it to o. }
     correctOptionIds: [b]
+    explanation: "`const` stops the name `o` from being assigned again. It does not freeze the object that `o` refers to."
     sections: [variables-and-scope]
 
   - id: js-function-definitions
@@ -309,6 +316,7 @@ questions:
       - { id: d, text: "def f() {}" }
       - { id: e, text: "fun f() {}" }
     correctOptionIds: [a, b, c]
+    explanation: JavaScript has function declarations, function expressions and arrow functions. `def` and `fun` are keywords from other languages.
     sections: [functions]
 
   - id: js-array-push
@@ -316,6 +324,7 @@ questions:
     prompt: Which array method adds an element to the end of an array?
     accepted: ["push", "push()", "Array.prototype.push"]
     caseSensitive: true
+    explanation: "`push` adds to the end and returns the new length. `unshift` adds to the front."
     sections: [arrays-and-objects]
 
   - id: js-await
@@ -323,6 +332,7 @@ questions:
     prompt: Which keyword pauses an async function until a promise settles?
     accepted: ["await"]
     caseSensitive: false
+    explanation: "`await` pauses the async function until the promise settles, then gives its value or throws its error."
     sections: [asynchronous-code]
 
   - id: js-strict-equality
@@ -330,24 +340,28 @@ questions:
     prompt: Which operator compares two values without converting their types?
     accepted: ["===", "strict equality", "the strict equality operator"]
     caseSensitive: false
+    explanation: '`===` is false when the types differ. `==` converts them first, so `1 == "1"` is true.'
     sections: [values-and-types]
 
   - id: js-reduce
     type: fill_blank
     prompt: "Complete the call that sums the array: const total = [1, 2, 3].___((sum, n) => sum + n, 0);"
     blanks: [["reduce"]]
+    explanation: "`reduce` carries a running value through the array. Here it starts at 0 and adds each element in turn."
     sections: [arrays-and-objects]
 
   - id: js-for-in
     type: fill_blank
     prompt: "Complete the loop over the keys of an object: for (const key ___ obj) { }"
     blanks: [["in"]]
+    explanation: "`for ... in` goes over the keys of an object. `for ... of` goes over the values of an array or other iterable."
     sections: [arrays-and-objects]
 
   - id: js-async-await-syntax
     type: fill_blank
     prompt: "Complete the function: ___ function load(url) { const response = ___ fetch(url); return response.json(); }"
     blanks: [["async"], ["await"]]
+    explanation: "`await` can be used here because the function is marked `async`. It waits for `fetch` to give the response."
     sections: [asynchronous-code]
 
   - id: js-typeof-function
@@ -359,6 +373,7 @@ questions:
       - { id: c, text: '"callable"' }
       - { id: d, text: '"undefined"' }
     correctOptionIds: [b]
+    explanation: '`typeof` reports "function" for functions, although they are also objects.'
     sections: [functions]
 
   - id: js-filter
@@ -370,4 +385,289 @@ questions:
       - { id: c, text: filter }
       - { id: d, text: forEach }
     correctOptionIds: [c]
+    explanation: "`filter` keeps the elements for which the test returns a truthy value. `map` changes each element, `reduce` combines them into one value and `forEach` returns nothing."
+    sections: [arrays-and-objects]
+
+  # Reorder the lines, find the bug and write code. Each kind runs from easier to harder.
+
+  - id: js-reorder-total-price
+    type: parsons
+    prompt: "Put the lines in order so the program prints `Total: 12`."
+    lines:
+      - { id: u3kf, text: "const price = 4;", indent: 0 }
+      - { id: n8qa, text: "const count = 3;", indent: 0 }
+      - { id: d5xm, text: "const total = price * count;", indent: 0 }
+      - { id: w1jr, text: "console.log(`Total: ${total}`);", indent: 0 }
+    distractors:
+      - { id: b7tc, text: "const total = price + count;" }
+    indentMatters: false
+    alternatives:
+      - { lineIds: [n8qa, u3kf, d5xm, w1jr] }
+    explanation: "Both numbers must exist before they are multiplied. Backticks let `${total}` put the value into the text."
+    sections: [values-and-types]
+
+  - id: js-reorder-best-score
+    type: parsons
+    prompt: Put the lines in order so the program prints the highest score, 8.
+    lines:
+      - { id: h6pz, text: "const scores = [5, 8, 2];", indent: 0 }
+      - { id: f2ve, text: "let best = scores[0];", indent: 0 }
+      - { id: q9nk, text: "for (const score of scores) {", indent: 0 }
+      - { id: c4ys, text: "if (score > best) best = score;", indent: 1 }
+      - { id: m7ub, text: "}", indent: 0 }
+      - { id: a1gw, text: "console.log(best);", indent: 0 }
+    distractors:
+      - { id: t8hd, text: "const best = scores[0];" }
+    indentMatters: false
+    explanation: "`best` starts as the first score and changes during the loop, so it is declared with `let`, not `const`."
+    sections: [arrays-and-objects]
+
+  - id: js-reorder-double-twice
+    type: parsons
+    prompt: Put the lines in order so the program prints 20.
+    lines:
+      - { id: k5rm, text: "const double = async (n) => n * 2;", indent: 0 }
+      - { id: z2cf, text: "const main = async () => {", indent: 0 }
+      - { id: v8wq, text: "const a = await double(5);", indent: 1 }
+      - { id: e3nt, text: "const b = await double(a);", indent: 1 }
+      - { id: y6da, text: "console.log(b);", indent: 1 }
+      - { id: j9ph, text: "};", indent: 0 }
+      - { id: s4xl, text: "main();", indent: 0 }
+    distractors:
+      - { id: g1bz, text: "const b = double(a);" }
+    indentMatters: false
+    alternatives:
+      - { lineIds: [z2cf, v8wq, e3nt, y6da, j9ph, k5rm, s4xl] }
+      - { lineIds: [z2cf, k5rm, v8wq, e3nt, y6da, j9ph, s4xl] }
+    explanation: An async function returns a promise, and `await` takes the value out of it before it is used again.
+    sections: [asynchronous-code]
+
+  - id: js-bug-add-input
+    type: bug_fix
+    prompt: The input arrives as text. This program should print 15. Find the wrong line and fix it.
+    codeSnippet: |
+      const input = "5";
+      const total = input + 10;
+      console.log(total);
+    bugLines: [2]
+    fixes:
+      - |
+        const input = "5";
+        const total = Number(input) + 10;
+        console.log(total);
+      - |
+        const input = "5";
+        const total = parseInt(input, 10) + 10;
+        console.log(total);
+      - |
+        const input = "5";
+        const total = parseInt(input) + 10;
+        console.log(total);
+      - |
+        const input = "5";
+        const total = +input + 10;
+        console.log(total);
+    ignoreIndentation: true
+    explanation: 'With a string on one side, `+` joins text, giving "510". Convert the input to a number first.'
+    sections: [values-and-types]
+
+  - id: js-bug-loop-past-end
+    type: bug_fix
+    prompt: This program should print the two names and nothing else. Find the wrong line and fix it.
+    codeSnippet: |
+      const names = ["Ada", "Alan"];
+      for (let i = 0; i <= names.length; i++) {
+        console.log(names[i]);
+      }
+    bugLines: [2]
+    fixes:
+      - |
+        const names = ["Ada", "Alan"];
+        for (let i = 0; i < names.length; i++) {
+          console.log(names[i]);
+        }
+    ignoreIndentation: true
+    explanation: The last index is `length - 1`. With `<=` the loop also reads `names[2]`, which is undefined.
+    sections: [arrays-and-objects]
+
+  - id: js-bug-map-no-return
+    type: bug_fix
+    prompt: This program should print `2 4 6`. Find the wrong line and fix it.
+    codeSnippet: |
+      const prices = [1, 2, 3];
+      const doubled = prices.map((p) => {
+        p * 2;
+      });
+      console.log(doubled.join(" "));
+    bugLines: [3]
+    fixes:
+      - |
+        const prices = [1, 2, 3];
+        const doubled = prices.map((p) => {
+          return p * 2;
+        });
+        console.log(doubled.join(" "));
+    ignoreIndentation: true
+    explanation: An arrow function with braces returns nothing unless it says `return`.
+    sections: [functions]
+
+  - id: js-code-full-name
+    type: write_code
+    language: javascript
+    prompt: Write `fullName(first, last)`, which returns the two names with one space between them.
+    starterCode: |
+      function fullName(first, last) {
+      }
+    solution: |
+      function fullName(first, last) {
+        return `${first} ${last}`;
+      }
+    tests:
+      - {
+          id: t1,
+          name: two names,
+          kind: call,
+          functionName: fullName,
+          args: ["Ada", "Lovelace"],
+          expected: "Ada Lovelace",
+        }
+      - {
+          id: t2,
+          name: short names,
+          kind: call,
+          functionName: fullName,
+          args: ["A", "B"],
+          expected: "A B",
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: A template string or `first + " " + last` both work.
+    sections: [values-and-types]
+
+  - id: js-code-sum-positive
+    type: write_code
+    language: javascript
+    prompt: Write `sumPositive(numbers)`, which returns the sum of the numbers greater than 0. An empty array gives 0.
+    starterCode: |
+      function sumPositive(numbers) {
+      }
+    solution: |
+      function sumPositive(numbers) {
+        let total = 0;
+        for (const n of numbers) {
+          if (n > 0) total += n;
+        }
+        return total;
+      }
+    tests:
+      - {
+          id: t1,
+          name: a mix,
+          kind: call,
+          functionName: sumPositive,
+          args: [[3, -1, 4]],
+          expected: 7,
+        }
+      - {
+          id: t2,
+          name: an empty array,
+          kind: call,
+          functionName: sumPositive,
+          args: [[]],
+          expected: 0,
+        }
+      - {
+          id: t3,
+          name: nothing positive,
+          kind: call,
+          functionName: sumPositive,
+          args: [[-5, 0]],
+          expected: 0,
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: Starting the total at 0 gives the right answer for an empty array without a special case.
+    sections: [arrays-and-objects]
+
+  - id: js-code-title-case
+    type: write_code
+    language: javascript
+    prompt: Write `titleCase(sentence)`, which gives each word a capital first letter. Words are separated by single spaces. Leave the other letters as they are.
+    starterCode: |
+      function titleCase(sentence) {
+      }
+    solution: |
+      function titleCase(sentence) {
+        return sentence
+          .split(" ")
+          .map((word) => word.slice(0, 1).toUpperCase() + word.slice(1))
+          .join(" ");
+      }
+    tests:
+      - {
+          id: t1,
+          name: two words,
+          kind: call,
+          functionName: titleCase,
+          args: ["hello world"],
+          expected: "Hello World",
+        }
+      - { id: t2, name: empty text, kind: call, functionName: titleCase, args: [""], expected: "" }
+      - {
+          id: t3,
+          name: other letters stay,
+          kind: call,
+          functionName: titleCase,
+          args: ["use iOS today"],
+          expected: "Use IOS Today",
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: "`slice` works on an empty word too, where reading `word[0].toUpperCase()` would fail."
+    sections: [functions]
+
+  - id: js-code-tally
+    type: write_code
+    language: javascript
+    prompt: Write `tally(items)`, which returns an object counting how many times each string appears in the array.
+    starterCode: |
+      function tally(items) {
+      }
+    solution: |
+      function tally(items) {
+        const counts = {};
+        for (const item of items) {
+          counts[item] = (counts[item] ?? 0) + 1;
+        }
+        return counts;
+      }
+    tests:
+      - {
+          id: t1,
+          name: a repeated item,
+          kind: call,
+          functionName: tally,
+          args: [["a", "b", "a"]],
+          expected: { a: 2, b: 1 },
+        }
+      - { id: t2, name: an empty array, kind: call, functionName: tally, args: [[]], expected: {} }
+      - {
+          id: t3,
+          name: one item three times,
+          kind: call,
+          functionName: tally,
+          args: [["x", "x", "x"]],
+          expected: { x: 3 },
+        }
+    referenceCheck:
+      passedTestIds: [t1, t2, t3]
+      runnerVersion: runner-1+pyodide-314.0.8
+      checkedAt: "2026-12-29T02:09:30Z"
+    explanation: "`?? 0` supplies the starting count for an item seen for the first time."
     sections: [arrays-and-objects]
