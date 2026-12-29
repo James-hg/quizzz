@@ -76,7 +76,7 @@ function AiNote({ status }: { status: AiStatus | null }) {
   );
 }
 
-function Citation({ citation }: { citation: HelpResult["citations"][number] }) {
+export function Citation({ citation }: { citation: HelpResult["citations"][number] }) {
   const [text, setText] = useState<string | null>(null);
   const [kind, setKind] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -238,7 +238,10 @@ function HelpBody({
   }
 
   const loading = shown.status === "loading";
-  const offered = pass === 2 ? ACTIONS.filter((a) => RETRY_ACTIONS.has(a.action)) : ACTIONS;
+  // After an answer the feedback has its own "Why was I wrong?", about that answer.
+  const offered = (
+    pass === 2 ? ACTIONS.filter((a) => RETRY_ACTIONS.has(a.action)) : ACTIONS
+  ).filter((a) => canAsk || a.action !== "why_wrong");
 
   return (
     <div className="stack-sm">

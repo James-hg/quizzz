@@ -392,3 +392,59 @@ describe("review wording", () => {
     expect(describeCorrect(q, { kind: "unresolved" })).toMatch(/No correct answer/);
   });
 });
+
+describe("Why was I wrong?", () => {
+  const button = () => screen.queryByRole("button", { name: "Why was I wrong?" });
+  const after = async (first: AnswerResult) => {
+    answerBody = { result: first, requeued: false, progress: { answered: 1, total: 2 } };
+    await answerFirstQuestion(session());
+    await screen.findByRole("button", { name: "Next" });
+  };
+
+  it.each([
+    ["a wrong answer", result("incorrect")],
+    ["an unchecked answer", result("uncertain")],
+    [
+      "a wrong answer with a retry to come",
+      hidden({ disclosure: "verdict", outcome: "incorrect" }),
+    ],
+  ])("is offered in the feedback after %s", async (_, first) => {
+    await after(first);
+    expect(button()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a correct answer", result("correct")],
+    ["an answer whose result is held back", hidden()],
+  ])("is not offered after %s", async (_, first) => {
+    await after(first);
+    expect(button()).not.toBeInTheDocument();
+  });
+
+  it("is offered beside each wrong or unchecked answer in the review", () => {
+    const item = (questionId: string, pass: 1 | 2, outcome: AnswerResult["outcome"]): PlayItem => ({
+      questionId,
+      position: 0,
+      pass,
+      status: "answered",
+      result: { ...result(outcome), attemptId: `${questionId}-${pass}`, pass },
+      question: session().current!,
+    });
+    render(
+      <ResultsReview
+        items={[
+          item("q1", 1, "incorrect"),
+          item("q2", 1, "correct"),
+          item("q3", 1, "uncertain"),
+          item("q1", 2, "incorrect"),
+        ]}
+      />,
+    );
+    const answers = within(screen.getByRole("list", { name: "Answers" })).getAllByRole("listitem");
+    const offered = answers.map(
+      (li) => within(li).queryAllByRole("button", { name: "Why was I wrong?" }).length,
+    );
+    // The first question was wrong on both tries.
+    expect(offered).toEqual([2, 0, 1]);
+  });
+});

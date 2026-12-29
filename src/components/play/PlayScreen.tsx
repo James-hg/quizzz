@@ -19,6 +19,7 @@ import type {
 import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
+import { ExplainMistake } from "./ExplainMistake";
 import { HelpPanel } from "./HelpPanel";
 import { MistakeNote } from "./MistakeNote";
 import { ReportButton } from "./ReportButton";
@@ -422,6 +423,8 @@ export function PlayScreen({ initial, setTitle }: Props) {
           sessionId={session.id}
           questionSetId={session.questionSetId}
           courseId={session.courseId}
+          // Elsewhere the review below has each answer in full, with its explanation button.
+          explainAnswers={session.revealMode === "each"}
         />
         {session.questionSetId ? (
           <div className="row">
@@ -726,6 +729,12 @@ export function PlayScreen({ initial, setTitle }: Props) {
                     question={question}
                     language={session.language}
                   />
+                  {state.feedback.disclosure !== "none" && state.feedback.outcome !== "correct" ? (
+                    <ExplainMistake
+                      key={state.feedback.attemptId}
+                      attemptId={state.feedback.attemptId}
+                    />
+                  ) : null}
                 </div>
               ) : null}
 

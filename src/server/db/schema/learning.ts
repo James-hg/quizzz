@@ -197,6 +197,53 @@ export const helpEvents = pgTable(
 );
 
 /**
+ * "Why was I wrong?": what the model said about one stored answer, one row per disclosure level,
+ * so asking again shows the same text and uses no quota. The row is inserted empty to claim the
+ * work before the model is called, so two requests at once make one call.
+ */
+export const answerExplanations = pgTable(
+  "answer_explanations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "restrict" }),
+    /** "verdict" while a retry is still to come (nothing gives the answer away), "full" after. */
+    disclosure: text("disclosure").$type<"verdict" | "full">().notNull(),
+    /** Null while it is being written. */
+    content: jsonb("content").$type<ExplanationContent>(),
+    sourceSegmentIds: uuid("source_segment_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    provider: text("provider"),
+    model: text("model"),
+    promptVersion: text("prompt_version"),
+    latencyMs: integer("latency_ms"),
+    /** The answer to "Did this help?"; null until the student says. */
+    helpful: boolean("helpful"),
+    claimedAt: tz("claimed_at").notNull().defaultNow(),
+    createdAt: tz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("answer_explanations_attempt_uq").on(t.attemptId, t.disclosure),
+    index("answer_explanations_user_id_idx").on(t.userId),
+    check("answer_explanations_disclosure_chk", sql`${t.disclosure} in ('verdict', 'full')`),
+  ],
+);
+
+export type ExplanationContent = {
+  likelyThinking: string;
+  whyItFails: string;
+  checkNextTime: string;
+  sourceSupported: boolean;
+  uncertainty?: string;
+};
+
+/**
  * A worked solution of one question revision: the steps of one method. A question may have
  * several (other methods). Saving an edit adds a new version and supersedes the old one, so
  * step answers already given keep pointing at the steps they were graded against.

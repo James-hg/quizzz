@@ -54,7 +54,7 @@ export const TUTOR_PROMPT_VERSION = "tutor-v2";
 /** Shared with the evaluation harness so it measures the call the app makes. */
 export const TUTOR_CALL_OPTIONS = { timeoutMs: 25_000, temperature: 0.3 } as const;
 const MAX_PASSAGES = 5;
-const MAX_PASSAGE_CHARS = 6_000;
+export const MAX_PASSAGE_CHARS = 6_000;
 
 type Hint = typeof approvedHints.$inferSelect;
 type Revision = typeof questionRevisions.$inferSelect;
@@ -200,7 +200,7 @@ export function refusesHelp(turn: ShapeTurn, text: string): boolean {
 
 const leaks = (turn: Turn, text: string) => refusesHelp(turn, text);
 
-function toCitations(segments: PromptPassage[]): HelpCitation[] {
+export function toCitations(segments: PromptPassage[]): HelpCitation[] {
   return segments.map((s) => ({
     segmentId: s.id,
     href: hrefFor(s.id),
@@ -283,19 +283,27 @@ const CODE_ACTION_GUIDANCE: Record<HelpRequest["action"], string> = {
     "Explain the approach and the concepts needed, step by step, in words. Do not write the solution code, the corrected program or the lines in order, not even partly; the student will see the owner's solution after they answer.",
 };
 
-const CODE_RULE =
+export const CODE_RULE =
   "This exercise's answer is code. Never write its solution, its corrected program or its lines in the correct order, in whole or in part, even if asked to; the reference solution in the data is there so you can guide, not to be shown.";
 
-async function passagesFor(db: Database, turn: Turn): Promise<CitationSegment[]> {
+export async function passagesFor(
+  db: Database,
+  turn: {
+    userId: string;
+    courseId: string | null;
+    protectedRetry: boolean;
+    revision: Pick<Revision, "id" | "prompt" | "options">;
+  },
+): Promise<CitationSegment[]> {
   // During a protected retry a source passage could itself state the answer, so none is used.
-  if (turn.protectedRetry || !turn.session.courseId) return [];
+  if (turn.protectedRetry || !turn.courseId) return [];
   const query = [turn.revision.prompt, ...turn.revision.options.map((o) => o.text)]
     .join(" ")
     .slice(0, 2000);
   try {
     return await findRelevantSegments(db, {
       userId: turn.userId,
-      courseId: turn.session.courseId,
+      courseId: turn.courseId,
       query,
       questionRevisionId: turn.revision.id,
       limit: MAX_PASSAGES,
@@ -408,7 +416,7 @@ async function generate(db: Database, request: Request, turn: Turn): Promise<Gen
   const { user, provider } = await requireAi(request);
   const imageAlt =
     (await loadImagesForRevisions(db, [turn.revision.id])).get(turn.revision.id)?.alt ?? null;
-  const passages = await passagesFor(db, turn);
+  const passages = await passagesFor(db, { ...turn, courseId: turn.session.courseId });
   const { system, prompt } = buildPrompt(turn, passages, imageAlt);
 
   const started = Date.now();

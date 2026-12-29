@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { responseKindOf } from "@/lib/exercise-types";
 import { CodeBlock } from "../code/CodeBlock";
+import { ExplainMistake } from "./ExplainMistake";
 import { MistakeNote } from "./MistakeNote";
 import { countBlankMarkers, numberBlanks } from "@/lib/code";
 import type { CorrectAnswer, PlayItem, PlayQuestion, PlayResponse } from "@/lib/client/types";
@@ -172,6 +173,9 @@ export function ResultsReview({
                 result.response,
               )}
               {result.mistake ? <MistakeNote mistake={result.mistake} question={question} /> : null}
+              {result.outcome !== "correct" ? (
+                <ExplainMistake attemptId={result.attemptId} />
+              ) : null}
               {retry
                 ? given(
                     <>
@@ -183,6 +187,9 @@ export function ResultsReview({
                 : null}
               {retry?.result.mistake ? (
                 <MistakeNote mistake={retry.result.mistake} question={question} />
+              ) : null}
+              {retry && retry.result.outcome !== "correct" ? (
+                <ExplainMistake attemptId={retry.result.attemptId} />
               ) : null}
               {correct ? (
                 <ShownAnswer

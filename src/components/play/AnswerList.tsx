@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/client/api";
 import type { SessionResults } from "@/lib/client/types";
 import { Alert } from "../ui/Alert";
+import { ExplainMistake } from "./ExplainMistake";
 import { ReportButton } from "./ReportButton";
 
 type Answer = SessionResults["answers"][number];
@@ -88,7 +89,15 @@ function DisputeForm({ answer, onDone }: { answer: Answer; onDone: () => void })
 }
 
 /** Each answer of a finished session, where a grade can be disputed or a question reported. */
-export function AnswerList({ answers, onChanged }: { answers: Answer[]; onChanged: () => void }) {
+export function AnswerList({
+  answers,
+  explain = false,
+  onChanged,
+}: {
+  answers: Answer[];
+  explain?: boolean;
+  onChanged: () => void;
+}) {
   if (answers.length === 0) return null;
   return (
     <div>
@@ -103,6 +112,7 @@ export function AnswerList({ answers, onChanged }: { answers: Answer[]; onChange
               {a.override ? ` (your change: ${a.override.reason})` : ""}
               {a.reported ? " · reported" : ""}
             </p>
+            {explain && a.outcome !== "correct" ? <ExplainMistake attemptId={a.attemptId} /> : null}
             {a.canOverride ? <DisputeForm answer={a} onDone={onChanged} /> : null}
             {a.reported ? null : <ReportButton questionId={a.questionId} onReported={onChanged} />}
           </li>

@@ -29,14 +29,17 @@ http
       return json(response, reply.status, { error: { status } });
     }
     const wantsJson = body.includes('"responseMimeType":"application/json"');
-    const text = wantsJson
-      ? JSON.stringify({
-          text: reply.text,
-          level: reply.level ?? "conceptual_hint",
-          citedSegmentIds: [],
-          sourceSupported: false,
-        })
-      : reply.text;
+    const sources = { citedSegmentIds: [], sourceSupported: false };
+    // An explanation of a wrong answer has parts of its own; the request's schema names them.
+    const structured = body.includes("checkNextTime")
+      ? {
+          likelyThinking: "You may have read the code too quickly.",
+          whyItFails: reply.text,
+          checkNextTime: "Trace it one line at a time.",
+          ...sources,
+        }
+      : { text: reply.text, level: reply.level ?? "conceptual_hint", ...sources };
+    const text = wantsJson ? JSON.stringify(structured) : reply.text;
     const chunk = { candidates: [{ content: { parts: [{ text }] } }] };
     if (request.url.includes("streamGenerateContent")) {
       response.writeHead(200, { "content-type": "text/event-stream" });

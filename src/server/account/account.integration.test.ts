@@ -172,6 +172,9 @@ async function fill(user: TestUser) {
     contentText: "count",
   });
   await db
+    .insert(s.answerExplanations)
+    .values({ userId: u, attemptId: attempt!.id, disclosure: "full" });
+  await db
     .insert(s.gradingOverrides)
     .values({ attemptId: attempt!.id, userId: u, outcome: "correct", reason: "same thing" });
   await db.insert(s.contentReports).values({
