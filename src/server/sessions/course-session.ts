@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { CourseSessionInput, SessionItemMeta } from "@/lib/schemas";
 import { assertOwnsCourse } from "@/server/auth/ownership";
 import { assertOwnsTopic } from "@/server/concepts/service";
+import { archivedError } from "@/server/content/archive";
 import type { Database } from "@/server/db";
 import { studySessions } from "@/server/db/schema";
 import { conflict } from "@/server/http/errors";
@@ -117,7 +118,7 @@ export async function startOrResumeCourseSession(
   input: CourseSessionInput,
   now: Date = new Date(),
 ): Promise<Started | Limitation> {
-  await assertOwnsCourse(db, userId, input.courseId);
+  const course = await assertOwnsCourse(db, userId, input.courseId);
   const focus = input.mode === "learn" ? input.topicId : null;
   if (focus) await assertOwnsTopic(db, userId, input.courseId, focus);
 
@@ -128,6 +129,9 @@ export async function startOrResumeCourseSession(
   if (existing && existing.focusConceptId === focus) {
     return { created: false, session: await buildSessionView(db, existing, now) };
   }
+
+  // A running session can still be finished; an archived course starts no new one.
+  if (course.archivedAt) throw archivedError("course");
 
   const planned = await planFor(db, userId, input, now);
   if ("limitation" in planned) return planned;

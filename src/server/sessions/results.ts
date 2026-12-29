@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { assertOwnsSession } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import {
@@ -196,7 +196,7 @@ export async function getSessionResults(
     .from(user)
     .where(eq(user.id, userId));
   const [course] = await db
-    .select({ examDate: courses.examDate })
+    .select({ examDate: courses.examDate, archivedAt: courses.archivedAt })
     .from(courses)
     .where(eq(courses.id, session.courseId));
   const tz = owner?.timezone ?? "UTC";
@@ -214,11 +214,13 @@ export async function getSessionResults(
       and(
         eq(reviewStates.userId, userId),
         eq(questionSets.courseId, session.courseId),
+        isNull(questionSets.archivedAt),
         ne(reviewStates.state, "suspended"),
         isNotNull(reviewStates.nextDueAt),
       ),
     );
-  const upcoming = schedule
+  // Nothing of an archived course is coming up.
+  const upcoming = (course?.archivedAt ? [] : schedule)
     .map((s) => effectiveDueAt(s.nextDueAt!, now, tz, examDate, s.scheduledAt))
     .filter((d): d is Date => d !== null);
   const nextReviewAt = upcoming.length

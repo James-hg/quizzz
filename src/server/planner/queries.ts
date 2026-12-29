@@ -115,7 +115,8 @@ export async function loadPlanningData(
     .from(user)
     .where(eq(user.id, userId));
 
-  const playable = await db
+  // An archived course has nothing to plan. Its running sessions are already fixed.
+  const found = await db
     .select({
       questionId: questions.id,
       revisionId: questions.currentRevisionId,
@@ -130,6 +131,7 @@ export async function loadPlanningData(
       and(
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
         eq(questions.status, "active"),
         notInArray(questionRevisions.evidenceStatus, [...PLAY_BLOCKING_EVIDENCE]),
         // Write-code results are self-checked practice: they are never scheduled, so a planned
@@ -138,6 +140,7 @@ export async function loadPlanningData(
       ),
     )
     .orderBy(asc(questionSets.title), ...questionOrder);
+  const playable = course.archivedAt ? [] : found;
   const ids = playable.map((q) => q.questionId);
 
   const policy = await getSchedulerPolicy(db, policyVersion);
@@ -261,7 +264,13 @@ export async function courseCounts(
   const sets = await db
     .select({ id: questionSets.id })
     .from(questionSets)
-    .where(and(eq(questionSets.courseId, courseId), eq(questionSets.ownerId, userId)));
+    .where(
+      and(
+        eq(questionSets.courseId, courseId),
+        eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
+      ),
+    );
   const bySet = await playabilityBySet(
     db,
     sets.map((s) => s.id),

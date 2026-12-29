@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { assertOwnsCourse, assertOwnsQuestionSet } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import { questionSets } from "@/server/db/schema";
@@ -10,7 +10,7 @@ export async function listQuestionSets(db: Database, userId: string, courseId: s
   return db
     .select()
     .from(questionSets)
-    .where(eq(questionSets.courseId, courseId))
+    .where(and(eq(questionSets.courseId, courseId), isNull(questionSets.archivedAt)))
     .orderBy(asc(questionSets.createdAt));
 }
 
@@ -48,6 +48,6 @@ export async function renameQuestionSet(
 /** Allowed only if no question in the set was ever attempted; otherwise 409 has_history. */
 export async function deleteQuestionSet(db: Database, userId: string, setId: string) {
   await assertOwnsQuestionSet(db, userId, setId);
-  if (await setsHaveAttempts(db, [setId])) throw hasHistoryError();
+  if (await setsHaveAttempts(db, [setId])) throw hasHistoryError("set");
   await purgeQuestionSets(db, [setId]);
 }

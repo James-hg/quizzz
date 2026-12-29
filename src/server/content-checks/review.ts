@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { evidenceFor, type EvidenceState } from "@/lib/evidence";
 import { anchorSchema, patchQuestionSchema, type PatchQuestionInput } from "@/lib/schemas";
@@ -385,6 +385,7 @@ export async function getReviewQueue(db: Database, userId: string, courseId: str
       and(
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
         inArray(questionRevisions.origin, [...NON_OWNER_ORIGINS]),
         inArray(questionRevisions.evidenceStatus, [...REVIEWABLE]),
       ),
@@ -453,6 +454,7 @@ export async function getReviewQueue(db: Database, userId: string, courseId: str
         eq(questionRewrites.ownerId, userId),
         eq(questionRewrites.status, "pending"),
         eq(questionSets.courseId, courseId),
+        isNull(questionSets.archivedAt),
       ),
     )
     .orderBy(desc(questionRewrites.createdAt), asc(questionRewrites.id))
@@ -493,6 +495,7 @@ export async function countReviewQueue(db: Database, userId: string, courseId: s
       and(
         eq(questionSets.courseId, courseId),
         eq(questionSets.ownerId, userId),
+        isNull(questionSets.archivedAt),
         inArray(questionRevisions.origin, [...NON_OWNER_ORIGINS]),
         inArray(questionRevisions.evidenceStatus, [...REVIEWABLE]),
       ),
@@ -507,6 +510,7 @@ export async function countReviewQueue(db: Database, userId: string, courseId: s
         eq(questionRewrites.ownerId, userId),
         eq(questionRewrites.status, "pending"),
         eq(questionSets.courseId, courseId),
+        isNull(questionSets.archivedAt),
       ),
     );
   const [{ n: reports } = { n: 0 }] = await db
@@ -519,6 +523,7 @@ export async function countReviewQueue(db: Database, userId: string, courseId: s
         eq(contentReports.userId, userId),
         eq(contentReports.status, "open"),
         eq(questionSets.courseId, courseId),
+        isNull(questionSets.archivedAt),
       ),
     );
   return generated + rewrites + reports;

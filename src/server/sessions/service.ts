@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { assertOwnsQuestionSet, assertOwnsSession } from "@/server/auth/ownership";
 import type { Database } from "@/server/db";
 import { studySessions } from "@/server/db/schema";
+import { archivedError, isSetArchived } from "@/server/content/archive";
 import { playabilityForSet } from "@/server/content/playability";
 import type { RevealMode } from "./reveal";
 import { listPlayableItems } from "@/server/content/questions";
@@ -44,6 +45,8 @@ export async function startOrResumeSession(
 
   const existing = await findLiveSession(db, userId, setId);
   if (existing) return { created: false, session: await buildSessionView(db, existing, now) };
+
+  if (await isSetArchived(db, setId)) throw archivedError("set");
 
   const items = await listPlayableItems(db, setId);
   if (items.length === 0) {

@@ -96,9 +96,11 @@ export async function questionHasHistory(db: Database, questionId: string): Prom
   return Boolean(reported);
 }
 
-export const hasHistoryError = () =>
+export const hasHistoryError = (what?: "course" | "set") =>
   conflict(
-    "This has study history and cannot be deleted. Exclude its questions instead.",
+    `This has study history and cannot be deleted. ${
+      what ? `Archive the ${what} instead.` : "Exclude it instead."
+    }`,
     "has_history",
   );
 
