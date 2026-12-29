@@ -198,7 +198,7 @@ The session view includes `language` (the course language) so code is shown with
 
 **Write code** (`type: "write_code"`). Content: `language`, `starterCode`, `solution` (the reference solution), `tests` (1–20, unique ids) and `referenceCheck`. A test is `{ id, name, kind: "io", stdin?, expected }` (run the program with input, compare what it prints) or `{ id, name, kind: "call", functionName, args, expected }` (call a function with JSON arguments, compare the JSON it returns); `compare` is `exact`, `trimmed` (default) or `float`. **The tests are public**: play gets `writeCode: { language, starterCode, tests, runnable }`, which includes each test's expected value. The reference solution is the server-only answer key (`{ kind: "reference" }`) and appears only in the result after the student has answered. Python and JavaScript are runnable; for those, a save is refused unless `referenceCheck: { passedTestIds, runnerVersion }` lists every test id, which the editor sends after running the solution against all tests in the browser runner (see `docs/code-runner.md`). The revision records when and with which runner that happened (`exercise.referenceChecked`); re-saving an unchanged exercise keeps the original time. Java, C and C++ can be saved without a check but are left out of sessions until a runner exists for them (WP-D6).
 
-Answer with `{ kind: "code_run", code, results: [{ testId, passed }], runnerVersion }`; `results` must name every test exactly once. **The server never runs the code.** All passed → `correct`, anything else → `incorrect`. The attempt is stored with `activity_role = practice` and `checked_by = self`, so it never feeds scored evidence, the review scheduler (no review is scheduled) or independent-correct counts; the result and session results mark it as self-checked and count it apart (`firstPass.selfChecked` / `selfCheckedCorrect`). It is never retried (a student can run code as often as they like), so the reference solution is shown right after submitting, whatever the outcome (in "results at the end" sessions, when the session ends). Write-code exercises are left out of planned review and practice-exam sessions.
+Answer with `{ kind: "code_run", code, results: [{ testId, passed, got?, problem? }], runnerVersion }`; `results` must name every test exactly once. For the first failed test the browser also sends what the program produced (`got`) or why it did not finish (`problem`: `error` or `timeout`). Both are optional. Long output is never refused: browser and server each cut `got` to 500 characters and set `shortened: true`, and take out characters the database cannot store. Like `passed`, they are only what the student's browser says: they never change the outcome. **The server never runs the code.** All passed → `correct`, anything else → `incorrect`. The attempt is stored with `activity_role = practice` and `checked_by = self`, so it never feeds scored evidence, the review scheduler (no review is scheduled) or independent-correct counts; the result and session results mark it as self-checked and count it apart (`firstPass.selfChecked` / `selfCheckedCorrect`). It is never retried (a student can run code as often as they like), so the reference solution is shown right after submitting, whatever the outcome (in "results at the end" sessions, when the session ends). Write-code exercises are left out of planned review and practice-exam sessions.
 
 ### Today's session (course-level)
 
@@ -220,6 +220,29 @@ The answer response includes `sessionEnded`: true when the time budget ran out w
 
 Each result carries `pass` (1, or 2 for a retry) and `disclosure` (`full`, `verdict` or `none`). The answer request takes `pass` (default 1; send 2 for a retry), and the server never moves a request to another turn: a request for a turn that is not available (a first try that was already answered, a retry that was not queued or was already used) returns `409 already_answered`. That is what stops a stale browser tab from using up a retry. The complete summary counts first tries at the top level (`answered`, `correct`, ...) and retries under `retry`.
 | `GET /api/question-sets/:id/history` | Completed sessions with `answered` / `correct` / `totalItems`, from one aggregate query. |
+
+**What was wrong.** A result whose `disclosure` is `verdict` or `full` also carries `mistake`: `null`, or one typed fact about the student's own answer, worked out without AI (`src/server/feedback/mistake.ts`; the kinds are listed in `src/lib/mistake.ts`). Where several answers are accepted, it compares with the closest one. A right answer has none. An answer that could not be checked has none either, except a bug fix that is not on the author's list (`unlisted_fix`, which does not call it wrong). Long values are cut to 200 characters around the difference. With `disclosure: "none"` there is no `mistake` field at all.
+
+While a retry is pending (`verdict`) a student is told positions, never a correct value or which choice is right, and nothing from which the answer can be worked out. In small exercises that means `null`.
+
+| `kind` | Exercise | Facts in full | While a retry is pending |
+| --- | --- | --- | --- |
+| `wrong_choice` | one choice | `optionId` (the student's pick) | the same; `null` with two choices |
+| `wrong_choices` | several choices | `several`, `wrongOptionIds`, `missed` | `several` only (one choice to change, or more; never how many); `null` with two choices |
+| `output_line` | predict output | `line`, `lengthDiffers`, `missing`, `extra`, `expected`, `got` | `line`, `lengthDiffers` |
+| `output_length` | predict output | `missing`, `extra` | no counts |
+| `capitals_or_spacing` | predict output, short answer | `differs`, `line` for output | output: `output_line` with the line number; short answer: `null` |
+| `wrong_blanks` | fill in the blanks | `blanks` (numbers), `total` | the same |
+| `extra_line` | reorder lines | `line` | the same |
+| `line_order` | reorder lines | `line`, `missing` | `line` only, and not when two or fewer lines are left to order |
+| `missing_lines` | reorder lines | `missing` | no count; `null` when only one line is missing |
+| `indentation` | reorder lines | `line` | no line number |
+| `wrong_line` | find the bug | `lines` (the student's picks), `unchanged` | `lines`; `unchanged_code` when the program is unchanged; `null` when only one other line could hold the bug |
+| `unchanged_code` | find the bug | none | the same |
+| `unlisted_fix` | find the bug | `lines` | `null` |
+| `failing_test` | write code | `name`, `input`, `expected`, `got`, `shortened`, `problem` | `null` (code is never retried) |
+
+The four reorder kinds are `null` while a retry is pending when the solution has only two lines.
 
 A session pins the revision of every question when it starts, so editing a question mid-session does not change what that session shows or how it grades; the edit applies to the next session. Questions removed from the set mid-session appear as `removed` and are skipped.
 

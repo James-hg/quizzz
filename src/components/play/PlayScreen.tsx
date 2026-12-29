@@ -20,6 +20,7 @@ import { Alert } from "../ui/Alert";
 import { ConfirmButton } from "../ConfirmButton";
 import { StartPracticeButton } from "../StartPracticeButton";
 import { HelpPanel } from "./HelpPanel";
+import { MistakeNote } from "./MistakeNote";
 import { ReportButton } from "./ReportButton";
 import { WalkThroughButton } from "../learn/WalkThroughButton";
 import { BugFixInput } from "./BugFixInput";
@@ -242,6 +243,7 @@ function FeedbackBody({
           Checked by running your code in this browser. This is practice and is not scored.
         </p>
       ) : null}
+      {result.mistake ? <MistakeNote mistake={result.mistake} question={question} /> : null}
       {result.disclosure === "verdict" ? (
         <p className="small">
           You will see this question again at the end. The correct answer is shown after you try it

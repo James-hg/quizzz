@@ -550,6 +550,17 @@ legend {
   background: var(--warn-bg);
   border-color: var(--warn);
 }
+.mistake-values {
+  margin: 0;
+}
+.mistake-values dt {
+  font-weight: 600;
+}
+.mistake-values dd {
+  margin: 0;
+  /* Spaces are part of an answer: keep them, and still wrap long lines. */
+  white-space: pre-wrap;
+}
 /* Set apart without fading: see-through text fails the contrast rules. */
 .question-card.is-excluded {
   background: var(--surface-2);

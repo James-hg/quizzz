@@ -1,4 +1,5 @@
 import type { QuestionType } from "@/lib/exercise-types/shared";
+import type { Mistake } from "@/lib/mistake";
 /** JSON shapes the browser receives from the app's own API (dates arrive as strings). */
 
 export type AnchorView = {
@@ -158,6 +159,16 @@ export type PlayQuestion = {
   pass?: 1 | 2;
 };
 
+/** One test of a write-code answer, as the student's browser reports it. */
+export type CodeTestResult = {
+  testId: string;
+  passed: boolean;
+  /** For the first failed test: what the program produced, or why it did not finish. */
+  got?: string;
+  shortened?: boolean;
+  problem?: "error" | "timeout";
+};
+
 export type PlayResponse =
   | { kind: "options"; selectedOptionIds: string[] }
   | { kind: "text"; text: string }
@@ -167,7 +178,7 @@ export type PlayResponse =
   | {
       kind: "code_run";
       code: string;
-      results: { testId: string; passed: boolean }[];
+      results: CodeTestResult[];
       runnerVersion: string;
     };
 
@@ -205,6 +216,8 @@ export type AnswerResult = {
   /** Present for `verdict` and `full`. */
   outcome?: "correct" | "incorrect" | "uncertain";
   isCorrect?: boolean | null;
+  /** Present for `verdict` and `full`: what was wrong, if more can be said than the verdict. */
+  mistake?: Mistake | null;
   /** Present only for `full`. */
   correctAnswer?: CorrectAnswer;
   explanation?: string | null;
