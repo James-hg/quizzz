@@ -19,7 +19,12 @@ const COOKIE =
 
 const handle = createDb(process.env.TEST_DATABASE_URL!, 2);
 const db = handle.db;
-const auth = createAuth(db, { baseURL: "http://localhost:3000", secret: SECRET });
+const auth = createAuth(db, {
+  baseURL: "http://localhost:3000",
+  secret: SECRET,
+  // Sign-ins are counted in the database, in one bucket with those of the other auth tests.
+  authRateLimitMax: 1000,
+});
 const remove = () => db.delete(user).where(eq(user.id, USER_ID));
 
 beforeAll(async () => {
