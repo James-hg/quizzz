@@ -5,6 +5,7 @@ import type { SessionItemMeta } from "@/lib/schemas";
 import type { QuestionImageView } from "@/lib/images";
 import { loadImagesForRevisions } from "@/server/images/service";
 import { mistakeForAttempt } from "@/server/feedback/mistake";
+import { notesForAttempt } from "@/server/feedback/notes";
 import { revealAnswer } from "@/server/grading";
 import { disclosureFor, isEnded, type Disclosure, type Pass } from "./reveal";
 import type { Database } from "@/server/db";
@@ -46,8 +47,11 @@ export function resultOf(
     checkedBy: attempt.checkedBy,
   };
   if (disclosure === "none") return { ...base, disclosure } as const;
+  // What a person wrote about this very answer. Held back while it would give a retry away.
+  const notes = notesForAttempt(revision, attempt, disclosure);
   const verdict = {
     ...base,
+    ...(notes.length ? { notes } : {}),
     outcome: attempt.gradingOutcome as AnswerOutcome,
     isCorrect: attempt.isCorrect,
     // What was wrong. While a retry is pending: positions and counts only.

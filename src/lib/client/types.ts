@@ -1,4 +1,5 @@
 import type { QuestionType } from "@/lib/exercise-types/shared";
+import type { AnswerNotes, ShownNote } from "@/lib/schemas/answer-notes";
 import type { Mistake } from "@/lib/mistake";
 /** JSON shapes the browser receives from the app's own API (dates arrive as strings). */
 
@@ -122,6 +123,7 @@ export type OwnerQuestionView = {
   /** Type-specific content, e.g. a Parsons problem's lines. Null for other types. */
   exercise?: unknown;
   explanation: string | null;
+  answerNotes?: AnswerNotes | null;
   origin: string;
   evidenceStatus: string;
   image?: { id: string; url: string; alt: string } | null;
@@ -220,6 +222,8 @@ export type AnswerResult = {
   isCorrect?: boolean | null;
   /** Present for `verdict` and `full`: what was wrong, if more can be said than the verdict. */
   mistake?: Mistake | null;
+  /** The author's notes on this very answer; held back while they would give a retry away. */
+  notes?: ShownNote[];
   /** Present only for `full`. */
   correctAnswer?: CorrectAnswer;
   explanation?: string | null;

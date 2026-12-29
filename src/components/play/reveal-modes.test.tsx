@@ -448,3 +448,46 @@ describe("Why was I wrong?", () => {
     expect(offered).toEqual([2, 0, 1]);
   });
 });
+
+describe("the author's note on an answer", () => {
+  const notes = [{ note: "A stack hands back the newest item first." }];
+  const reviewed = (over: Partial<ReturnType<typeof result>>) =>
+    render(
+      <ResultsReview
+        items={[
+          {
+            questionId: "q1",
+            position: 0,
+            pass: 1,
+            status: "answered",
+            question: asked("q1", "Which?"),
+            result: { ...result("incorrect"), explanation: "Items leave in order.", ...over },
+          },
+        ]}
+      />,
+    );
+  const group = () => screen.queryByRole("group", { name: "Note on your answer" });
+
+  it("is shown above the general explanation", () => {
+    reviewed({ notes });
+    const explanation = screen.getByText("Items leave in order.");
+    expect(group()).toHaveTextContent(notes[0]!.note);
+    expect(group()!.compareDocumentPosition(explanation)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("names the choice or blank it is about when there are several", () => {
+    reviewed({
+      notes: [
+        { note: "One.", optionId: "a" },
+        { note: "Two.", blank: 2 },
+      ],
+    });
+    expect(group()).toHaveTextContent("“Alpha”: One.");
+    expect(group()).toHaveTextContent("Blank 2: Two.");
+  });
+
+  it("shows nothing when there is none", () => {
+    reviewed({});
+    expect(group()).not.toBeInTheDocument();
+  });
+});
