@@ -38,6 +38,15 @@ All routes need a session cookie and return `404` for other users' ids. Errors l
 | `/api/questions/:questionId` | `GET`, `PATCH` (creates a new revision), `DELETE` |
 | `/api/questions/:questionId/revisions` | `GET` |
 | `/api/questions/:questionId/exclude`, `/restore`, `/shuffle-options` | `POST` |
+| `/api/courses/:courseId/archive`, `/api/question-sets/:setId/archive` | `POST` (archive), `DELETE` (restore) |
+
+**Archive.** A course or set with study history cannot be deleted, so it can be put away instead. Both calls answer `204`, repeating one changes nothing, and nothing but the archive date changes: questions, answers, review schedules and share codes stay, so restoring brings everything back. An archived course puts all its sets away. While something is archived:
+
+- it is left out of `GET /api/courses`, `GET /api/courses/:id/question-sets`, the home page, the review queue and topic tagging;
+- it is left out of Today and of review, exam, mixed and focused sessions, and starting a session, lesson or follow-up question on it answers `409 archived`;
+- a session already running can still be resumed and finished, and its answers count as usual;
+- its share code takes no new students (`404`), while students who joined keep their copies;
+- progress still counts its questions, with an archived set marked as such.
 
 **Review state.** A question you write or edit yourself (origin `original`) with an answer is `human_reviewed` straight away, so it can be practised; `approve` is ignored for it. `evidence_status = unresolved` now means only that the answer is missing (`answerKey.kind = "unresolved"`), and such a question is never practised or graded (restoring it returns `409 unresolved_answer`). Questions that did not come from you (AI-proposed, AI-variant, sample) stay `generated_unreviewed` / `needs_review` / `rejected` when edited without `{"approve": true}`, and become `human_reviewed` once you approve them. Approving from the editor (`PATCH /api/questions/:id` with `{"approve": true}`) is the same decision as the review queue's approve: the required content checks run on the server (`409 checks_failed` with `error.details.failed` when one fails), an answer that differs from the imported one needs `keyConflictReason` (`409 key_conflict_reason_required` otherwise), and the decision is recorded. Edits sent together with the approval are saved first and approved only if the checks pass; if they don't, nothing from that save is kept. Rejected content can be edited and approved again from the editor, behind the same checks. A checked sample question edited without approval goes back to `needs_review`. `POST /api/questions/:id/restore` returns `409 needs_review` for any of those states until they are approved. Migration `0006` relabelled existing owner questions that had been saved as `unresolved` despite having an answer.
 
@@ -157,6 +166,10 @@ Long content work runs as a `content_jobs` row, in short resumable steps (`src/s
 | `GET /api/imports/:importId` | Read a draft (also shows failed imports and their error) |
 | `PATCH /api/imports/:importId/items/:itemId` | `{ decision: "accepted"\|"excluded"\|"pending", edit: {...} }` |
 | `POST /api/imports/:importId/publish` | `{ title }` (new set) or `{ questionSetId }`; safe to retry |
+| `DELETE /api/imports/:importId` | Delete an import that was never published, with its file (`204`; `409 published` otherwise) |
+| `DELETE /api/imports/:importId/file` | Remove a published import's uploaded file and passages; answers `{ import }` (`409 not_published` otherwise) |
+
+**Removing uploads.** Deleting an import removes its draft, passages, pictures and stored file, and cancels a job still reading it. Questions already drafted from its passages keep their text and lose the link. A published import stays: removing its file deletes the stored file and the passages read from it, so those passages can no longer be opened, cited or used to draft questions. Its questions, answers and attempts are untouched; `source.fileRemovedAt` records when. Repeating the call changes nothing. Stored files go through the `pending_file_deletions` queue, so a delete that fails is retried.
 
 **Question numbers.** Numbers typed into a prompt (`1.`, `1)`, `(1)`, `Question 3:`, `Q3.`) are removed at import, and the wording as written is kept in the item's `payload.originalPrompt` so it can be put back. Only clear numbering is touched: `2 + 2 = ?`, `5 - 3 = ?`, `3 apples cost 6. ...`, `1.2 mg ...` and four-digit years are left alone, and Word's automatic numbering is not part of the text at all. The review page's "Remove question number" toggle uses `PATCH .../items/:itemId` with `{ "edit": { "prompt": "...", "originalPrompt": "..." | null } }` and the item's current `decision`, so toggling never accepts or excludes an item. Editing the prompt yourself should send `originalPrompt: null`. Publishing stores `payload.prompt` exactly as shown and ignores `originalPrompt`.
 
