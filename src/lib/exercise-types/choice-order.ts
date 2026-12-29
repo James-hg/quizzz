@@ -1,3 +1,4 @@
+import type { AnswerNotes } from "@/lib/schemas/answer-notes";
 import { seededRandom } from "@/lib/seeded-random";
 
 /**
@@ -12,6 +13,7 @@ export type ChoiceContext = {
   options: Choice[];
   prompt: string;
   explanation: string | null;
+  answerNotes?: AnswerNotes | null;
 };
 
 const TRUE_FALSE = [
@@ -35,11 +37,27 @@ const LETTERS_ONLY =
 /** "Option B", "the answer is C", "the second choice": a choice named by letter or place. */
 const BY_LETTER =
   /\b([Oo]ptions?|[Cc]hoices?|[Aa]nswers?)(\s+(is|are)|\s*[:=])?\s*\(?[A-J]\)?(?![\w'’])/;
+/**
+ * A letter said to be right or wrong: "B is correct because…", "(C) isn't right", "A and C are
+ * wrong". Only capitals count as letters.
+ */
+const LETTER_IS =
+  /\b[A-J]\)?\s+(is|are|isn['’]t|aren['’]t|was|were|would be)\s+((not|also|only|actually|the|a) )*(correct|right|wrong|incorrect|answer)\b/;
+/** The same said the other way round: "correct: B", "the wrong one is D". */
+const IS_LETTER =
+  /\b([Cc]orrect|[Rr]ight|[Ww]rong|[Ii]ncorrect)( ones?)?(\s+(is|are)|\s*[:=])\s*\(?[A-J]\)?(?![\w'’])/;
+
+/** Whether a text speaks of a choice by the letter it has in the written order. */
+export function statesChoiceLetter(text: string): boolean {
+  return BY_LETTER.test(text) || LETTER_IS.test(text) || IS_LETTER.test(text);
+}
+
 const BY_PLACE =
   /\b(first|second|third|fourth|fifth|sixth|last|former|latter|next)( (two|three))? (options?|choices?|answers?)\b/i;
 
 /** Whether shuffling would break what the question says, so the written order is kept. */
-export function keepsWrittenOrder({ options, prompt, explanation }: ChoiceContext): boolean {
+export function keepsWrittenOrder(question: ChoiceContext): boolean {
+  const { options, prompt, explanation, answerNotes } = question;
   const words = options
     .map((o) => o.text.trim().toLowerCase().replace(/[.!]$/, ""))
     .sort()
@@ -47,7 +65,8 @@ export function keepsWrittenOrder({ options, prompt, explanation }: ChoiceContex
   if (TRUE_FALSE.some((pair) => words === pair.join())) return true;
   const texts = options.map((o) => o.text);
   if (texts.some((t) => LETTERS_ONLY.test(t) || ABOUT_OTHERS.some((p) => p.test(t)))) return true;
-  return [prompt, explanation ?? "", ...texts].some((t) => BY_LETTER.test(t) || BY_PLACE.test(t));
+  const said = [prompt, explanation ?? "", ...texts, ...Object.values(answerNotes?.choices ?? {})];
+  return said.some((t) => statesChoiceLetter(t) || BY_PLACE.test(t));
 }
 
 /** The choices as a session item shows them: the same seed always gives the same order. */
