@@ -33,10 +33,11 @@ import {
   getOwnedSegment,
   type CitationSegment,
 } from "@/server/retrieval/segments";
+import { shownOptions } from "@/lib/exercise-types";
 import { assertHelpAllowed } from "@/server/sessions/guards";
 import { disclosureFor, type Pass } from "@/server/sessions/reveal";
 import { lockSession } from "@/server/sessions/service";
-import { firstPendingIndex, sessionSlots } from "@/server/sessions/view";
+import { firstPendingIndex, itemSeed, sessionSlots } from "@/server/sessions/view";
 import { isCodeExercise, leaksAnswer, leaksCode, protectedCode } from "./leak";
 
 /**
@@ -121,7 +122,12 @@ async function resolveTurn(
     .from(questionRevisions)
     .where(eq(questionRevisions.id, session.revisionIds[current.questionId] ?? ""));
   if (!row) throw conflict("This question was removed from the set.", "question_removed");
-  const revision = parseRevisionJson(row);
+  const written = parseRevisionJson(row);
+  // The model reads the choices in the order this student sees them.
+  const revision = {
+    ...written,
+    options: shownOptions(written, itemSeed(sessionId, current.questionId, current.pass)),
+  };
 
   const first = sessionAttempts.find((a) => a.questionId === current.questionId && a.pass === 1);
   const protectedRetry =
@@ -334,6 +340,9 @@ export function buildPrompt(turn: PromptTurn, passages: PromptPassage[], imageAl
     "Cite a passage only by the id given with it, and only if the text really relies on it. If no passage supports what you say, use an empty citedSegmentIds and sourceSupported false, and say what you are unsure about in uncertainty.",
     imageAlt !== null
       ? "The question has a picture that you cannot see; you only have its description. If the question depends on detail the description lacks, say so in uncertainty and do not guess."
+      : "",
+    turn.revision.options.length
+      ? "The student sees the choices in the order given, with no letters or ids: name a choice by its text."
       : "",
     DATA_NOT_INSTRUCTIONS,
   ]

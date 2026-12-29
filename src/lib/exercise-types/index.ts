@@ -25,6 +25,7 @@ export {
 } from "./write-code";
 export { bugFixContent, bugFixExercise, codeLines, normalizeCode } from "./bug-fix";
 export { mcqMultiContent, mcqSingleContent } from "./mcq";
+export { keepsWrittenOrder, shownOptions } from "./choice-order";
 export { outputPredictionContent, shortAnswerContent } from "./text";
 export {
   parsonsContent,
