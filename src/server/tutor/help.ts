@@ -387,7 +387,10 @@ type Generated = {
  */
 export function shapeOutput(turn: ShapeTurn, output: TutorOutput, passages: PromptPassage[]) {
   if (output.level !== HELP_ACTION_LEVEL[turn.action]) throw new AiInvalidOutput();
-  if (refusesHelp(turn, output.text)) throw new AiInvalidOutput();
+  // The student reads the uncertainty note too, so it is checked together with the text.
+  if (refusesHelp(turn, [output.text, output.uncertainty ?? ""].join("\n"))) {
+    throw new AiInvalidOutput();
+  }
   const supplied = new Map(passages.map((p) => [p.id, p]));
   const valid = [...new Set(output.citedSegmentIds)].filter((id) => supplied.has(id));
   const sourceSupported = output.sourceSupported && valid.length > 0;
