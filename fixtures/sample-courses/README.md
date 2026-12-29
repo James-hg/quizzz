@@ -49,6 +49,20 @@ Question types: `mcq_single`, `mcq_multi` (`options` + `correctOptionIds`), `sho
 `alternatives`), `bug_fix` (`codeSnippet`, `bugLines`, `fixes`) and `write_code` (`solution`,
 `tests`, `referenceCheck`). Unknown fields are errors.
 
+### Notes about wrong answers
+
+Optional words from a person about why students get a question wrong. A student sees a note only
+after giving that answer, above the explanation.
+
+- **Multiple choice**: `choiceNotes`, a note per wrong option id: `{ a: "A stack is last-in…" }`.
+- **`short_answer`, `output_prediction`**: `wrongAnswers`, a list of `answer` and `note`. An answer
+  matches the way grading compares it.
+- **`fill_blank`**: `wrongBlankAnswers`, a list of `blank` (counting from 0), `answer` and `note`.
+
+A note on an option that is correct or does not exist, or on a missing blank, is an error. While a
+retry is still to come, a note that states the answer is kept back until the retry is done, so
+prefer to say why the wrong answer is wrong. Name a choice by its text, not by a letter.
+
 ### Exercises
 
 - **`parsons`** (reorder the lines): give every line a short id that says nothing about its place.

@@ -57,11 +57,51 @@ export type SampleQuestion = {
 };
 
 const CONTENT_KEYS = {
-  mcq_single: ["type", "prompt", "codeSnippet", "explanation", "options", "correctOptionIds"],
-  mcq_multi: ["type", "prompt", "codeSnippet", "explanation", "options", "correctOptionIds"],
-  short_answer: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
-  output_prediction: ["type", "prompt", "codeSnippet", "explanation", "accepted", "caseSensitive"],
-  fill_blank: ["type", "prompt", "codeSnippet", "explanation", "blanks", "caseSensitive"],
+  mcq_single: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "options",
+    "correctOptionIds",
+    "choiceNotes",
+  ],
+  mcq_multi: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "options",
+    "correctOptionIds",
+    "choiceNotes",
+  ],
+  short_answer: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "accepted",
+    "caseSensitive",
+    "wrongAnswers",
+  ],
+  output_prediction: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "accepted",
+    "caseSensitive",
+    "wrongAnswers",
+  ],
+  fill_blank: [
+    "type",
+    "prompt",
+    "codeSnippet",
+    "explanation",
+    "blanks",
+    "caseSensitive",
+    "wrongBlankAnswers",
+  ],
   parsons: [
     "type",
     "prompt",
@@ -114,6 +154,36 @@ function unknownFieldMessage(key: string, type: string, allowed: readonly string
   return `unknown field "${key}" for a ${type} question${close ? ` (did you mean "${close}"?)` : ""}`;
 }
 
+/**
+ * A note that could never be shown is a mistake in the file. (The editor drops such notes
+ * silently, because there they follow from removing a choice or a blank.)
+ */
+function noteProblems(content: QuestionContent): { path: string; message: string }[] {
+  if (content.type === "mcq_single" || content.type === "mcq_multi") {
+    const ids = new Set(content.options.map((o) => o.id));
+    const correct = new Set(content.correctOptionIds);
+    return Object.keys(content.choiceNotes ?? {}).flatMap((id) => {
+      if (!ids.has(id)) return [{ path: "choiceNotes", message: `no option has the id "${id}"` }];
+      return correct.has(id)
+        ? [{ path: "choiceNotes", message: `option "${id}" is correct, so it takes no note` }]
+        : [];
+    });
+  }
+  if (content.type === "fill_blank") {
+    return (content.wrongBlankAnswers ?? []).flatMap(({ blank }) =>
+      blank < content.blanks.length
+        ? []
+        : [
+            {
+              path: "wrongBlankAnswers",
+              message: `there is no blank ${blank} (they count from 0)`,
+            },
+          ],
+    );
+  }
+  return [];
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -152,6 +222,9 @@ export const sampleQuestionSchema = z.unknown().transform((raw, ctx): SampleQues
         });
       }
     }
+  }
+  for (const { path, message } of content.success ? noteProblems(content.data) : []) {
+    ctx.addIssue({ code: "custom", message, path: [path] });
   }
   if (!meta.success || !content.success) return z.NEVER;
   return {

@@ -154,6 +154,40 @@ describe("parseSampleCourse", () => {
   });
 });
 
+describe("notes about wrong answers", () => {
+  const withNotes = (notes: string) =>
+    edit("correctOptionIds: [b]", `correctOptionIds: [b]\n    choiceNotes: ${notes}`);
+
+  it("are accepted for a wrong option", () => {
+    const result = parseSampleCourse(withNotes("{ a: Newest first. }"));
+    expect(result.issues).toEqual([]);
+    if (!result.ok) return;
+    expect(result.course.questions[0]!.content).toMatchObject({
+      choiceNotes: { a: "Newest first." },
+    });
+  });
+
+  it.each([
+    ["{ b: The right one. }", /is correct, so it takes no note/],
+    ["{ zz: No such option. }", /no option has the id "zz"/],
+  ])("refuses %s", (notes, message) => {
+    expect(issuesFor(withNotes(notes))[0]!.message).toMatch(message);
+  });
+
+  it("refuses a note on a blank the question does not have", () => {
+    const course = `format: 1
+course: { title: T, subject: S, language: python }
+questions:
+  - id: q1
+    type: fill_blank
+    prompt: "___"
+    blanks: [["for"]]
+    wrongBlankAnswers: [{ blank: 1, answer: while, note: A condition. }]
+`;
+    expect(issuesFor(course)[0]!.message).toMatch(/no blank 1/);
+  });
+});
+
 describe("the shipped template", () => {
   it("is a valid fixture, so the documented format cannot go stale", () => {
     const template = readFileSync(
