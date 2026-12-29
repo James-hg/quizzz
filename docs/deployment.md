@@ -64,6 +64,25 @@ The app never changes the schema by itself.
 
 The AI numbers are cautious starting points, not measured values.
 
+## Security headers
+
+`next.config.ts` sends these with every response, on any host; nothing has to be set up:
+
+| Header | Value |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Content-Security-Policy` | `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'` |
+
+The app cannot be shown inside another site's frame. The policy does **not** restrict scripts: that
+needs a nonce on every page and is not built. The four code-runner workers send their own, stricter
+policy in place of this one ([code-runner.md](code-runner.md)), and so do stored images, which are
+served sandboxed (a header set in `next.config.ts` replaces one a route sets, so their path is left
+out of the rule). After changing any of this, run `npx playwright test headers`, which reads the headers a
+production build really sends. If your host or a proxy adds a second `Content-Security-Policy`, the
+browser enforces both.
+
 ## Free-plan limits
 
 Read on **2026-12-21**. Check them again before relying on them.

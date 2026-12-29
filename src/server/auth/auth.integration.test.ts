@@ -120,6 +120,30 @@ describe("sign up, sign in, sign out", () => {
   });
 });
 
+describe("signing out other devices", () => {
+  it("ends every other session when the password is changed, and keeps this one", async () => {
+    const { email, password, cookie } = await signUp();
+    const elsewhere = cookieFrom(
+      await authPost(authRequest("/api/auth/sign-in/email", { body: { email, password } })),
+    );
+    expect((await meGet(authRequest("/api/me", { cookie: elsewhere }))).status).toBe(200);
+
+    const changed = await authPost(
+      authRequest("/api/auth/change-password", {
+        body: {
+          currentPassword: password,
+          newPassword: "brand new pass",
+          revokeOtherSessions: true,
+        },
+        cookie,
+      }),
+    );
+    expect(changed.status).toBe(200);
+    expect((await meGet(authRequest("/api/me", { cookie: elsewhere }))).status).toBe(401);
+    expect((await meGet(authRequest("/api/me", { cookie: cookieFrom(changed) }))).status).toBe(200);
+  });
+});
+
 describe("requireUser", () => {
   it("rejects a request without a session with 401", async () => {
     await expect(requireUser(authRequest("/api/me"))).rejects.toMatchObject({ status: 401 });
