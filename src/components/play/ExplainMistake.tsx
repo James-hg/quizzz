@@ -33,19 +33,27 @@ function DidThisHelp({ explanation }: { explanation: Explanation }) {
 
   return (
     <div className="stack-sm">
-      <div className="row small" role="group" aria-labelledby={labelId}>
+      <div
+        className="row small"
+        role="group"
+        aria-labelledby={labelId}
+        style={{ flexWrap: "wrap" }}
+      >
         <span id={labelId}>Did this help?</span>
-        {[true, false].map((value) => (
-          <button
-            key={String(value)}
-            type="button"
-            className={`btn btn-small ${helpful === value ? "btn-primary" : ""}`}
-            aria-pressed={helpful === value}
-            onClick={() => void rate(value)}
-          >
-            {value ? "Yes" : "No"}
-          </button>
-        ))}
+        {/* The two answers stay side by side when the question wraps above them. */}
+        <span className="row">
+          {[true, false].map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              className={`btn btn-small ${helpful === value ? "btn-primary" : ""}`}
+              aria-pressed={helpful === value}
+              onClick={() => void rate(value)}
+            >
+              {value ? "Yes" : "No"}
+            </button>
+          ))}
+        </span>
         {helpful !== null ? <span role="status">Thanks.</span> : null}
       </div>
       {error ? <Alert tone="error">{error}</Alert> : null}
