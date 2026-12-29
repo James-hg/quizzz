@@ -4,6 +4,7 @@ import { POST as authPost } from "@/app/api/auth/[...all]/route";
 import { purgeQuestionSets } from "@/server/content/history";
 import type { Database } from "@/server/db";
 import {
+  answerExplanations,
   attempts,
   contentReports,
   gradingOverrides,
@@ -50,6 +51,7 @@ export async function deleteUsers(db: Database, userIds: string[]) {
   await db.delete(stepAttempts).where(inArray(stepAttempts.userId, userIds));
   await db.delete(guidedActivities).where(inArray(guidedActivities.userId, userIds));
   await db.delete(helpEvents).where(inArray(helpEvents.userId, userIds));
+  await db.delete(answerExplanations).where(inArray(answerExplanations.userId, userIds));
   await db.delete(reviewStates).where(inArray(reviewStates.userId, userIds));
   await db.delete(conceptEvidence).where(inArray(conceptEvidence.userId, userIds));
   await db.delete(concepts).where(inArray(concepts.ownerId, userIds));

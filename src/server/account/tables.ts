@@ -37,6 +37,7 @@ export const OWNED_TABLES: OwnedTable[] = [
   { table: "step_attempts", where: byUser },
   { table: "guided_activities", where: byUser },
   { table: "help_events", where: byUser },
+  { table: "answer_explanations", where: byUser },
   { table: "review_states", where: byUser },
   { table: "concept_evidence", where: byUser },
   { table: "question_concepts", where: (u) => sql`question_id in (${ownQuestions(u)})` },

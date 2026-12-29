@@ -70,7 +70,8 @@ export type AiRoute =
   | "suggest_concepts"
   | "suggest_title"
   | "rewrite"
-  | "help";
+  | "help"
+  | "explain";
 type Method = "generateText" | "generateStructured" | "streamText";
 type Outcome = "success" | "quota" | "timeout" | "invalid_output" | "unavailable" | "cancelled";
 
