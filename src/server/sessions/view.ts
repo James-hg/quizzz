@@ -1,6 +1,6 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
-import { playExtras } from "@/lib/exercise-types";
+import { playExtras, shownOptions } from "@/lib/exercise-types";
 import type { SessionItemMeta } from "@/lib/schemas";
 import type { QuestionImageView } from "@/lib/images";
 import { loadImagesForRevisions } from "@/server/images/service";
@@ -82,7 +82,7 @@ export function questionForPlay(
   revision: RevisionRow,
   questionId: string,
   image: QuestionImageView | null,
-  /** Identifies the session item, so a per-session order (Parsons lines) is stable on reload. */
+  /** Identifies the session item, so a per-session order (choices, lines) is stable on reload. */
   seed: string,
 ) {
   return {
@@ -93,11 +93,15 @@ export function questionForPlay(
     codeSnippet: revision.codeSnippet,
     // Images are part of the question, not of the answer, so they are shown before submitting.
     image,
-    options: revision.options.map((o) => ({ id: o.id, text: o.text })),
+    options: shownOptions(revision, seed),
     // Whatever else the type needs before answering (e.g. how many blanks). Never the answer.
     ...playExtras(revision, { seed }),
   };
 }
+
+/** What fixes a session item's shuffled orders: the same item always looks the same. */
+export const itemSeed = (sessionId: string, questionId: string, pass: Pass) =>
+  `${sessionId}:${questionId}:${pass}`;
 
 export type SessionItem =
   | { questionId: string; position: number; pass: Pass; status: "pending" }
@@ -176,7 +180,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
                 revision,
                 questionId,
                 reviewImages.get(revision.id) ?? null,
-                `${session.id}:${questionId}:${pass}`,
+                itemSeed(session.id, questionId, pass),
               ),
             }
           : {}),
@@ -233,7 +237,7 @@ export async function buildSessionView(db: Database, session: SessionRow, now: D
               currentRevision,
               pending.questionId,
               currentImages.get(currentRevision.id) ?? null,
-              `${session.id}:${pending.questionId}:${pending.pass}`,
+              itemSeed(session.id, pending.questionId, pending.pass),
             ),
             pass: pending.pass,
             // The two topics to choose from, without saying which one applies.
